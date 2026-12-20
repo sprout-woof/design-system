@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+
+branch=$(git symbolic-ref --quiet --short HEAD) || exit 1
+issue=$branch
+issue=${issue%%-*}
+subject=$(sed -n '1p' "$1")
+
+if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|docs|chore)(\([a-z0-9-]+\))?(!)?: .+ \(#[1-9][0-9]*\)$'; then
+  echo '커밋 제목은 feat(scope): 요약 (#123) 형식이어야 합니다.' >&2
+  exit 1
+fi
+
+case "$subject" in
+  *" (#${issue})") ;;
+  *)
+    echo "커밋 이슈 번호가 브랜치 번호 #${issue}와 같아야 합니다." >&2
+    exit 1
+    ;;
+esac
