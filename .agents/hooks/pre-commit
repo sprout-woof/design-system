@@ -7,8 +7,8 @@ branch=$(git symbolic-ref --quiet --short HEAD) || {
 }
 
 case "$branch" in
-  main|dev)
-    echo 'main/dev에 직접 커밋하지 마세요. 기본 브랜치에서 이슈 작업 브랜치를 만드세요.' >&2
+  main)
+    echo 'main에 직접 커밋하지 마세요. 기본 브랜치에서 이슈 작업 브랜치를 만드세요.' >&2
     exit 1
     ;;
 esac

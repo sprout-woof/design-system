@@ -1,0 +1,14 @@
+{
+  "components": [
+    {
+      "name": "Button/Primary",
+      "original_id": "2:4",
+      "figma_file_key": "o87CApWHofYXTisObUnH6X",
+      "size": { "width": 200, "height": 60 },
+      "children": [
+        { "original_id": "2:2", "type": "rectangle", "fill": "{color.primary}", "radius": "{radius.button}" },
+        { "original_id": "2:3", "type": "text", "text": "Button", "fill": "{color.onPrimary}", "fontFamily": "Inter", "fontSize": 16, "fontWeight": 600 }
+      ]
+    }
+  ]
+}

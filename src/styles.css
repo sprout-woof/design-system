@@ -1,0 +1,32 @@
+:root {
+  --sprout-color-primary: #2563eb;
+  --sprout-color-on-primary: #ffffff;
+  --sprout-button-radius: 12px;
+}
+
+.sprout-button {
+  box-sizing: border-box;
+  min-width: 200px;
+  height: 60px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: var(--sprout-button-radius);
+  background: var(--sprout-color-primary);
+  color: var(--sprout-color-on-primary);
+  font-family: Inter, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+}
+
+.sprout-button:focus-visible {
+  outline: 3px solid var(--sprout-color-primary);
+  outline-offset: 3px;
+}
+
+.sprout-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
