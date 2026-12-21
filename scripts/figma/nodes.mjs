@@ -1,0 +1,31 @@
+import { ROOT_NODE_TYPES } from './mappings.mjs';
+
+export function parseFigmaUrl(url) {
+  const parsed = new URL(url);
+  if (parsed.hostname !== 'www.figma.com' && parsed.hostname !== 'figma.com') throw new Error('Expected a figma.com URL');
+  const match = parsed.pathname.match(/^\/(?:design|file)\/([^/]+)/);
+  const nodeId = parsed.searchParams.get('node-id')?.replace('-', ':');
+  if (!match) throw new Error('Figma URL needs a file key');
+  return { fileKey: match[1], nodeId };
+}
+
+export function findComponents(node) {
+  if (!node) return [];
+  if (node.type === 'COMPONENT') return [node];
+  return (node.children ?? []).flatMap(findComponents);
+}
+
+export function selectNodes(payload, id, name, staleId = false) {
+  const node = payload.nodes
+    ? (id ? payload.nodes[id]?.document : Object.values(payload.nodes)[0]?.document)
+    : payload.document ?? payload;
+  const candidates = ROOT_NODE_TYPES.includes(node?.type) && !staleId
+    ? [node]
+    : findComponents(node);
+  const matches = name ? candidates.filter((candidate) => candidate.name === name) : candidates;
+  if (!matches.length) throw new Error(`No matching component found${name ? ` for name ${name}` : ''}`);
+  if (staleId && matches.length > 1 && !name) {
+    throw new Error(`Node ${id} no longer exists. Found multiple components; pass --name:\n${matches.map((item) => `  ${item.id}  ${item.name}`).join('\n')}`);
+  }
+  return matches;
+}

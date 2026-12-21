@@ -1,3 +1,64 @@
 # design-system
 
-Figma 디자인 토큰·컴포넌트 정의와 공통 React 렌더러를 관리합니다. 설계 문서는 `.agents/docs/`에 있습니다.
+Figma 디자인 토큰·컴포넌트 정의와 React 컴포넌트를 관리합니다. 첫 시험 컴포넌트는 [Figma Button/Primary](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)입니다.
+
+```bash
+pnpm install
+pnpm build
+pnpm preview
+```
+
+사용할 때 `@sprout-woof/design-system/styles.css`를 한 번 가져온 뒤 `Button`을 렌더링합니다.
+
+```tsx
+import { Button } from '@sprout-woof/design-system';
+import '@sprout-woof/design-system/styles.css';
+
+<Button onClick={() => console.log('clicked')}>Button</Button>
+```
+
+`design-data/`와 `src/Button.tsx`는 처음에 수동으로 옮긴 비교용 시험 구현입니다. 변환을 실행한 뒤 `pnpm preview`를 사용하면 생성된 컴포넌트를 렌더링합니다. 패키지와 CSS는 Vite 8의 library mode로 함께 빌드하며, Vite 8의 번들러는 Rolldown입니다. TypeScript 선언 파일은 `tsc`로 생성합니다.
+
+## Figma → React 변환 스크립트
+
+Figma 개인 액세스 토큰을 설정한 뒤 컴포넌트 노드 URL을 입력하면 TSX와 CSS를 생성합니다.
+
+Figma 속성과 React/CSS의 대응 기준은 [변환 매핑 문서](./docs/figma-react-mapping.md)에 정리했습니다. 실제 매핑 상수는 [`scripts/figma/mappings.mjs`](./scripts/figma/mappings.mjs)에 있습니다. API 조회, 노드 선택, 토큰, 레이아웃 검사, CSS, TSX 생성은 `scripts/figma/`의 각 파일로 나뉩니다.
+
+macOS에서는 Keychain에 토큰을 저장할 수 있습니다. 터미널에서 `security add-generic-password -a "$USER" -s sprout-figma-token -U -w`를 실행하고, 프롬프트가 나타나면 토큰을 입력합니다. 스크립트는 환경변수가 없을 때 Keychain에서 읽습니다. `-w` 뒤에 토큰을 명령 인자로 쓰지 않습니다.
+
+```bash
+export FIGMA_ACCESS_TOKEN=...
+pnpm convert:figma --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5' --out ./generated
+```
+
+토큰 없이 변환 로직을 확인할 때는 Figma 노드 API 응답 JSON을 입력할 수 있습니다.
+
+```bash
+pnpm convert:figma --input test/fixtures/button-node.json --out ./generated
+pnpm test
+```
+
+현재 지원 범위는 단색 채우기, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. Variables 별칭, variant, instance override, 이미지와 SVG는 아직 변환하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답의 검증용 스냅샷입니다.
+
+Auto Layout의 가로·세로 흐름은 CSS flex로 변환할 수 있습니다. `--strict-layout`을 지정하면 자식이 있는 노드에 Auto Layout을 요구하고, 절대 위치 자식과 Variable에 연결되지 않은 0이 아닌 gap·padding을 오류로 처리합니다. 정렬 방향과 시작·중앙·끝 위치는 Figma Auto Layout 속성에서 읽습니다. 이 값은 Variable이 아니라 레이아웃 구조의 속성입니다.
+
+```bash
+pnpm convert:figma --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5' --out ./generated --strict-layout
+```
+
+`--strict-design`은 위 레이아웃 검사에 더해 단색 채우기와 모서리 반경의 Variable 연결도 검사합니다. PR CI는 이 모드로 두 버튼을 검사합니다. Figma 원본 변경을 CI에서 즉시 감지하려면 Figma API 접근용 CI 인증과 스냅샷 갱신 자동화가 추가로 필요합니다.
+
+PR CI는 이름 검사, 테스트, 라이브러리 빌드, 엄격 변환, 미리보기 빌드의 경고·실패를 수집해 GitHub Actions 계정으로 PR 리뷰를 작성합니다. 변경된 파일의 줄에 연결되는 디자인 오류는 인라인 리뷰에도 표시하고, 연결할 줄이 없는 오류는 리뷰 본문에 표시합니다. 같은 커밋과 같은 검사 결과를 재실행해도 리뷰를 중복 작성하지 않습니다. 검사 작업에는 읽기 권한만 주고 리뷰 게시 작업에만 `pull-requests: write`를 부여합니다.
+
+검사 결과는 `validate` 작업의 `${{ runner.temp }}/design-review.json`에 잠시 저장한 뒤 GitHub Actions 실행의 `design-review-diagnostics` 아티팩트로 업로드합니다. `review` 작업은 이를 `design-review/design-review.json`으로 내려받아 [`scripts/post-design-review.mjs`](./scripts/post-design-review.mjs)로 PR 리뷰를 게시합니다. 로컬에서 실행하면 `generated/ci-diagnostics.json`에 저장합니다.
+
+페이지 URL을 입력하면 그 페이지 아래의 컴포넌트를 모두 찾아 변환하고, `generated/manifest.json`에 각 컴포넌트의 ID와 타입을 기록합니다. 지정한 노드 ID가 사라졌을 때 후보가 하나면 자동으로 찾고, 여러 개면 후보 목록을 보여줍니다. 이때 `--name 'Button/Primary'`로 대상을 지정할 수 있습니다. Figma API의 `type`을 매번 읽으므로 프레임과 컴포넌트의 구분을 별도로 수작업 등록할 필요는 없습니다.
+
+Figma 컴포넌트 이름은 `Button/Primary`처럼 PascalCase 구간으로 작성합니다. `pnpm validate:design`과 PR CI가 이름 형식·ID 중복·React 이름 충돌을 검사합니다. 앱은 배포된 패키지의 정확한 버전을 지정하고, 이름 변경은 새 릴리스에서 적용합니다. 현재 패키지는 `0.0.0` 로컬 실험용이며 아직 배포하지 않았습니다.
+
+## Variable 연결 샘플
+
+[Figma `Button/Primary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)와 [Figma `Button/Secondary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2)의 배경·텍스트 색, 간격·패딩, 반경을 `Core` 컬렉션의 Variable에 연결했습니다. [토큰 정의](./design-data/tokens.json)는 각 Variable ID와 값을 기록합니다. 실제 Figma API 응답을 변환한 [React 컴포넌트](./examples/variable-button/ButtonPrimary.tsx), [두 번째 버튼](./examples/variable-button/ButtonSecondary.tsx), [토큰 CSS](./examples/variable-button/tokens.css)를 함께 볼 수 있습니다.
+
+변환기는 노드의 `boundVariables` ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. 이 샘플의 Variable 이름·값은 Figma 편집기에서 만든 뒤 JSON에 기록했습니다. Variables API 전체 조회는 Figma 요금제에 따라 제한되므로, 현재 스크립트가 모든 Variable을 자동 추출하는 단계는 아닙니다.

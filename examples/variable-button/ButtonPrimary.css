@@ -1,0 +1,30 @@
+@import './tokens.css';
+
+.figma-button-primary {
+  position: relative;
+  width: 200px;
+  height: 60px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sprout-spacing-none);
+  padding-top: var(--sprout-spacing-none);
+  padding-right: var(--sprout-spacing-none);
+  padding-bottom: var(--sprout-spacing-none);
+  padding-left: var(--sprout-spacing-none);
+  border: 0;
+  background-color: var(--sprout-color-primary);
+  border-radius: var(--sprout-radius-button);
+}
+
+.figma-button-primary-1 {
+  box-sizing: border-box;
+  color: var(--sprout-color-onPrimary);
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19.36px;
+  white-space: pre-wrap;
+}

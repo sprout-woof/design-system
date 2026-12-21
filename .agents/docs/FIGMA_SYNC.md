@@ -17,6 +17,12 @@ flowchart TD
 
 색·간격·반경은 변수로 바인딩하고 초기에는 기본 모드 하나를 사용한다. 반복 요소는 컴포넌트로 만들고 속성을 독립적으로 둔다. 자식 컴포넌트는 INSTANCE로 넣어 원본 `componentId`와 오버라이드를 유지한다. 레이아웃에는 Auto Layout을 우선 쓴다. 연결이 끊긴 레이어 복사본은 별도 노드로 다룬다.
 
+React로 변환할 컴포넌트의 자식 배치는 가로·세로 Auto Layout으로 정의한다. 정렬은 Auto Layout의 방향·주축·교차축 속성을 사용하고, 0이 아닌 gap·padding은 등록된 숫자 Variable에 연결한다. 변환기의 `--strict-layout`은 이를 검사해 절대 위치 자식과 미등록 간격을 거부한다. Figma 편집기 자체의 입력을 막는 규칙이 아니므로 PR 검증에 실제 Figma 노드 JSON을 넣어 검사해야 한다.
+
+Figma API 필드와 생성된 React/CSS의 현재 대응 기준은 [`docs/figma-react-mapping.md`](../../docs/figma-react-mapping.md)에 기록한다. 대응 값은 `scripts/figma/mappings.mjs`에서 관리하고, 지원하지 않는 필드는 문서에 명시한다.
+
+컴포넌트 이름은 `Button/Primary`처럼 PascalCase 구간을 `/`로 구분한다. 각 구간은 영문 대문자로 시작하고 영문·숫자만 쓴다. 생성된 React 이름은 구간을 이어 붙인 `ButtonPrimary`다. 서로 다른 Figma 이름이 같은 React 이름으로 합쳐지면 변환을 중단한다. 원본 노드 ID는 추적용으로 남기고, 공개 API 이름은 릴리스 버전으로 관리한다.
+
 ## 단방향 동기화
 
 ```mermaid
