@@ -1,0 +1,26 @@
+{
+  "components": [
+    {
+      "name": "Button/Primary",
+      "original_id": "2:5",
+      "figma_file_key": "o87CApWHofYXTisObUnH6X",
+      "size": { "width": 200, "height": 60 },
+      "fill": "{color.primary}",
+      "radius": "{radius.button}",
+      "children": [
+        { "original_id": "2:3", "type": "text", "text": "Button", "fill": "{color.onPrimary}", "fontFamily": "Inter", "fontSize": 16, "fontWeight": 600 }
+      ]
+    },
+    {
+      "name": "Button/Secondary",
+      "original_id": "13:2",
+      "figma_file_key": "o87CApWHofYXTisObUnH6X",
+      "size": { "width": 200, "height": 60 },
+      "fill": "{color.secondary}",
+      "radius": "{radius.button}",
+      "children": [
+        { "original_id": "13:3", "type": "text", "text": "Secondary", "fill": "{color.primary}", "fontFamily": "Inter", "fontSize": 16, "fontWeight": 600 }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+name: Validate design system
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    outputs:
+      report: ${{ steps.diagnostics.outputs.report }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: diagnostics
+        run: node scripts/ci-diagnostics.mjs
+        env:
+          CI_DIAGNOSTICS_PATH: ${{ runner.temp }}/design-review.json
+
+  review:
+    needs: validate
+    if: ${{ always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@v8
+        env:
+          DIAGNOSTICS_REPORT: ${{ needs.validate.outputs.report }}
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { join } = require('node:path');
+            const { default: postDesignReview } = await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE, 'scripts/post-design-review.mjs')).href);
+            if (!process.env.DIAGNOSTICS_REPORT) throw new Error('Missing design diagnostics output');
+            const report = JSON.parse(Buffer.from(process.env.DIAGNOSTICS_REPORT, 'base64').toString('utf8'));
+            await postDesignReview({ github, context, report });
