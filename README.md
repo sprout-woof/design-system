@@ -51,7 +51,7 @@ pnpm convert:figma --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/te
 
 PR CI는 이름 검사, 테스트, 라이브러리 빌드, 엄격 변환, 미리보기 빌드의 경고·실패를 수집해 GitHub Actions 계정으로 PR 리뷰를 작성합니다. 변경된 파일의 줄에 연결되는 디자인 오류는 인라인 리뷰에도 표시하고, 연결할 줄이 없는 오류는 리뷰 본문에 표시합니다. 같은 커밋과 같은 검사 결과를 재실행해도 리뷰를 중복 작성하지 않습니다. 검사 작업에는 읽기 권한만 주고 리뷰 게시 작업에만 `pull-requests: write`를 부여합니다.
 
-검사 결과는 `validate` 작업의 `${{ runner.temp }}/design-review.json`에 잠시 저장한 뒤 GitHub Actions 실행의 `design-review-diagnostics` 아티팩트로 업로드합니다. `review` 작업은 이를 `design-review/design-review.json`으로 내려받아 [`scripts/post-design-review.mjs`](./scripts/post-design-review.mjs)로 PR 리뷰를 게시합니다. 로컬에서 실행하면 `generated/ci-diagnostics.json`에 저장합니다.
+검사 결과는 `validate` 작업에서 JSON으로 만들고, 작업 출력값으로 `review` 작업에 전달합니다. `review`는 [`scripts/post-design-review.mjs`](./scripts/post-design-review.mjs)로 PR 리뷰를 게시합니다. 로컬에서 실행하면 `generated/ci-diagnostics.json`에 저장합니다.
 
 페이지 URL을 입력하면 그 페이지 아래의 컴포넌트를 모두 찾아 변환하고, `generated/manifest.json`에 각 컴포넌트의 ID와 타입을 기록합니다. 지정한 노드 ID가 사라졌을 때 후보가 하나면 자동으로 찾고, 여러 개면 후보 목록을 보여줍니다. 이때 `--name 'Button/Primary'`로 대상을 지정할 수 있습니다. Figma API의 `type`을 매번 읽으므로 프레임과 컴포넌트의 구분을 별도로 수작업 등록할 필요는 없습니다.
 
