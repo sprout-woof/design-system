@@ -1,4 +1,5 @@
 import { reactName } from '../component-names.mjs';
+import { visibilityInteractions } from './interactions.mjs';
 
 function containsNode(node, id) {
   return node?.id === id || (node?.children ?? []).some((child) => containsNode(child, id));
@@ -39,8 +40,27 @@ export function storySource({ entries, page, projectName, fileName, fileKey }) {
   const sourceUrl = original ? `https://www.figma.com/design/${fileKey}/?node-id=${original.node.id.replace(':', '-')}` : null;
   const imports = [...new Set(entries.map(({ name, reuseName }) => reuseName ?? name))]
     .map((name) => `import { ${name} } from './${name}';`).join('\n');
+  const targets = new Map();
+  function collectTargets(current) {
+    const variableId = current.boundVariables?.visible?.id;
+    if (variableId) targets.set(variableId, [...(targets.get(variableId) ?? []), current.id]);
+    for (const child of current.children ?? []) collectTargets(child);
+  }
+  if (original) collectTargets(original.node);
+  const clicks = original && !['Select/Dropdown', 'RadioGroup/Default'].includes(original.node.name)
+    ? visibilityInteractions(original.node).clicks : new Map();
+  const selector = (id) => `[data-figma-node-id=${JSON.stringify(id)}]`;
+  const checks = [...clicks].flatMap(([nodeId, actions], index) => [
+    `    const button${index} = canvasElement.querySelector<HTMLButtonElement>(${JSON.stringify(selector(nodeId))});`,
+    `    if (!button${index}) throw new Error(${JSON.stringify(`Missing Figma action node ${nodeId}`)});`,
+    `    await userEvent.click(button${index});`,
+    ...actions.flatMap(({ variableId, value }) => (targets.get(variableId) ?? []).map((targetId) =>
+      `    await expect(canvasElement.querySelector(${JSON.stringify(selector(targetId))}))${value ? '.not' : ''}.toBeNull();`)),
+  ]).join('\n');
   const stories = entries.map(({ node: item, name, reuseName }) => {
-    if (item.type !== 'INSTANCE') return 'export const Original: Story = {};';
+    if (item.type !== 'INSTANCE') return clicks.size
+      ? `export const Original: Story = {\n  play: async ({ canvasElement }) => {\n${checks}\n  },\n};`
+      : 'export const Original: Story = {};';
     const suffix = item.id.replace(/[^A-Za-z0-9]/g, '');
     const instanceUrl = `https://www.figma.com/design/${fileKey}/?node-id=${item.id.replace(':', '-')}`;
     const fields = [...new Set((item.overrides ?? []).flatMap((override) => override.overriddenFields ?? []))];
@@ -52,6 +72,7 @@ export function storySource({ entries, page, projectName, fileName, fileKey }) {
 };`;
   }).join('\n\n');
   return `import type { Meta, StoryObj } from '@storybook/react-vite';
+${clicks.size ? "import { expect, userEvent } from 'storybook/test';\n" : ''}
 ${imports}
 
 const meta = {

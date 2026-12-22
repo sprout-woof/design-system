@@ -1,4 +1,3 @@
-import { reactName } from '../component-names.mjs';
 import { COUNTER_AXIS_ALIGNMENT, FILL_COLOR_PROPERTIES, LAYOUT_DIRECTIONS, PRIMARY_AXIS_ALIGNMENT, SPACING_PROPERTIES, TEXT_STYLE_PROPERTIES } from './mappings.mjs';
 import { fillColor } from './tokens.mjs';
 
@@ -30,7 +29,7 @@ export function styleFor(node, parent, root = false, variables = new Map()) {
       if ((node[field] ?? 0) !== 0 || value) lines.push(`${cssField}: ${value ?? px(node[field])};`);
     }
   }
-  if (root && /^Button(?:$|[A-Z])/.test(reactName(node.name))) {
+  if ((root || node.type === 'INSTANCE') && /^Button(?:$|\/|[A-Z])/.test(node.name)) {
     lines.push('border: 0;');
     if (!LAYOUT_DIRECTIONS[node.layoutMode]) lines.push('padding: 0;');
   }
