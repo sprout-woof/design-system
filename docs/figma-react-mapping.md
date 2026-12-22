@@ -23,7 +23,7 @@
 
 `--strict-design`은 이 레이아웃 검사와 함께 단색 채우기 및 0이 아닌 모서리 반경이 등록된 Figma Variable에 연결됐는지 검사한다. 값만 토큰과 같아도 Variable 연결이 없으면 오류로 보고한다.
 
-현재 `GRID`, Auto Layout 줄바꿈, 이미지·SVG, variant, 인스턴스 오버라이드, Variable 별칭·모드 추출은 대응하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
+현재 `GRID`, Auto Layout 줄바꿈, 이미지·SVG, variant, Variable 별칭·모드 추출은 대응하지 않는다. 인스턴스는 Figma가 반환한 현재 노드의 지원 속성으로 별도 React 함수를 만들며, 모든 override 유형의 의미 변환을 보장하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
 
 ## 컴포넌트 이름과 HTML 의미
 
@@ -35,4 +35,4 @@ Storybook의 TextInput·Checkbox·Select/Native·Details는 각각 `<input type=
 
 Figma URL로 변환하면 생성 TSX 주석과 `manifest.json`의 `source_url`에 실제 파일 키·노드 ID의 원본 링크를 남긴다. `--input` JSON만으로 변환할 때 파일 키를 알 수 없으면 링크를 만들지 않는다.
 
-인스턴스 override 예시는 `design-data/instance-examples.json`에 메인 컴포넌트 ID와 인스턴스 ID, 바뀐 속성만 기록한다. 컴포넌트 이름이나 별도 suffix 필드는 두지 않는다. 현재 Button 색상 override 예시의 Storybook 표시 이름은 인스턴스 ID를 옮겨 적은 수동 스냅샷이다. Figma API에서 인스턴스를 찾아 이 JSON과 ID suffix를 포함한 Storybook 스토리를 생성하는 자동 동기화는 아직 지원하지 않는다.
+페이지 URL을 조회하면 컴포넌트와 인스턴스 노드를 함께 찾는다. 인스턴스는 Figma의 `componentId`, `overrides`, 현재 렌더링 속성을 읽는다. 지원하는 렌더링 결과가 원본 컴포넌트와 같으면 React 함수와 CSS를 다시 만들지 않고 같은 컴포넌트를 참조하는 Storybook `Instance <node-id>` 스토리를 만든다. 결과가 다르면 노드 ID가 붙은 React 함수와 CSS를 생성한다. manifest에는 원본 컴포넌트 ID와 변경 필드를 기록한다. Figma 변경을 자동 감지해 PR을 여는 동기화는 아직 지원하지 않는다.

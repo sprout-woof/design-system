@@ -37,6 +37,15 @@ test('converts the Figma dropdown pair into an interactive combobox', () => {
   assert.throws(() => convertNode(duplicate), /exactly one Trigger/);
 });
 
+test('validates semantic pairs on an instance before rendering it', () => {
+  const instance = structuredClone(fixture.document.children.find((item) => item.name === 'Select/Dropdown'));
+  instance.type = 'INSTANCE';
+  instance.componentId = '32:15';
+  instance.id = '40:1';
+  instance.children = instance.children.filter((child) => child.name !== 'Options');
+  assert.throws(() => convertNode(instance), /exactly one Options/);
+});
+
 test('semantic conversion validates layout and preserves JSX-significant labels', () => {
   const dropdown = structuredClone(fixture.document.children.find((item) => item.name === 'Select/Dropdown'));
   dropdown.layoutMode = 'NONE';

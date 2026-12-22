@@ -32,6 +32,8 @@ Figma API 필드와 생성된 React/CSS의 현재 대응 기준은 [`docs/figma-
 
 선택 컨트롤은 `Select/Native`, `Select/Dropdown`, `RadioGroup/Default`로 이름을 구분한다. 커스텀 드롭다운은 `Trigger`와 `Options`를 한 세트로 두고, `Options` 안에는 `Option`을 한 개 이상 둔다. 라디오 그룹은 `Legend`와 `RadioOption`을 한 개 이상 두며 각 항목은 `Radio`와 `Label`을 함께 둔다. 필수 짝이 빠진 세트는 변환 오류로 처리한다. 세부 레이어 계약은 [`docs/figma-react-mapping.md`](../../docs/figma-react-mapping.md)를 따른다.
 
+페이지 URL을 조회하면 컴포넌트와 인스턴스 노드를 함께 찾아 각각 변환한다. 인스턴스의 `componentId`와 변경 필드도 manifest에 기록하고, 같은 컴포넌트의 Storybook Docs 아래 Original·Instance 스토리로 보여준다. 지원하는 TSX·CSS 결과가 원본과 같으면 인스턴스용 코드를 중복 생성하지 않고 원본을 재사용한다. Figma URL 조회에서는 파일 메타데이터의 `folder_name`을 프로젝트 표시명으로, 파일 키를 원본 파일 식별자로 저장한다. 노드가 속한 CANVAS의 ID·이름도 함께 기록한다. Storybook 생성 스토리는 프로젝트 → 파일 → 페이지 → 컴포넌트 순으로 묶는다. 폴더명은 표시명일 뿐 고유 ID가 아니므로 서로 같은 이름의 Figma 폴더는 구별되지 않을 수 있다. 샘플처럼 표시명을 바꿀 때만 `--project-name`을 사용한다.
+
 ## 단방향 동기화
 
 ```mermaid

@@ -11,7 +11,7 @@ export function parseFigmaUrl(url) {
 
 export function findComponents(node) {
   if (!node) return [];
-  if (node.type === 'COMPONENT') return [node];
+  if (node.type === 'COMPONENT' || node.type === 'INSTANCE') return [node];
   return (node.children ?? []).flatMap(findComponents);
 }
 
@@ -25,6 +25,10 @@ function findById(node, id) {
   return null;
 }
 
+export function hasNode(payload, id) {
+  return Boolean(findById(payload.document ?? payload, id));
+}
+
 export function selectNodes(payload, id, name, staleId = false) {
   const node = payload.nodes
     ? (id ? payload.nodes[id]?.document : Object.values(payload.nodes)[0]?.document)
@@ -33,6 +37,8 @@ export function selectNodes(payload, id, name, staleId = false) {
   if (id && !payload.nodes && !selected && !staleId) throw new Error(`Figma node ${id} was not found in the input`);
   const candidates = selected && ROOT_NODE_TYPES.includes(selected.type) && !staleId
     ? [selected]
+    : selected && !staleId
+    ? findComponents(selected)
     : ROOT_NODE_TYPES.includes(node?.type) && !staleId
     ? [node]
     : findComponents(node);

@@ -12,12 +12,12 @@ function escapeText(value) {
   return `{${JSON.stringify(value ?? '')}}`;
 }
 
-export function convertNode(node, variables = new Map(), strictLayout = false, fileKey = null) {
+export function convertNode(node, variables = new Map(), strictLayout = false, fileKey = null, outputName = null) {
   if (!node || !ROOT_NODE_TYPES.includes(node.type)) throw new Error('Select a Figma component or frame');
   if (strictLayout) validateLayout(node, variables);
   const semantic = convertSemantic(node, fileKey);
-  if (semantic) return semantic;
-  const name = reactName(node.name);
+  if (semantic && node.type !== 'INSTANCE') return semantic;
+  const name = outputName ?? reactName(node.name) + (node.type === 'INSTANCE' ? `Instance${node.id.replace(/[^A-Za-z0-9]/g, '')}` : '');
   const base = cssName(name);
   const rules = [];
   let serial = 0;
