@@ -21,7 +21,8 @@ export function SelectDropdown() {
     if (event.key === 'Escape') { setOpen(false); return; }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
       event.preventDefault();
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : event.key === 'ArrowDown' ? (!open && selected < 0 ? 0 : (active + 1) % options.length) : (active - 1 + options.length) % options.length;
+      const base = open ? active : selected;
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1 : event.key === 'ArrowDown' ? (base + 1) % options.length : (base < 0 ? options.length - 1 : (base - 1 + options.length) % options.length);
       setActive(next); setOpen(true); return;
     }
     if ((event.key === 'Enter' || event.key === ' ') && open) { event.preventDefault(); setSelected(active); setOpen(false); }

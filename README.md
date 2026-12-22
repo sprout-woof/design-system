@@ -8,6 +8,20 @@ pnpm build
 pnpm preview
 ```
 
+## Storybook
+
+```bash
+pnpm storybook
+pnpm test:storybook
+pnpm storybook:build
+```
+
+Storybook의 시험용 컴포넌트는 최상단 `Sample`에 모으고, 그 아래를 용도에 따라 `Actions`(버튼), `Forms`(입력과 선택), `Disclosure`(정보 펼침)로 나눕니다. Figma는 분류명이 아니라 각 Docs의 원본 링크로 표시합니다. Docs에는 제목·설명과 기존 Original·Instance 스토리의 미리보기를 한 번씩 표시합니다. 미리보기용 컴포넌트를 따로 만들지 않으며, 상호작용 검사는 해당 스토리에서 실행합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. Storybook에 표시하는 모든 컴포넌트는 Figma 원본 노드 링크를 갖습니다. 사이드바 검색으로 컴포넌트를 찾고, 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
+
+`Forms`에는 TextInput·Checkbox·Select/Native, [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15), [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27), `Disclosure`에는 Details 샘플이 있습니다. 앞의 세 가지 HTML 예시는 아직 Figma 자동 변환 결과가 아니며, Dropdown과 RadioGroup은 Figma 세트 구조와 텍스트를 변환해 생성했습니다. 각 Docs 페이지에 실제 원본 노드 링크를 표시합니다. [이름과 HTML 의미 규칙](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)을 참고하세요.
+
+`Sample/Actions/Button/Primary`의 `Instance 29-17` 스토리에서는 [원본과 배경색만 다른 Figma 인스턴스](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=29-17)를 볼 수 있습니다. [instance-examples.json](./design-data/instance-examples.json)에 원본 컴포넌트 ID, 인스턴스 ID, 색상 토큰 override를 기록했습니다. 별도 이름 필드는 허용하지 않으며, 현재 Storybook 스토리의 표시 이름은 인스턴스 ID를 옮겨 적은 수동 스냅샷입니다. Figma 변경을 자동으로 가져와 ID suffix를 포함한 스토리를 생성하고 PR로 만드는 기능은 #6의 범위입니다.
+
 사용할 때 `@sprout-woof/design-system/styles.css`를 한 번 가져온 뒤 `Button`을 렌더링합니다.
 
 ```tsx
