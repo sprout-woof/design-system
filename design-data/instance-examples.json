@@ -1,0 +1,12 @@
+{
+  "instances": [
+    {
+      "original_id": "29:17",
+      "component_original_id": "2:5",
+      "source_url": "https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=29-17",
+      "overrides": {
+        "backgroundToken": "overrideSample"
+      }
+    }
+  ]
+}

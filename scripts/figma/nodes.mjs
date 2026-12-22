@@ -15,11 +15,25 @@ export function findComponents(node) {
   return (node.children ?? []).flatMap(findComponents);
 }
 
+function findById(node, id) {
+  if (!node) return null;
+  if (node.id === id) return node;
+  for (const child of node.children ?? []) {
+    const found = findById(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
 export function selectNodes(payload, id, name, staleId = false) {
   const node = payload.nodes
     ? (id ? payload.nodes[id]?.document : Object.values(payload.nodes)[0]?.document)
     : payload.document ?? payload;
-  const candidates = ROOT_NODE_TYPES.includes(node?.type) && !staleId
+  const selected = id && !payload.nodes ? findById(node, id) : null;
+  if (id && !payload.nodes && !selected && !staleId) throw new Error(`Figma node ${id} was not found in the input`);
+  const candidates = selected && ROOT_NODE_TYPES.includes(selected.type) && !staleId
+    ? [selected]
+    : ROOT_NODE_TYPES.includes(node?.type) && !staleId
     ? [node]
     : findComponents(node);
   const matches = name ? candidates.filter((candidate) => candidate.name === name) : candidates;

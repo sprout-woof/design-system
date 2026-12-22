@@ -43,6 +43,7 @@ async function loadPayload(args, figma) {
 async function main() {
   const args = options(process.argv.slice(2));
   const figma = args.url ? parseFigmaUrl(args.url) : null;
+  const sourceFileKey = figma?.fileKey ?? null;
   const { payload, staleId } = await loadPayload(args, figma);
   const nodes = selectNodes(payload, figma?.nodeId, args.name, staleId);
   const tokens = JSON.parse(await readFile(new URL('../design-data/tokens.json', import.meta.url), 'utf8'));
@@ -54,7 +55,7 @@ async function main() {
     ]);
     if (issues.length) throw new Error(`Design validation failed (${issues.length} issue${issues.length === 1 ? '' : 's'}):\n${issues.map((issue) => `- ${issue}`).join('\n')}`);
   }
-  const results = nodes.map((node) => ({ node, ...convertNode(node, tokenOutput.variables) }));
+  const results = nodes.map((node) => ({ node, ...convertNode(node, tokenOutput.variables, false, sourceFileKey) }));
   if (new Set(results.map((result) => result.name)).size !== results.length) {
     throw new Error('Multiple components have the same generated name; use --name to select one');
   }
@@ -65,7 +66,13 @@ async function main() {
     writeFile(resolve(directory, `${name}.css`), css),
   ]));
   await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
-  await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.map(({ node, name }) => ({ original_id: node.id, type: node.type, name: node.name, output: `${name}.tsx` })), null, 2) + '\n');
+  await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.map(({ node, name }) => ({
+    original_id: node.id,
+    ...(sourceFileKey ? { source_url: `https://www.figma.com/design/${sourceFileKey}/?node-id=${node.id.replace(':', '-')}` } : {}),
+    type: node.type,
+    name: node.name,
+    output: `${name}.tsx`,
+  })), null, 2) + '\n');
   for (const { node, name } of results) console.log(`Generated ${basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
 }
 

@@ -1,12 +1,14 @@
 [
   {
     "original_id": "2:5",
+    "source_url": "https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5",
     "type": "COMPONENT",
     "name": "Button/Primary",
     "output": "ButtonPrimary.tsx"
   },
   {
     "original_id": "13:2",
+    "source_url": "https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2",
     "type": "COMPONENT",
     "name": "Button/Secondary",
     "output": "ButtonSecondary.tsx"

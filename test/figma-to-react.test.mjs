@@ -37,6 +37,8 @@ test('generates React and CSS from a component node', async () => {
   const { name, tsx, css } = convertNode(fixture.document.children.find((node) => node.id === '2:5'), output.variables);
   assert.equal(name, 'ButtonPrimary');
   assert.match(tsx, /export function ButtonPrimary\(\)/);
+  assert.doesNotMatch(tsx, /Source:/);
+  assert.match(convertNode(fixture.document.children.find((node) => node.id === '2:5'), output.variables, false, 'o87CApWHofYXTisObUnH6X').tsx, /https:\/\/www\.figma\.com\/design\/o87CApWHofYXTisObUnH6X\/\?node-id=2-5/);
   assert.match(tsx, /<button className="figma-button-primary" type="button">/);
   assert.match(tsx, /<span className="figma-button-primary-1">\{"Button"\}<\/span>/);
   assert.match(css, /background-color: var\(--sprout-color-primary\);/);

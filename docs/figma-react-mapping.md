@@ -6,7 +6,9 @@
 | --- | --- | --- |
 | `COMPONENT`·`FRAME`·`INSTANCE` | React 함수 1개 | 루트로 선택할 수 있는 노드 타입이다. |
 | 이름 `Button/Primary` | `ButtonPrimary` 함수 | `/`로 나눈 PascalCase 구간을 이어 붙인다. |
-| 이름이 `Button`으로 시작 | `<button type="button">` | 현재 샘플의 의미 태그 규칙이다. 다른 루트는 `<div>`, 텍스트는 `<span>`이다. |
+| 이름이 `Button`으로 시작 | `<button type="button">` | 아래의 세트 규칙과 일치하지 않는 다른 루트는 `<div>`, 텍스트는 `<span>`이다. |
+| `Select/Dropdown` | 선택 전용 combobox + listbox | `Trigger`와 `Options`를 정확히 한 개씩 둔다. `Trigger`에는 `SelectedValue`와 `Chevron`, `Options`에는 한 개 이상의 `Option/Label`을 둔다. |
+| `RadioGroup/Default` | `<fieldset>` + 라디오 입력 | `Legend`와 한 개 이상의 `RadioOption`을 둔다. 각 항목에는 `Radio`와 `Label`을 정확히 한 개씩 둔다. |
 | `layoutMode: HORIZONTAL`·`VERTICAL` | `display: flex`, `flex-direction: row`·`column` | 자식이 들어가는 방향을 보존한다. |
 | `primaryAxisAlignItems` | `justify-content` | 주축의 `MIN`·`CENTER`·`MAX`·간격 분배 값을 대응한다. |
 | `counterAxisAlignItems` | `align-items` | 교차축의 `MIN`·`CENTER`·`MAX`·`BASELINE`을 대응한다. |
@@ -22,3 +24,15 @@
 `--strict-design`은 이 레이아웃 검사와 함께 단색 채우기 및 0이 아닌 모서리 반경이 등록된 Figma Variable에 연결됐는지 검사한다. 값만 토큰과 같아도 Variable 연결이 없으면 오류로 보고한다.
 
 현재 `GRID`, Auto Layout 줄바꿈, 이미지·SVG, variant, 인스턴스 오버라이드, Variable 별칭·모드 추출은 대응하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
+
+## 컴포넌트 이름과 HTML 의미
+
+Figma 컴포넌트 이름의 첫 구간에는 `Button`, `TextInput`, `Checkbox`, `Select`, `RadioGroup`처럼 용도를 적는다. 뒤 구간은 `Primary`, `Native`, `Dropdown`, `Default` 등 디자인 변형과 동작 방식을 나타낸다. `Select/Native`는 브라우저 기본 `<select>`, `Select/Dropdown`은 Trigger와 Options로 구성된 선택형 목록, `RadioGroup/Default`는 보이는 라디오 항목들의 묶음이다. 선택형 목록과 정보 펼침 영역을 모두 `Dropdown`으로 이름 짓지 않는다. 변환기는 현재 `Button`, `Select/Dropdown`, `RadioGroup/Default`의 의미와 동작을 구현한다. 그 외 루트는 `<div>`로 만든다.
+
+Storybook의 TextInput·Checkbox·Select/Native·Details는 각각 `<input type="text">`, `<input type="checkbox">`, `<select>`, `<details>/<summary>`의 로컬 HTML 예시다. [Figma 컴포넌트 샘플](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=18-2)은 만들어졌지만 아직 변환 결과와 연결되지 않았다. [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15)과 [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27)는 Figma 레이어의 텍스트와 세트 구조를 읽어 Storybook의 클릭·키보드 샘플로 생성한다. 현재 이 두 변환의 CSS는 샘플 디자인에 맞춘 고정 스타일이며, 레이어의 색·크기 변경을 자동 반영하지 않는다. 링크 목적지와 이동 action은 앱 DB에서 관리한다.
+
+세트 검사는 변환 시 실행한다. `Select/Dropdown`에서 `Trigger` 또는 `Options`가 없거나 중복되거나, `Option`의 `Label`이 없으면 오류다. `RadioGroup/Default`에서 `Legend`, `RadioOption`의 `Radio` 또는 `Label`이 없으면 오류다. 같은 이름의 옵션도 오류다. `--input`에 Figma JSON을 전달하면서 `--url`을 함께 지정하면 원본 링크를 생성 주석과 manifest에 남긴다.
+
+Figma URL로 변환하면 생성 TSX 주석과 `manifest.json`의 `source_url`에 실제 파일 키·노드 ID의 원본 링크를 남긴다. `--input` JSON만으로 변환할 때 파일 키를 알 수 없으면 링크를 만들지 않는다.
+
+인스턴스 override 예시는 `design-data/instance-examples.json`에 메인 컴포넌트 ID와 인스턴스 ID, 바뀐 속성만 기록한다. 컴포넌트 이름이나 별도 suffix 필드는 두지 않는다. 현재 Button 색상 override 예시의 Storybook 표시 이름은 인스턴스 ID를 옮겨 적은 수동 스냅샷이다. Figma API에서 인스턴스를 찾아 이 JSON과 ID suffix를 포함한 Storybook 스토리를 생성하는 자동 동기화는 아직 지원하지 않는다.
