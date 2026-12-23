@@ -17,7 +17,7 @@ test('every Storybook sample renders a component generated from a Figma node', a
   assert.ok(files.length > 0);
   for (const file of files) {
     const story = await readFile(file, 'utf8');
-    const componentImports = [...story.matchAll(/^import \{ \w+ \} from '(\.[^']+)';$/gm)];
+    const componentImports = [...story.matchAll(/^import \{ \w+(?: as \w+)? \} from '(\.[^']+)';$/gm)];
     assert.ok(componentImports.length > 0, `${file} has no component import`);
     for (const [, sourcePath] of componentImports) {
       const component = await readFile(resolve(dirname(file), `${sourcePath}.tsx`), 'utf8');

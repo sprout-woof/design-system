@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 
 import { VisibilityExample } from './VisibilityExample';
 
 const meta = {
-  title: "Sample/test (o87CApWHofYXTisObUnH6X)/Page 1 (0-1)/Visibility/Example",
+  title: "Sample/test (o87CApWHofYXTisObUnH6X)/Sample (0-1)/Visibility/Example",
   component: VisibilityExample,
   parameters: { docs: { description: { component: "Figma source: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=45-17" } } },
 } satisfies Meta<typeof VisibilityExample>;

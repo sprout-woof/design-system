@@ -8,8 +8,7 @@ import { hasNode, parseFigmaUrl, selectNodes } from './figma/nodes.mjs';
 import { convertNode } from './figma/react.mjs';
 import { tokenVariables } from './figma/tokens.mjs';
 import { tokenIssues } from './figma/validation.mjs';
-import { mergeStoryManifest, obsoleteStoryFiles, pageForNode, storyOutputs, storySource } from './figma/source.mjs';
-import { canReuseComponent } from './figma/reuse.mjs';
+import { assertUniqueNames, manifestEntry, markReused, writePages } from './figma/output.mjs';
 
 function options(args) {
   const result = {};
@@ -69,77 +68,34 @@ async function main() {
     if (issues.length) throw new Error(`Design validation failed (${issues.length} issue${issues.length === 1 ? '' : 's'}):\n${issues.map((issue) => `- ${issue}`).join('\n')}`);
   }
   const results = nodes.map((node) => ({ node, ...convertNode(node, tokenOutput.variables, false, sourceFileKey) }));
-  if (new Set(results.map((result) => result.name)).size !== results.length) {
-    throw new Error('Multiple components have the same generated name; use --name to select one');
-  }
-  const componentById = new Map(results.filter(({ node }) => node.type === 'COMPONENT').map((result) => [result.node.id, result]));
-  for (const result of results) {
-    const component = componentById.get(result.node.componentId);
-    if (component && canReuseComponent(result.node, component.node, tokenOutput.variables, sourceFileKey)) {
-      result.reuseName = component.name;
-    }
-  }
-  const pages = liveSource ? new Map(results.map(({ node }) => [node.id, pageForNode(payload, node.id)])) : null;
-  const storyGroups = new Map();
+  let directory = resolve(args.out);
   if (liveSource) {
-    for (const result of results) {
-      const page = pages.get(result.node.id);
-      const key = `${page.id}/${result.node.name}`;
-      if (!storyGroups.has(key)) storyGroups.set(key, { page, entries: [] });
-      storyGroups.get(key).entries.push(result);
-    }
-  }
-  const stories = liveSource ? storyOutputs([...storyGroups.values()]) : [];
-  const entries = results.map(({ node, name, reuseName }) => ({
-    original_id: node.id,
-    ...(node.type === 'INSTANCE' ? {
-      component_original_id: node.componentId,
-      overridden_fields: [...new Set((node.overrides ?? []).flatMap((override) => override.overriddenFields ?? []))],
-      ...(reuseName ? { reused_component_id: node.componentId } : {}),
-    } : {}),
-    ...(liveSource ? {
-      project_name: projectName,
-      file_key: figma.fileKey,
-      file_name: metadata.name,
-      page_id: pages.get(node.id).id,
-      page_name: pages.get(node.id).name,
-    } : {}),
-    ...(sourceFileKey ? { source_url: `https://www.figma.com/design/${sourceFileKey}/?node-id=${node.id.replace(':', '-')}` } : {}),
-    type: node.type,
-    name: node.name,
-    output: `${reuseName ?? name}.tsx`,
-  }));
-  const directory = liveSource ? resolve(args.out, directoryName(projectName), figma.fileKey) : resolve(args.out);
-  await mkdir(directory, { recursive: true });
-  let manifest = entries;
-  if (liveSource) {
-    const previous = await readFile(resolve(directory, 'manifest.json'), 'utf8').then(JSON.parse).catch((error) => {
-      if (error.code === 'ENOENT') return [];
-      throw error;
+    directory = resolve(directory, directoryName(projectName), figma.fileKey);
+    const isPage = payload.document?.children?.some((page) => page.id === figma.nodeId);
+    await writePages({
+      root: directory,
+      payload,
+      results,
+      variables: tokenOutput.variables,
+      tokensCss: tokenOutput.css,
+      fileKey: figma.fileKey,
+      fileName: metadata.name,
+      projectName,
+      completePages: args.name ? new Set() : !figma.nodeId ? 'all' : new Set(isPage ? [figma.nodeId] : []),
     });
-    manifest = mergeStoryManifest(previous, entries, stories, !figma.nodeId && !args.name);
-    await Promise.all(obsoleteStoryFiles(previous, manifest).map((file) => rm(resolve(directory, file), { force: true })));
+  } else {
+    assertUniqueNames(results);
+    markReused(results, tokenOutput.variables, sourceFileKey);
+    await mkdir(directory, { recursive: true });
+    await Promise.all(results.flatMap(({ name, reuseName, tsx, css }) => [[`${name}.tsx`, tsx], [`${name}.css`, css]]
+      .map(([file, content]) => reuseName ? rm(resolve(directory, file), { force: true }) : writeFile(resolve(directory, file), content))));
+    await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
+    await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.map((result) => manifestEntry(result, sourceFileKey)), null, 2) + '\n');
   }
-  await Promise.all(results.filter((result) => result.reuseName).flatMap(({ name }) => [
-    rm(resolve(directory, `${name}.tsx`), { force: true }),
-    rm(resolve(directory, `${name}.css`), { force: true }),
-  ]));
-  await Promise.all(results.filter((result) => !result.reuseName).flatMap(({ name, tsx, css }) => [
-    writeFile(resolve(directory, `${name}.tsx`), tsx),
-    writeFile(resolve(directory, `${name}.css`), css),
-  ]));
-  if (liveSource) {
-    await Promise.all(stories.map(({ page, entries, file }) => writeFile(
-      resolve(directory, file),
-      storySource({ entries, page, projectName, fileName: metadata.name, fileKey: figma.fileKey }),
-    )));
-  }
-  await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
-  await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-  for (const { node, name, reuseName } of results) {
+  for (const { node, name, reuseName, directory: page } of results) {
     console.log(reuseName
       ? `Reused ${reuseName} for ${node.type} ${node.id}`
-      : `Generated ${basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
+      : `Generated ${page ?? basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
   }
 }
 

@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { SelectNative } from './SelectNative';
 
 const meta = {
-  title: "Sample/test (o87CApWHofYXTisObUnH6X)/Page 1 (0-1)/Select/Native",
+  title: "Sample/test (o87CApWHofYXTisObUnH6X)/Sample (0-1)/Select/Native",
   component: SelectNative,
   parameters: { docs: { description: { component: "Figma source: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=17-9" } } },
 } satisfies Meta<typeof SelectNative>;

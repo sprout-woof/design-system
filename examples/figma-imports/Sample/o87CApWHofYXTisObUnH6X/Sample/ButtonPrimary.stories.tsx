@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { ButtonPrimary } from './ButtonPrimary';
 import { ButtonPrimaryInstance2917 } from './ButtonPrimaryInstance2917';
 
 const meta = {
-  title: "Sample/test (o87CApWHofYXTisObUnH6X)/Page 1 (0-1)/Button/Primary",
+  title: "Sample/test (o87CApWHofYXTisObUnH6X)/Sample (0-1)/Button/Primary",
   component: ButtonPrimary,
   parameters: { docs: { description: { component: "Figma source: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=2-5" } } },
 } satisfies Meta<typeof ButtonPrimary>;

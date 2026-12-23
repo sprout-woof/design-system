@@ -1,6 +1,6 @@
-@import './tokens.css';
+@import '../tokens.css';
 
-.figma-button-primary-instance2917 {
+.figma-sample__button-primary-instance2917 {
   position: relative;
   width: 200px;
   height: 60px;
@@ -19,7 +19,7 @@
   border-radius: var(--sprout-radius-button);
 }
 
-.figma-button-primary-instance2917-1 {
+.figma-sample__button-primary-instance2917-1 {
   box-sizing: border-box;
   color: var(--sprout-color-onPrimary);
   font-family: "Inter", sans-serif;

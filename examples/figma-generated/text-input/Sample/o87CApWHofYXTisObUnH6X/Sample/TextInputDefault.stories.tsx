@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { TextInputDefault } from './TextInputDefault';
 
 const meta = {
-  title: "Sample/test (o87CApWHofYXTisObUnH6X)/Page 1 (0-1)/TextInput/Default",
+  title: "Sample/test (o87CApWHofYXTisObUnH6X)/Sample (0-1)/TextInput/Default",
   component: TextInputDefault,
   parameters: { docs: { description: { component: "Figma source: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=17-2" } } },
 } satisfies Meta<typeof TextInputDefault>;

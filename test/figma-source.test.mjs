@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { mergeStoryManifest, obsoleteStoryFiles, pageForNode, storyOutputs, storySource } from '../scripts/figma/source.mjs';
+import { pageForNode, storyOutputs, storySource } from '../scripts/figma/source.mjs';
 
 const fixture = JSON.parse(await readFile(new URL('./fixtures/semantic-node.json', import.meta.url), 'utf8'));
 
@@ -45,6 +45,7 @@ test('rejects Storybook output paths shared by different component names', () =>
   const page = { id: '0:1', name: 'Page 1' };
   const groups = ['Button/Primary', 'ButtonPrimary'].map((name) => ({
     page,
+    directory: 'Actions',
     entries: [{ node: { name, type: 'COMPONENT' } }],
   }));
   assert.throws(() => storyOutputs(groups), /overwrite the same Storybook story file/);
@@ -52,42 +53,14 @@ test('rejects Storybook output paths shared by different component names', () =>
 
 test('an instance-only story can reuse a component from another page', () => {
   const source = storySource({
-    entries: [{ name: 'ButtonPrimaryInstance2915', reuseName: 'ButtonPrimary', node: { id: '29:15', name: 'Button/Primary', type: 'INSTANCE', componentId: '2:5' } }],
+    entries: [{ name: 'ButtonPrimaryInstance2915', reuseName: 'ButtonPrimary', directory: 'Examples', reuseDirectory: 'Actions', node: { id: '29:15', name: 'Button/Primary', type: 'INSTANCE', componentId: '2:5' } }],
     page: { id: '0:2', name: 'Examples' },
     projectName: 'Sample',
     fileName: 'test',
     fileKey: 'file123',
   });
-  assert.match(source, /component: ButtonPrimary,/);
-  assert.match(source, /import \{ ButtonPrimary \}/);
+  assert.match(source, /component: Actions_ButtonPrimary,/);
+  assert.match(source, /import \{ ButtonPrimary as Actions_ButtonPrimary \} from '\.\.\/Actions\/ButtonPrimary';/);
+  assert.match(source, /render: \(\) => <Actions_ButtonPrimary \/>/);
   assert.doesNotMatch(source, /component: ButtonPrimaryInstance2915/);
-});
-
-test('removes obsolete generated stories when an instance moves pages', () => {
-  const previous = [
-    { page_id: '0:1', name: 'Button/Primary' },
-    { page_id: '0:2', name: 'Button/Primary' },
-  ];
-  const current = [{ page_id: '0:1', name: 'Button/Primary' }];
-  assert.deepEqual(obsoleteStoryFiles(previous, current), ['0-2-ButtonPrimary.stories.tsx']);
-});
-
-test('scoped regeneration retains unrelated stories and manifest entries', () => {
-  const previous = [
-    { original_id: '2:5', page_id: '0:1', name: 'Button/Primary' },
-    { original_id: '2:6', page_id: '0:1', name: 'Select/Native' },
-  ];
-  const entries = [{ original_id: '2:5', page_id: '0:1', name: 'Button/Primary' }];
-  const stories = [{ file: '0-1-ButtonPrimary.stories.tsx' }];
-  const next = mergeStoryManifest(previous, entries, stories, false);
-  assert.deepEqual(next.map((entry) => entry.original_id), ['2:6', '2:5']);
-  assert.deepEqual(obsoleteStoryFiles(previous, next), []);
-  assert.deepEqual(mergeStoryManifest(previous, entries, stories, true), entries);
-});
-
-test('scoped regeneration rejects overwriting a retained preview', () => {
-  const previous = [{ original_id: '2:5', page_id: '0:1', name: 'Button/Primary' }];
-  const entries = [{ original_id: '2:6', page_id: '0:1', name: 'Button/Primary' }];
-  const stories = [{ file: '0-1-ButtonPrimary.stories.tsx' }];
-  assert.throws(() => mergeStoryManifest(previous, entries, stories, false), /overwrite another preview/);
 });

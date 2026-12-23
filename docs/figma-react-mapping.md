@@ -30,6 +30,18 @@
 
 현재 `GRID`, Auto Layout 줄바꿈, 이미지·SVG, variant, Variable 별칭·모드 추출은 대응하지 않는다. 프로토타입은 한 노드의 `ON_CLICK`과 Boolean `SET_VARIABLE`로 같은 컴포넌트 안의 레이어 표시 여부를 바꾸는 경우만 변환한다. 그 외 트리거·액션, 표시 대상이 없는 변수 변경, 표시 여부 변수에 묶인 클릭 노드, 중첩 인터랙티브 컨트롤, 중첩된 표시 여부 변수 연결은 변환 오류로 처리한다. 인스턴스는 Figma가 반환한 현재 노드의 지원 속성으로 별도 React 함수를 만들며, 모든 override 유형의 의미 변환을 보장하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
 
+## 페이지별 출력
+
+Figma URL로 변환하면 `<프로젝트>/<파일 키>/<페이지 이름>/`에 TSX·CSS·스토리·`manifest.json`을 만들고, `tokens.css`는 파일 키 폴더에서 함께 쓴다. 다른 페이지에는 같은 컴포넌트 이름을 쓸 수 있다.
+
+- 페이지 이름은 `Actions`처럼 PascalCase 한 단어로 쓴다. 형식이 다르거나 한 파일에서 이름이 겹치면(대소문자만 다른 경우 포함) 페이지 ID를 표시하고 중단한다. Figma에서 이름을 바꾼 뒤 다시 변환한다.
+- CSS 클래스에는 `figma-actions__button-primary`처럼 페이지 이름을 넣는다. 다른 Figma 파일의 같은 페이지·컴포넌트 이름까지 구분하지는 않는다.
+- 인스턴스가 다른 페이지의 원본을 재사용하면 `import { ButtonPrimary as Actions_ButtonPrimary } from '../Actions/ButtonPrimary'`처럼 경로와 별칭을 명시한다.
+- 페이지 이름이 바뀌거나 컴포넌트가 다른 페이지로 옮겨지면 이전 생성 파일을 지운다. 일부만 변환해 다른 페이지의 import가 깨질 때는 쓰기 전에 중단하므로 파일 전체를 변환한다.
+- 같은 페이지의 `Button/Primary`와 `ButtonPrimary`처럼 React 이름이 겹치면 오류다.
+
+`--input` JSON 변환에는 페이지 정보가 없을 수 있으므로 `--out`에 바로 저장한다.
+
 ## 컴포넌트 이름과 HTML 의미
 
 Figma 컴포넌트 이름의 첫 구간에는 `Button`, `TextInput`, `Checkbox`, `Select`, `RadioGroup`처럼 용도를 적는다. 뒤 구간은 `Primary`, `Native`, `Dropdown`, `Default` 등 디자인 변형과 동작 방식을 나타낸다. `Select/Native`는 브라우저 기본 `<select>`, `Select/Dropdown`은 Trigger와 Options로 구성된 선택형 목록, `RadioGroup/Default`는 보이는 라디오 항목들의 묶음이다. 선택형 목록과 정보 펼침 영역을 모두 `Dropdown`으로 이름 짓지 않는다. 위 이름과 레이어 계약에 맞는 샘플은 Figma 노드에서 HTML 컨트롤로 변환한다. 그 외 루트는 `<div>`로 만든다.

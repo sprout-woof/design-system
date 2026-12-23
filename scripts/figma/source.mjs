@@ -33,37 +33,15 @@ function semanticPlay(node) {
 }
 
 export function storyOutputs(groups) {
-  const outputs = groups.map(({ page, entries }) => ({
+  const outputs = groups.map(({ page, directory, entries }) => ({
     page,
     entries,
-    file: `${page.id.replace(':', '-')}-${reactName(entries[0].node.name)}.stories.tsx`,
+    file: `${directory}/${reactName(entries[0].node.name)}.stories.tsx`,
   }));
   if (new Set(outputs.map(({ file }) => file)).size !== outputs.length) {
     throw new Error('Different Figma component names would overwrite the same Storybook story file');
   }
   return outputs;
-}
-
-function manifestStoryFiles(manifest) {
-  return new Set(manifest.filter((entry) => /^\d+:\d+$/.test(entry.page_id ?? ''))
-    .map((entry) => `${entry.page_id.replace(':', '-')}-${reactName(entry.name)}.stories.tsx`));
-}
-
-export function obsoleteStoryFiles(previousManifest, nextManifest) {
-  const current = manifestStoryFiles(nextManifest);
-  const previous = manifestStoryFiles(previousManifest);
-  return [...previous].filter((file) => !current.has(file));
-}
-
-export function mergeStoryManifest(previous, entries, stories, completeFile) {
-  if (completeFile) return entries;
-  const selectedIds = new Set(entries.map((entry) => entry.original_id));
-  const retained = previous.filter((entry) => !selectedIds.has(entry.original_id));
-  const incomingFiles = new Set(stories.map((story) => story.file));
-  if ([...manifestStoryFiles(retained)].some((file) => incomingFiles.has(file))) {
-    throw new Error('Partial conversion would overwrite another preview in the same story; convert the full Figma file');
-  }
-  return [...retained, ...entries];
 }
 
 export function storySource({ entries, page, projectName, fileName, fileKey }) {
@@ -75,10 +53,13 @@ export function storySource({ entries, page, projectName, fileName, fileKey }) {
     ...node.name.split('/').map(titleSegment),
   ].join('/');
   const original = entries.find((entry) => entry.node.type !== 'INSTANCE');
-  const component = original?.name ?? entries[0].reuseName ?? entries[0].name;
+  // A component reused from another page gets an alias, because this page may have one with the same name.
+  const reference = ({ name, reuseName, directory, reuseDirectory }) => reuseName && reuseDirectory !== directory
+    ? { local: `${reuseDirectory}_${reuseName}`, statement: `import { ${reuseName} as ${reuseDirectory}_${reuseName} } from '../${reuseDirectory}/${reuseName}';` }
+    : { local: reuseName ?? name, statement: `import { ${reuseName ?? name} } from './${reuseName ?? name}';` };
+  const component = reference(original ?? entries[0]).local;
   const sourceUrl = original ? `https://www.figma.com/design/${fileKey}/?node-id=${original.node.id.replace(':', '-')}` : null;
-  const imports = [...new Set(entries.map(({ name, reuseName }) => reuseName ?? name))]
-    .map((name) => `import { ${name} } from './${name}';`).join('\n');
+  const imports = [...new Set(entries.map((entry) => reference(entry).statement))].join('\n');
   const targets = new Map();
   function collectTargets(current) {
     const variableId = current.boundVariables?.visible?.id;
@@ -97,7 +78,8 @@ export function storySource({ entries, page, projectName, fileName, fileKey }) {
       `    await expect(canvasElement.querySelector(${JSON.stringify(selector(targetId))}))${value ? '.not' : ''}.toBeNull();`)),
   ]).join('\n');
   const checks = original ? [semanticPlay(original.node), visibilityChecks].filter(Boolean).join('\n') : '';
-  const stories = entries.map(({ node: item, name, reuseName }) => {
+  const stories = entries.map((entry) => {
+    const { node: item, reuseName } = entry;
     if (item.type !== 'INSTANCE') return checks
       ? `export const Original: Story = {\n  play: async ({ canvasElement }) => {\n${checks}\n  },\n};`
       : 'export const Original: Story = {};';
@@ -107,7 +89,7 @@ export function storySource({ entries, page, projectName, fileName, fileKey }) {
     const description = `Figma instance: ${instanceUrl}. Source component: ${item.componentId}. Overridden fields: ${fields.join(', ') || 'none'}.${reuseName ? ' Reuses the source React component.' : ''}`;
     return `export const Instance${suffix}: Story = {
   name: ${JSON.stringify(`Instance ${item.id.replace(':', '-')}`)},
-  render: () => <${reuseName ?? name} />,
+  render: () => <${reference(entry).local} />,
   parameters: { docs: { description: { story: ${JSON.stringify(description)} } } },
 };`;
   }).join('\n\n');

@@ -18,9 +18,9 @@ pnpm storybook:build
 
 Storybook의 시험용 컴포넌트는 최상단 `Sample`에 모으고, 그 아래를 용도에 따라 `Actions`(버튼), `Forms`(입력과 선택), `Disclosure`(정보 펼침)로 나눕니다. Figma는 분류명이 아니라 각 Docs의 원본 링크로 표시합니다. Docs에는 제목·설명과 기존 Original·Instance 스토리의 미리보기를 한 번씩 표시합니다. 미리보기용 컴포넌트를 따로 만들지 않으며, 상호작용 검사는 해당 스토리에서 실행합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. Storybook에 표시하는 모든 컴포넌트는 Figma 원본 노드 링크를 갖습니다. 사이드바 검색으로 컴포넌트를 찾고, 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
 
-`Forms`에는 TextInput·Checkbox·Select/Native, [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15), [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27), `Disclosure`에는 Details 샘플이 있습니다. 앞의 세 가지 HTML 예시는 아직 Figma 자동 변환 결과가 아니며, Dropdown과 RadioGroup은 Figma 세트 구조와 텍스트를 변환해 생성했습니다. 각 Docs 페이지에 실제 원본 노드 링크를 표시합니다. [이름과 HTML 의미 규칙](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)을 참고하세요.
+`Forms`에는 TextInput·Checkbox·Select/Native, [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15), [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27), `Disclosure`에는 Details 샘플이 있습니다. 모두 Figma 노드의 구조와 텍스트를 변환해 생성했습니다. 각 Docs 페이지에 실제 원본 노드 링크를 표시합니다. [이름과 HTML 의미 규칙](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)을 참고하세요.
 
-[Figma 원본과 인스턴스 Storybook 스토리](./examples/figma-imports/Sample/o87CApWHofYXTisObUnH6X/0-1-ButtonPrimary.stories.tsx)는 페이지 조회 결과에서 자동 생성했습니다. 변환 결과가 원본과 같은 `19:18`·`29:15`는 원본 React 컴포넌트를 재사용하고, `Instance 29-17`은 Figma `INSTANCE` 노드의 색상 override를 읽어 별도로 렌더링합니다. [manifest](./examples/figma-imports/Sample/o87CApWHofYXTisObUnH6X/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. Figma 변경을 자동으로 감지해 PR을 여는 동기화는 #6의 범위입니다.
+[Figma 원본과 인스턴스 Storybook 스토리](./examples/figma-imports/Sample/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)는 페이지 조회 결과에서 자동 생성했습니다. 변환 결과가 원본과 같은 `19:18`·`29:15`는 원본 React 컴포넌트를 재사용하고, `Instance 29-17`은 Figma `INSTANCE` 노드의 색상 override를 읽어 별도로 렌더링합니다. [manifest](./examples/figma-imports/Sample/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. Figma 변경을 자동으로 감지해 PR을 여는 동기화는 #6의 범위입니다.
 
 사용할 때 `@sprout-woof/design-system/styles.css`를 한 번 가져온 뒤 `Button`을 렌더링합니다.
 
@@ -46,7 +46,7 @@ export FIGMA_ACCESS_TOKEN=...
 pnpm convert:figma --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=0-1' --name 'Button/Primary' --out ./examples/figma-imports --project-name Sample
 ```
 
-URL 조회는 Figma 파일 메타데이터에서 폴더명(프로젝트 표시명)과 파일명을, 파일 노드의 조상에서 페이지 ID·이름을 함께 가져옵니다. 결과는 `--out/<프로젝트>/<파일 키>/`에 저장되고 manifest에는 프로젝트명·파일 키·페이지 ID·노드 ID가 기록됩니다. 같은 위치에 생성한 `*.stories.tsx`는 Storybook에서 프로젝트 → 파일 → 페이지 순으로 자동 분류됩니다. 샘플의 Figma 폴더명은 `test`여서 위 예시에서는 `--project-name Sample`로 표시명만 지정했습니다. 실제 프로젝트는 이 옵션을 생략하면 Figma 폴더명을 사용합니다. Storybook에서 보려면 `--out`을 `examples/` 아래로 지정합니다. Figma 토큰에는 파일 내용과 파일 메타데이터 조회 권한이 필요합니다.
+URL 조회는 Figma 파일 메타데이터에서 폴더명(프로젝트 표시명)과 파일명을, 파일 노드의 조상에서 페이지 ID·이름을 함께 가져옵니다. 결과는 `--out/<프로젝트>/<파일 키>/<페이지 이름>/`에 저장되고 페이지별 manifest에는 프로젝트명·파일 키·페이지 ID·노드 ID가 기록됩니다. 같은 위치에 생성한 `*.stories.tsx`는 Storybook에서 프로젝트 → 파일 → 페이지 순으로 자동 분류됩니다. 샘플의 Figma 폴더명은 `test`여서 위 예시에서는 `--project-name Sample`로 표시명만 지정했습니다. 실제 프로젝트는 이 옵션을 생략하면 Figma 폴더명을 사용합니다. Storybook에서 보려면 `--out`을 `examples/` 아래로 지정합니다. Figma 토큰에는 파일 내용과 파일 메타데이터 조회 권한이 필요합니다.
 
 토큰 없이 변환 로직을 확인할 때는 Figma 노드 API 응답 JSON을 입력할 수 있습니다.
 
@@ -69,7 +69,7 @@ PR CI는 이름 검사, 테스트, 라이브러리 빌드, 엄격 변환, 미리
 
 검사 결과는 `validate` 작업에서 JSON으로 만들고, 작업 출력값으로 `review` 작업에 전달합니다. `review`는 [`scripts/post-design-review.mjs`](./scripts/post-design-review.mjs)로 PR 리뷰를 게시합니다. 로컬에서 실행하면 `generated/ci-diagnostics.json`에 저장합니다.
 
-페이지 URL을 입력하면 그 페이지 아래의 컴포넌트를 모두 찾아 변환하고, 프로젝트·파일별 출력 디렉터리의 `manifest.json`에 각 컴포넌트의 출처와 타입을 기록합니다. 지정한 노드 ID가 사라졌을 때 후보가 하나면 자동으로 찾고, 여러 개면 후보 목록을 보여줍니다. 이때 `--name 'Button/Primary'`로 대상을 지정할 수 있습니다. Figma API의 `type`을 매번 읽으므로 프레임과 컴포넌트의 구분을 별도로 수작업 등록할 필요는 없습니다.
+페이지 URL을 입력하면 그 페이지 아래의 컴포넌트를 모두 찾아 변환하고, 페이지별 출력 디렉터리의 `manifest.json`에 각 컴포넌트의 출처와 타입을 기록합니다. 지정한 노드 ID가 사라졌을 때 후보가 하나면 자동으로 찾고, 여러 개면 후보 목록을 보여줍니다. 이때 `--name 'Button/Primary'`로 대상을 지정할 수 있습니다. Figma API의 `type`을 매번 읽으므로 프레임과 컴포넌트의 구분을 별도로 수작업 등록할 필요는 없습니다.
 
 Figma 컴포넌트 이름은 `Button/Primary`처럼 PascalCase 구간으로 작성합니다. `pnpm validate:design`과 PR CI가 이름 형식·ID 중복·React 이름 충돌을 검사합니다. 앱은 배포된 패키지의 정확한 버전을 지정하고, 이름 변경은 새 릴리스에서 적용합니다. 현재 패키지는 `0.0.0` 로컬 실험용이며 아직 배포하지 않았습니다.
 

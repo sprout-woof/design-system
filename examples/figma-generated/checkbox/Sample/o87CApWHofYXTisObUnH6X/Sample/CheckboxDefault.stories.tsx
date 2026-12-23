@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { CheckboxDefault } from './CheckboxDefault';
 
 const meta = {
-  title: "Sample/test (o87CApWHofYXTisObUnH6X)/Page 1 (0-1)/Checkbox/Default",
+  title: "Sample/test (o87CApWHofYXTisObUnH6X)/Sample (0-1)/Checkbox/Default",
   component: CheckboxDefault,
   parameters: { docs: { description: { component: "Figma source: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=17-6" } } },
 } satisfies Meta<typeof CheckboxDefault>;
