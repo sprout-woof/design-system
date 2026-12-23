@@ -8,7 +8,7 @@ import { hasNode, parseFigmaUrl, selectNodes } from './figma/nodes.mjs';
 import { convertNode } from './figma/react.mjs';
 import { tokenVariables } from './figma/tokens.mjs';
 import { tokenIssues } from './figma/validation.mjs';
-import { pageForNode, storyOutputs, storySource } from './figma/source.mjs';
+import { mergeStoryManifest, obsoleteStoryFiles, pageForNode, storyOutputs, storySource } from './figma/source.mjs';
 import { canReuseComponent } from './figma/reuse.mjs';
 
 function options(args) {
@@ -90,24 +90,7 @@ async function main() {
     }
   }
   const stories = liveSource ? storyOutputs([...storyGroups.values()]) : [];
-  const directory = liveSource ? resolve(args.out, directoryName(projectName), figma.fileKey) : resolve(args.out);
-  await mkdir(directory, { recursive: true });
-  await Promise.all(results.filter((result) => result.reuseName).flatMap(({ name }) => [
-    rm(resolve(directory, `${name}.tsx`), { force: true }),
-    rm(resolve(directory, `${name}.css`), { force: true }),
-  ]));
-  await Promise.all(results.filter((result) => !result.reuseName).flatMap(({ name, tsx, css }) => [
-    writeFile(resolve(directory, `${name}.tsx`), tsx),
-    writeFile(resolve(directory, `${name}.css`), css),
-  ]));
-  if (liveSource) {
-    await Promise.all(stories.map(({ page, entries, file }) => writeFile(
-      resolve(directory, file),
-      storySource({ entries, page, projectName, fileName: metadata.name, fileKey: figma.fileKey }),
-    )));
-  }
-  await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
-  await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.map(({ node, name, reuseName }) => ({
+  const entries = results.map(({ node, name, reuseName }) => ({
     original_id: node.id,
     ...(node.type === 'INSTANCE' ? {
       component_original_id: node.componentId,
@@ -125,7 +108,34 @@ async function main() {
     type: node.type,
     name: node.name,
     output: `${reuseName ?? name}.tsx`,
-  })), null, 2) + '\n');
+  }));
+  const directory = liveSource ? resolve(args.out, directoryName(projectName), figma.fileKey) : resolve(args.out);
+  await mkdir(directory, { recursive: true });
+  let manifest = entries;
+  if (liveSource) {
+    const previous = await readFile(resolve(directory, 'manifest.json'), 'utf8').then(JSON.parse).catch((error) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    manifest = mergeStoryManifest(previous, entries, stories, !figma.nodeId && !args.name);
+    await Promise.all(obsoleteStoryFiles(previous, manifest).map((file) => rm(resolve(directory, file), { force: true })));
+  }
+  await Promise.all(results.filter((result) => result.reuseName).flatMap(({ name }) => [
+    rm(resolve(directory, `${name}.tsx`), { force: true }),
+    rm(resolve(directory, `${name}.css`), { force: true }),
+  ]));
+  await Promise.all(results.filter((result) => !result.reuseName).flatMap(({ name, tsx, css }) => [
+    writeFile(resolve(directory, `${name}.tsx`), tsx),
+    writeFile(resolve(directory, `${name}.css`), css),
+  ]));
+  if (liveSource) {
+    await Promise.all(stories.map(({ page, entries, file }) => writeFile(
+      resolve(directory, file),
+      storySource({ entries, page, projectName, fileName: metadata.name, fileKey: figma.fileKey }),
+    )));
+  }
+  await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
+  await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
   for (const { node, name, reuseName } of results) {
     console.log(reuseName
       ? `Reused ${reuseName} for ${node.type} ${node.id}`

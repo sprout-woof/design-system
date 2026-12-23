@@ -17,8 +17,26 @@ export function convertNode(node, variables = new Map(), strictLayout = false, f
   if (!node || !ROOT_NODE_TYPES.includes(node.type)) throw new Error('Select a Figma component or frame');
   if (strictLayout) validateLayout(node, variables);
   const semantic = convertSemantic(node, fileKey);
-  if (semantic && node.type !== 'INSTANCE') return semantic;
   const name = outputName ?? reactName(node.name) + (node.type === 'INSTANCE' ? `Instance${node.id.replace(/[^A-Za-z0-9]/g, '')}` : '');
+  if (semantic) {
+    const { targets, clicks } = visibilityInteractions(node);
+    if (targets.size || clicks.size) {
+      throw new Error(`${node.name} (${node.id}): prototype actions and variable-bound visibility are not supported by semantic conversion`);
+    }
+    if (name === semantic.name) return semantic;
+    let tsx = semantic.tsx
+      .replace(`./${semantic.name}.css`, `./${name}.css`)
+      .replace(`export function ${semantic.name}()`, `export function ${name}()`);
+    let css = semantic.css;
+    if (node.type === 'INSTANCE' && !outputName) {
+      const className = css.match(/\.([a-z0-9-]+)\s*\{/)?.[1];
+      if (!className) throw new Error(`${node.name} (${node.id}): semantic CSS class is missing`);
+      const scoped = `${className}-instance${node.id.replace(/[^A-Za-z0-9]/g, '')}`;
+      tsx = tsx.replace(/className="([^"]+)"/g, (match, value) => value.startsWith(className) ? `className="${value.replace(className, scoped)}"` : match);
+      css = css.replaceAll(`.${className}`, `.${scoped}`);
+    }
+    return { name, tsx, css };
+  }
   const base = cssName(name);
   const rules = [];
   let serial = 0;

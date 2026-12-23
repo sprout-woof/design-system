@@ -1,0 +1,4 @@
+@import './tokens.css';
+.figma-checkbox { display: inline-flex; align-items: center; gap: 8px; font: 500 14px/1.4 Inter, sans-serif; color: #1f2937; cursor: pointer; }
+.figma-checkbox input { width: 18px; height: 18px; margin: 0; accent-color: #2563eb; }
+.figma-checkbox input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }

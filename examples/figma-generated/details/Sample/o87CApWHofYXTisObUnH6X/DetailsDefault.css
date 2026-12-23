@@ -1,0 +1,5 @@
+@import './tokens.css';
+.figma-details { box-sizing: border-box; width: 260px; padding: 12px 16px; border: 1px solid #94a3b8; border-radius: 8px; font: 500 14px/1.4 Inter, sans-serif; color: #1f2937; }
+.figma-details summary { cursor: pointer; }
+.figma-details p { margin: 12px 0 0; font-weight: 400; }
+.figma-details summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }

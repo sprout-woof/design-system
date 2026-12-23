@@ -13,7 +13,58 @@ function source(node, fileKey) {
   return fileKey ? ` Source: https://www.figma.com/design/${fileKey}/?node-id=${node.id.replace(':', '-')}.` : '';
 }
 
+function children(parent, names) {
+  const actual = (parent.children ?? []).map((child) => child.name).sort();
+  if (JSON.stringify(actual) !== JSON.stringify([...names].sort())) {
+    throw new Error(`${parent.name} (${parent.id}): expected ${names.join(', ')} layers`);
+  }
+}
+
+function width(node) {
+  return `${Number(node.absoluteBoundingBox?.width ?? 260)}px`;
+}
+
 export function convertSemantic(node, fileKey) {
+  if (node.name === 'TextInput/Default') {
+    children(node, ['Label', 'Field']);
+    const title = label(one(node, 'Label'));
+    const field = one(node, 'Field');
+    children(field, ['Placeholder']);
+    const placeholder = label(one(field, 'Placeholder'));
+    const tsx = `import './TextInputDefault.css';\n\n/** Native text input generated from Figma node ${node.id}.${source(node, fileKey)} */\nexport function TextInputDefault() {\n  return <label className="figma-text-input"><span>{${JSON.stringify(title)}}</span><input type="text" placeholder={${JSON.stringify(placeholder)}} /></label>;\n}\n`;
+    const css = `@import './tokens.css';\n.figma-text-input { display: grid; gap: 8px; width: ${width(node)}; font: 500 14px/1.4 Inter, sans-serif; color: #1f2937; }\n.figma-text-input input { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; background: white; color: #111827; font: inherit; }\n.figma-text-input input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }\n`;
+    return { name: 'TextInputDefault', tsx, css };
+  }
+  if (node.name === 'Checkbox/Default') {
+    children(node, ['Box', 'Label']);
+    one(node, 'Box');
+    const title = label(one(node, 'Label'));
+    const tsx = `import './CheckboxDefault.css';\n\n/** Native checkbox generated from Figma node ${node.id}.${source(node, fileKey)} */\nexport function CheckboxDefault() {\n  return <label className="figma-checkbox"><input type="checkbox" />{${JSON.stringify(title)}}</label>;\n}\n`;
+    const css = `@import './tokens.css';\n.figma-checkbox { display: inline-flex; align-items: center; gap: 8px; font: 500 14px/1.4 Inter, sans-serif; color: #1f2937; cursor: pointer; }\n.figma-checkbox input { width: 18px; height: 18px; margin: 0; accent-color: #2563eb; }\n.figma-checkbox input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }\n`;
+    return { name: 'CheckboxDefault', tsx, css };
+  }
+  if (node.name === 'Select/Native') {
+    children(node, ['Label', 'Field', 'Options']);
+    const title = label(one(node, 'Label'));
+    const field = one(node, 'Field');
+    children(field, ['Placeholder']);
+    const placeholder = label(one(field, 'Placeholder'));
+    const options = one(node, 'Options').children ?? [];
+    if (!options.length || options.some((item) => item.name !== 'Option')) throw new Error(`${node.name} (${node.id}): Options must contain Option text layers`);
+    const values = options.map(label);
+    if (new Set(values).size !== values.length) throw new Error(`${node.name} (${node.id}): Option labels must be unique`);
+    const tsx = `import './SelectNative.css';\n\n/** Native select generated from Figma node ${node.id}.${source(node, fileKey)} */\nexport function SelectNative() {\n  return <label className="figma-select-native"><span>{${JSON.stringify(title)}}</span><select defaultValue=""><option value="" disabled>{${JSON.stringify(placeholder)}}</option>${values.map((value) => `<option value={${JSON.stringify(value)}}>{${JSON.stringify(value)}}</option>`).join('')}</select></label>;\n}\n`;
+    const css = `@import './tokens.css';\n.figma-select-native { display: grid; gap: 8px; width: ${width(node)}; font: 500 14px/1.4 Inter, sans-serif; color: #1f2937; }\n.figma-select-native select { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; background: white; color: #111827; font: inherit; }\n.figma-select-native select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }\n`;
+    return { name: 'SelectNative', tsx, css };
+  }
+  if (node.name === 'Details/Default') {
+    children(node, ['Summary', 'Content']);
+    const summary = label(one(node, 'Summary'));
+    const content = label(one(node, 'Content'));
+    const tsx = `import './DetailsDefault.css';\n\n/** Native details disclosure generated from Figma node ${node.id}.${source(node, fileKey)} */\nexport function DetailsDefault() {\n  return <details className="figma-details"><summary>{${JSON.stringify(summary)}}</summary><p>{${JSON.stringify(content)}}</p></details>;\n}\n`;
+    const css = `@import './tokens.css';\n.figma-details { box-sizing: border-box; width: ${width(node)}; padding: 12px 16px; border: 1px solid #94a3b8; border-radius: 8px; font: 500 14px/1.4 Inter, sans-serif; color: #1f2937; }\n.figma-details summary { cursor: pointer; }\n.figma-details p { margin: 12px 0 0; font-weight: 400; }\n.figma-details summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }\n`;
+    return { name: 'DetailsDefault', tsx, css };
+  }
   if (node.name === 'Select/Dropdown') {
     const title = label(one(node, 'Label'));
     const trigger = one(node, 'Trigger');
