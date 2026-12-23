@@ -27,8 +27,40 @@ function semanticPlay(node) {
     }
     case 'Details/Default':
       return `    const details = canvasElement.querySelector('details');\n    const summary = within(canvasElement).getByText(${JSON.stringify(node.children?.find((child) => child.name === 'Summary')?.characters?.trim() ?? '')});\n    await userEvent.click(summary);\n    await expect(details).toHaveAttribute('open');\n    await userEvent.click(summary);\n    summary.blur();`;
+    case 'Select/Dropdown': {
+      const values = node.children.find((child) => child.name === 'Options').children
+        .map((option) => option.children.find((child) => child.name === 'Label').characters.trim());
+      const shows = (index) => `    await expect(trigger).toHaveTextContent(${JSON.stringify(values[index % values.length])});`;
+      return [
+        "    const trigger = within(canvasElement).getByRole('combobox');",
+        '    trigger.focus();',
+        "    await userEvent.keyboard('{ArrowDown}{Enter}');",
+        shows(0),
+        '    await userEvent.click(trigger);',
+        "    await userEvent.keyboard('{ArrowDown}{Escape}{ArrowDown}{Enter}');",
+        shows(1),
+        '    await userEvent.click(trigger);',
+        "    await expect(trigger).toHaveAttribute('aria-expanded', 'true');",
+        '    await userEvent.click(canvasElement);',
+        "    await expect(trigger).toHaveAttribute('aria-expanded', 'false');",
+        '    await userEvent.click(trigger);',
+        `    await userEvent.click(within(canvasElement).getByRole('option', { name: ${JSON.stringify(values[0])} }));`,
+        shows(0),
+        "    await expect(trigger).toHaveAttribute('aria-expanded', 'false');",
+        '    trigger.blur();',
+      ].join('\n');
+    }
+    case 'RadioGroup/Default':
+      return [
+        "    const radios = within(within(canvasElement).getByRole('group')).getAllByRole('radio') as HTMLInputElement[];",
+        '    for (const radio of radios) {',
+        '      await userEvent.click(radio);',
+        '      await expect(radios.filter((item) => item.checked)).toEqual([radio]);',
+        '    }',
+        '    radios.forEach((radio) => { radio.checked = false; radio.blur(); });',
+      ].join('\n');
     default:
-      return '';
+      return /^Button(?:$|\/)/.test(node.name) ? "    await expect(within(canvasElement).getByRole('button')).toBeVisible();" : '';
   }
 }
 
@@ -44,12 +76,11 @@ export function storyOutputs(groups) {
   return outputs;
 }
 
-export function storySource({ entries, page, projectName, fileName, fileKey }) {
+export function storySource({ entries, page, projectName, fileKey }) {
   const node = entries[0].node;
   const title = [
     titleSegment(projectName),
-    `${titleSegment(fileName)} (${fileKey})`,
-    `${titleSegment(page.name)} (${page.id.replace(':', '-')})`,
+    titleSegment(page.name),
     ...node.name.split('/').map(titleSegment),
   ].join('/');
   const original = entries.find((entry) => entry.node.type !== 'INSTANCE');

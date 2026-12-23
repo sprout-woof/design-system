@@ -48,32 +48,35 @@ function directoryName(name) {
   return value;
 }
 
-async function main() {
-  const args = options(process.argv.slice(2));
-  const figma = args.url ? parseFigmaUrl(args.url) : null;
-  const liveSource = Boolean(figma && !args.input);
+/**
+ * Convert nodes of one Figma payload and write them under out.
+ * With metadata the output goes to <project>/<file key>/<page>/; without it, directly to out.
+ */
+export async function convertPayload({ payload, staleId = false, metadata = null, figma = null, name, out, strictLayout, strictDesign, strictNames = [], tokens }) {
   const sourceFileKey = figma?.fileKey ?? null;
-  const { payload, staleId, metadata } = await loadPayload(args, figma);
-  const projectName = liveSource ? args['project-name'] ?? metadata?.folder_name : null;
-  if (liveSource && !projectName) throw new Error('Figma file has no project folder; pass --project-name or move it into a folder');
-  if (liveSource && !metadata?.name) throw new Error('Figma file metadata has no file name');
-  const nodes = selectNodes(payload, figma?.nodeId, args.name, staleId);
-  const tokens = JSON.parse(await readFile(new URL('../design-data/tokens.json', import.meta.url), 'utf8'));
+  const nodes = selectNodes(payload, figma?.nodeId, name, staleId);
   const tokenOutput = tokenVariables(tokens);
-  if (args['strict-layout'] || args['strict-design']) {
-    const issues = nodes.flatMap((node) => [
-      ...layoutIssues(node, tokenOutput.variables),
-      ...(args['strict-design'] ? tokenIssues(node, tokenOutput.variables) : []),
-    ]);
+  const missing = strictNames.filter((strictName) => !nodes.some((node) => node.name === strictName));
+  if (missing.length) throw new Error(`Strict components were not found in Figma: ${missing.join(', ')}`);
+  if (strictLayout || strictDesign || strictNames.length) {
+    const issues = nodes.flatMap((node) => {
+      const design = strictDesign || strictNames.includes(node.name);
+      return [
+        ...(strictLayout || design ? layoutIssues(node, tokenOutput.variables) : []),
+        ...(design ? tokenIssues(node, tokenOutput.variables) : []),
+      ];
+    });
     if (issues.length) throw new Error(`Design validation failed (${issues.length} issue${issues.length === 1 ? '' : 's'}):\n${issues.map((issue) => `- ${issue}`).join('\n')}`);
   }
   const results = nodes.map((node) => ({ node, ...convertNode(node, tokenOutput.variables, false, sourceFileKey) }));
-  let directory = resolve(args.out);
-  if (liveSource) {
-    directory = resolve(directory, directoryName(projectName), figma.fileKey);
+  let directory = resolve(out);
+  if (metadata) {
+    const projectName = metadata.folder_name;
+    if (!projectName) throw new Error('Figma file has no project; move it into a Figma project');
     const isPage = payload.document?.children?.some((page) => page.id === figma.nodeId);
     await writePages({
-      root: directory,
+      out: directory,
+      projectDirectory: directoryName(projectName),
       payload,
       results,
       variables: tokenOutput.variables,
@@ -81,7 +84,7 @@ async function main() {
       fileKey: figma.fileKey,
       fileName: metadata.name,
       projectName,
-      completePages: args.name ? new Set() : !figma.nodeId ? 'all' : new Set(isPage ? [figma.nodeId] : []),
+      completePages: name ? new Set() : !figma.nodeId ? 'all' : new Set(isPage ? [figma.nodeId] : []),
     });
   } else {
     assertUniqueNames(results);
@@ -97,6 +100,26 @@ async function main() {
       ? `Reused ${reuseName} for ${node.type} ${node.id}`
       : `Generated ${page ?? basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
   }
+  return nodes;
+}
+
+async function main() {
+  const args = options(process.argv.slice(2));
+  const figma = args.url ? parseFigmaUrl(args.url) : null;
+  const liveSource = Boolean(figma && !args.input);
+  const { payload, staleId, metadata } = await loadPayload(args, figma);
+  if (liveSource && !metadata?.name) throw new Error('Figma file metadata has no file name');
+  await convertPayload({
+    payload,
+    staleId,
+    metadata: liveSource ? metadata : null,
+    figma,
+    name: args.name,
+    out: args.out,
+    strictLayout: args['strict-layout'],
+    strictDesign: args['strict-design'],
+    tokens: JSON.parse(await readFile(new URL('../design-data/tokens.json', import.meta.url), 'utf8')),
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

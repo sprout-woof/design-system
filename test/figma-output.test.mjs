@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pageDirectory, writePages } from '../scripts/figma/output.mjs';
@@ -16,23 +16,26 @@ const instance = (id, componentId, label = 'Go') => button(id, 'Button/Primary',
 const page = (id, name, children) => ({ id, name, type: 'CANVAS', children });
 
 async function sandbox(t) {
-  const root = await mkdtemp(join(tmpdir(), 'figma-output-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const out = await mkdtemp(join(tmpdir(), 'figma-output-'));
+  t.after(() => rm(out, { recursive: true, force: true }));
+  const root = join(out, 'Sample/file123');
+  await mkdir(root, { recursive: true });
   // Convert the given pages out of the whole document, like a page URL; omit ids for the full file.
-  const convert = (pages, ids, nodeIds) => {
+  const convert = (pages, ids, nodeIds, project = 'Sample') => {
     const selected = pages.filter(({ id }) => !ids || ids.includes(id)).flatMap(findComponents)
       .filter(({ id }) => !nodeIds || nodeIds.includes(id));
     return writePages({
-      root,
+      out,
+      projectDirectory: project,
       payload: { document: { type: 'DOCUMENT', children: pages } },
       results: selected.map((node) => ({ node, ...convertNode(node, new Map(), false, 'file123') })),
-      variables: new Map(), tokensCss: ':root {}\n', fileKey: 'file123', fileName: 'test', projectName: 'Sample',
+      variables: new Map(), tokensCss: ':root {}\n', fileKey: 'file123', fileName: 'test', projectName: project,
       completePages: nodeIds ? new Set() : ids ? new Set(ids) : 'all',
     });
   };
   const read = (file) => readFile(join(root, file), 'utf8');
   const exists = (file) => access(join(root, file)).then(() => true, () => false);
-  return { root, convert, read, exists };
+  return { out, root, convert, read, exists };
 }
 
 test('keeps equal component names on different pages apart', async (t) => {
@@ -116,4 +119,21 @@ test('stops on output from before page directories', async (t) => {
   const { convert, root } = await sandbox(t);
   await writeFile(join(root, 'manifest.json'), '[]');
   await assert.rejects(convert([page('0:1', 'Actions', [button('2:5')])]), /old layout/);
+});
+
+test('follows a renamed Figma project', async (t) => {
+  const { convert, out } = await sandbox(t);
+  const pages = [page('0:1', 'Actions', [button('2:5')])];
+  await convert(pages);
+  await assert.rejects(convert(pages, ['0:1'], undefined, 'Shop'), /project of this file was renamed to "Shop"/);
+  await convert(pages, undefined, undefined, 'Shop');
+  assert.deepEqual(await readdir(out), ['Shop']);
+  assert.match(await readFile(join(out, 'Shop/file123/Actions/ButtonPrimary.stories.tsx'), 'utf8'), /title: "Shop\/Actions\/Button\/Primary"/);
+});
+
+test('rejects a page name that another file in the project already uses', async (t) => {
+  const { convert, out } = await sandbox(t);
+  await mkdir(join(out, 'Sample/other/Actions'), { recursive: true });
+  await writeFile(join(out, 'Sample/other/Actions/manifest.json'), '[]');
+  await assert.rejects(convert([page('0:1', 'Actions', [button('2:5')])]), /also used by file other/);
 });

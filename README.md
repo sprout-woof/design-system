@@ -16,11 +16,9 @@ pnpm test:storybook
 pnpm storybook:build
 ```
 
-Storybook의 시험용 컴포넌트는 최상단 `Sample`에 모으고, 그 아래를 용도에 따라 `Actions`(버튼), `Forms`(입력과 선택), `Disclosure`(정보 펼침)로 나눕니다. Figma는 분류명이 아니라 각 Docs의 원본 링크로 표시합니다. Docs에는 제목·설명과 기존 Original·Instance 스토리의 미리보기를 한 번씩 표시합니다. 미리보기용 컴포넌트를 따로 만들지 않으며, 상호작용 검사는 해당 스토리에서 실행합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. Storybook에 표시하는 모든 컴포넌트는 Figma 원본 노드 링크를 갖습니다. 사이드바 검색으로 컴포넌트를 찾고, 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
+컴포넌트 스토리는 모두 Figma에서 자동 생성하며, 사이드바는 Figma 이름 그대로 `프로젝트 → 페이지 → 컴포넌트` 순입니다(예: `test/Sample/Button/Primary`). 직접 작성한 컴포넌트 스토리는 두지 않습니다. Docs에는 Figma 원본 링크와 Original·Instance 미리보기를 표시합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
 
-`Forms`에는 TextInput·Checkbox·Select/Native, [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15), [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27), `Disclosure`에는 Details 샘플이 있습니다. 모두 Figma 노드의 구조와 텍스트를 변환해 생성했습니다. 각 Docs 페이지에 실제 원본 노드 링크를 표시합니다. [이름과 HTML 의미 규칙](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)을 참고하세요.
-
-[Figma 원본과 인스턴스 Storybook 스토리](./examples/figma-imports/Sample/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)는 페이지 조회 결과에서 자동 생성했습니다. 변환 결과가 원본과 같은 `19:18`·`29:15`는 원본 React 컴포넌트를 재사용하고, `Instance 29-17`은 Figma `INSTANCE` 노드의 색상 override를 읽어 별도로 렌더링합니다. [manifest](./examples/figma-imports/Sample/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. Figma 변경을 자동으로 감지해 PR을 여는 동기화는 #6의 범위입니다.
+[Button/Primary 스토리](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)에서 원본과 인스턴스를 비교할 수 있습니다. 변환 결과가 원본과 같은 `19:18`·`29:15`는 원본 React 컴포넌트를 재사용하고, `Instance 29-17`은 Figma `INSTANCE` 노드의 색상 override를 읽어 별도로 렌더링합니다. [manifest](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. 컴포넌트 이름과 HTML 의미의 대응은 [변환 매핑 문서](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)를 참고하세요.
 
 사용할 때 `@sprout-woof/design-system/styles.css`를 한 번 가져온 뒤 `Button`을 렌더링합니다.
 
@@ -43,10 +41,10 @@ macOS에서는 Keychain에 토큰을 저장할 수 있습니다. 터미널에서
 
 ```bash
 export FIGMA_ACCESS_TOKEN=...
-pnpm convert:figma --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=0-1' --name 'Button/Primary' --out ./examples/figma-imports --project-name Sample
+pnpm convert:figma --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test' --out ./examples/figma
 ```
 
-URL 조회는 Figma 파일 메타데이터에서 폴더명(프로젝트 표시명)과 파일명을, 파일 노드의 조상에서 페이지 ID·이름을 함께 가져옵니다. 결과는 `--out/<프로젝트>/<파일 키>/<페이지 이름>/`에 저장되고 페이지별 manifest에는 프로젝트명·파일 키·페이지 ID·노드 ID가 기록됩니다. 같은 위치에 생성한 `*.stories.tsx`는 Storybook에서 프로젝트 → 파일 → 페이지 순으로 자동 분류됩니다. 샘플의 Figma 폴더명은 `test`여서 위 예시에서는 `--project-name Sample`로 표시명만 지정했습니다. 실제 프로젝트는 이 옵션을 생략하면 Figma 폴더명을 사용합니다. Storybook에서 보려면 `--out`을 `examples/` 아래로 지정합니다. Figma 토큰에는 파일 내용과 파일 메타데이터 조회 권한이 필요합니다.
+노드 ID가 없는 파일 URL은 파일 전체를 변환합니다. `node-id`나 `--name 'Button/Primary'`를 지정하면 일부만 변환합니다. 프로젝트·파일·페이지 이름은 Figma에서 읽으며 따로 지정하지 않습니다. 결과는 `--out/<프로젝트>/<파일 키>/<페이지>/`에 저장하고 페이지별 manifest에 출처를 기록합니다. Figma에서 프로젝트나 페이지 이름을 바꾸면 파일 전체를 변환할 때 폴더와 Storybook 분류도 바뀝니다. Figma 토큰에는 파일 내용과 파일 메타데이터 조회 권한이 필요합니다.
 
 토큰 없이 변환 로직을 확인할 때는 Figma 노드 API 응답 JSON을 입력할 수 있습니다.
 
@@ -73,8 +71,25 @@ PR CI는 이름 검사, 테스트, 라이브러리 빌드, 엄격 변환, 미리
 
 Figma 컴포넌트 이름은 `Button/Primary`처럼 PascalCase 구간으로 작성합니다. `pnpm validate:design`과 PR CI가 이름 형식·ID 중복·React 이름 충돌을 검사합니다. 앱은 배포된 패키지의 정확한 버전을 지정하고, 이름 변경은 새 릴리스에서 적용합니다. 현재 패키지는 `0.0.0` 로컬 실험용이며 아직 배포하지 않았습니다.
 
+## Figma 동기화
+
+Storybook 상단의 **Figma 동기화** 버튼은 GitHub Actions의 [`Figma sync`](./.github/workflows/figma-sync.yml)를 실행합니다. 바뀐 내용이 있으면 이슈와 `main` 대상 PR을 만들고, 없으면 PR을 만들지 않습니다. PR이 열려 있는 동안 다시 실행하면 같은 PR을 갱신합니다. 사람이 그 브랜치에 커밋했다면 덮어쓰지 않고 중단합니다.
+
+- 로컬 Storybook(`pnpm storybook`)에서는 `gh auth login`으로 로그인한 계정이 워크플로를 실행하고, 버튼 옆에 진행 상황·PR 링크·실패 원인을 표시합니다. `gh` 최신 버전과 저장소 쓰기 권한이 필요합니다.
+- 정적으로 배포한 Storybook에서는 버튼이 GitHub Actions 페이지를 엽니다. 거기서 **Run workflow**를 누릅니다.
+- 자동으로 만든 PR의 CI는 PR 화면에서 **Approve workflows to run**을 눌러야 시작됩니다.
+
+처음 한 번 저장소에 설정합니다.
+
+1. Figma에서 파일 내용(`file_content:read`)과 파일 메타데이터(`file_metadata:read`) 읽기 권한만 가진 개인 액세스 토큰을 만들고, `gh secret set FIGMA_ACCESS_TOKEN --repo sprout-woof/design-system`을 실행해 프롬프트에 입력합니다.
+2. 저장소 **Settings → Actions → General → Workflow permissions**에서 **Allow GitHub Actions to create and approve pull requests**를 켭니다.
+
+Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저장소 쓰기 권한이 없습니다. PR을 만드는 작업에는 Figma 토큰이 없습니다.
+
+[`figma-sync.config.json`](./figma-sync.config.json)에 적은 Figma 파일의 모든 페이지와 컴포넌트를 동기화합니다. 새 컴포넌트는 추가되고 Figma에서 지운 컴포넌트는 제거됩니다. `strict`에 적은 컴포넌트는 색·간격·반경이 등록된 Variable에 연결되지 않으면 중단합니다. 로컬에서 PR 없이 결과만 보려면 `pnpm sync:figma`를 실행합니다. `src/`의 수동 작성 컴포넌트와 CSS는 대상이 아닙니다.
+
 ## Variable 연결 샘플
 
-[Figma `Button/Primary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)와 [Figma `Button/Secondary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2)의 배경·텍스트 색, 간격·패딩, 반경을 `Core` 컬렉션의 Variable에 연결했습니다. [토큰 정의](./design-data/tokens.json)는 각 Variable ID와 값을 기록합니다. 실제 Figma API 응답을 변환한 [React 컴포넌트](./examples/variable-button/ButtonPrimary.tsx), [두 번째 버튼](./examples/variable-button/ButtonSecondary.tsx), [토큰 CSS](./examples/variable-button/tokens.css)를 함께 볼 수 있습니다.
+[Figma `Button/Primary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)와 [Figma `Button/Secondary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2)의 배경·텍스트 색, 간격·패딩, 반경을 `Core` 컬렉션의 Variable에 연결했습니다. [토큰 정의](./design-data/tokens.json)는 각 Variable ID와 값을 기록합니다. 실제 Figma API 응답을 변환한 [Primary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.tsx), [Secondary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonSecondary.tsx), [토큰 CSS](./examples/figma/test/o87CApWHofYXTisObUnH6X/tokens.css)를 함께 볼 수 있습니다.
 
-변환기는 노드의 `boundVariables` ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. 이 샘플의 Variable 이름·값은 Figma 편집기에서 만든 뒤 JSON에 기록했습니다. Variables API 전체 조회는 Figma 요금제에 따라 제한되므로, 현재 스크립트가 모든 Variable을 자동 추출하는 단계는 아닙니다.
+변환기는 노드의 `boundVariables` ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. Variables API 전체 조회는 Figma 요금제에 따라 제한되므로, 동기화는 레이어에 연결된 Variable ID와 실제 값을 읽어 이미 등록된 토큰의 값만 갱신합니다. 새 Variable은 이름을 알 수 없어 PR 본문에 알리고, 토큰 이름은 `design-data/tokens.json`에 직접 등록합니다.

@@ -35,6 +35,7 @@
 Figma URL로 변환하면 `<프로젝트>/<파일 키>/<페이지 이름>/`에 TSX·CSS·스토리·`manifest.json`을 만들고, `tokens.css`는 파일 키 폴더에서 함께 쓴다. 다른 페이지에는 같은 컴포넌트 이름을 쓸 수 있다.
 
 - 페이지 이름은 `Actions`처럼 PascalCase 한 단어로 쓴다. 형식이 다르거나 한 파일에서 이름이 겹치면(대소문자만 다른 경우 포함) 페이지 ID를 표시하고 중단한다. Figma에서 이름을 바꾼 뒤 다시 변환한다.
+- Storybook은 `프로젝트/페이지/컴포넌트`로 분류한다. 같은 프로젝트의 다른 파일이 이미 쓰는 페이지 이름이면 중단한다. 프로젝트 이름은 Figma에서 읽고, 바뀌면 파일 전체를 변환할 때 폴더를 옮긴다.
 - CSS 클래스에는 `figma-actions__button-primary`처럼 페이지 이름을 넣는다. 다른 Figma 파일의 같은 페이지·컴포넌트 이름까지 구분하지는 않는다.
 - 인스턴스가 다른 페이지의 원본을 재사용하면 `import { ButtonPrimary as Actions_ButtonPrimary } from '../Actions/ButtonPrimary'`처럼 경로와 별칭을 명시한다.
 - 페이지 이름이 바뀌거나 컴포넌트가 다른 페이지로 옮겨지면 이전 생성 파일을 지운다. 일부만 변환해 다른 페이지의 import가 깨질 때는 쓰기 전에 중단하므로 파일 전체를 변환한다.
@@ -48,7 +49,7 @@ Figma 컴포넌트 이름의 첫 구간에는 `Button`, `TextInput`, `Checkbox`,
 
 Storybook의 TextInput·Checkbox·Select/Native·Details는 각각 [Figma 컴포넌트 샘플](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=18-2)의 노드에서 생성한다. `Select/Native`의 옵션은 닫힌 디자인을 유지하기 위해 숨긴 `Options` 레이어에서 읽는다. [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15)과 [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27)도 Figma 레이어의 텍스트와 세트 구조를 읽어 생성한다. 현재 의미 컨트롤들의 CSS는 샘플 디자인에 맞춘 고정 스타일이며, 레이어의 색·크기 변경을 모두 자동 반영하지 않는다. 링크 목적지와 이동 action은 앱 DB에서 관리한다.
 
-[Visibility/Example](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=45-17)은 기존 Button/Primary 인스턴스 두 개의 클릭으로 Boolean 변수를 변경하고, 그 변수에 연결된 Button/Secondary 인스턴스를 숨기거나 다시 보인다. `node scripts/figma-to-react.mjs --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=45-17' --out examples/figma-interactions --project-name Sample --strict-design`으로 React·CSS·Storybook 동작 검사를 생성한다.
+[Visibility/Example](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=45-17)은 기존 Button/Primary 인스턴스 두 개의 클릭으로 Boolean 변수를 변경하고, 그 변수에 연결된 Button/Secondary 인스턴스를 숨기거나 다시 보인다. 파일 변환 시 React·CSS와 Storybook 동작 검사를 함께 생성한다.
 
 Figma 편집 캔버스에서 클릭하면 노드가 선택된다. 동작을 실행하려면 [Visibility interaction / Play 프레임](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=49-18)을 선택하고 오른쪽 위 **Present(재생)**를 누른 뒤, 열린 프로토타입에서 **Hide target**과 **Show target**을 누른다. 이 프레임은 프로토타입 시작점으로 등록돼 있다.
 
@@ -56,4 +57,4 @@ Figma 편집 캔버스에서 클릭하면 노드가 선택된다. 동작을 실�
 
 Figma URL로 변환하면 생성 TSX 주석과 `manifest.json`의 `source_url`에 실제 파일 키·노드 ID의 원본 링크를 남긴다. `--input` JSON만으로 변환할 때 파일 키를 알 수 없으면 링크를 만들지 않는다.
 
-페이지 URL을 조회하면 컴포넌트와 인스턴스 노드를 함께 찾는다. 인스턴스는 Figma의 `componentId`, `overrides`, 현재 렌더링 속성을 읽는다. 지원하는 렌더링 결과가 원본 컴포넌트와 같으면 React 함수와 CSS를 다시 만들지 않고 같은 컴포넌트를 참조하는 Storybook `Instance <node-id>` 스토리를 만든다. 결과가 다르면 노드 ID가 붙은 React 함수와 CSS를 생성한다. manifest에는 원본 컴포넌트 ID와 변경 필드를 기록한다. Figma 변경을 자동 감지해 PR을 여는 동기화는 아직 지원하지 않는다.
+페이지 URL을 조회하면 컴포넌트와 인스턴스 노드를 함께 찾는다. 인스턴스는 Figma의 `componentId`, `overrides`, 현재 렌더링 속성을 읽는다. 지원하는 렌더링 결과가 원본 컴포넌트와 같으면 React 함수와 CSS를 다시 만들지 않고 같은 컴포넌트를 참조하는 Storybook `Instance <node-id>` 스토리를 만든다. 결과가 다르면 노드 ID가 붙은 React 함수와 CSS를 생성한다. manifest에는 원본 컴포넌트 ID와 변경 필드를 기록한다. 등록한 대상을 다시 변환해 PR을 여는 방법은 [README의 Figma 동기화](../README.md#figma-동기화)를 따른다.

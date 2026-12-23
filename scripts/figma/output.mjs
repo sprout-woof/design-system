@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rm, rmdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, posix, resolve } from 'node:path';
 import { reactName } from '../component-names.mjs';
 import { canReuseComponent } from './reuse.mjs';
@@ -99,6 +99,35 @@ async function readManifests(root) {
   return manifests.flat();
 }
 
+const removeIfEmpty = (directory) => rmdir(directory).catch((error) => {
+  if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(error.code)) throw error;
+});
+const exists = (path) => access(path).then(() => true, () => false);
+
+/** Find where this file was written before; its Figma project may have been renamed since. */
+async function previousRoot(out, projectDirectory, fileKey) {
+  const root = resolve(out, projectDirectory, fileKey);
+  if (await exists(root)) return root;
+  const projects = await readdir(out, { withFileTypes: true }).catch(() => []);
+  for (const { name } of projects) {
+    if (await exists(resolve(out, name, fileKey))) return resolve(out, name, fileKey);
+  }
+  return root;
+}
+
+/** Storybook groups by project and page, so two files in one project cannot use the same page name. */
+async function assertPagesFreeInProject(project, fileKey, directories) {
+  const files = await readdir(project, { withFileTypes: true }).catch(() => []);
+  for (const { name } of files) {
+    if (name === fileKey) continue;
+    for (const directory of directories) {
+      if (await exists(resolve(project, name, directory, 'manifest.json'))) {
+        throw new Error(`Figma page name "${directory}" is also used by file ${name} in the same project. Rename one of them in Figma.`);
+      }
+    }
+  }
+}
+
 /** Mark instances that render the same as their source component. */
 export function markReused(results, variables, fileKey) {
   const components = new Map(results.filter(({ node }) => node.type === 'COMPONENT').map((result) => [result.node.id, result]));
@@ -135,8 +164,8 @@ export function manifestEntry({ node, name, reuseName, directory, reuseDirectory
   };
 }
 
-/** Write <root>/<Page>/ for every page in results and remove files that earlier conversions no longer need. */
-export async function writePages({ root, payload, results, variables, tokensCss, fileKey, fileName, projectName, completePages }) {
+/** Write <out>/<project>/<file key>/<Page>/ for every page in results and remove files that earlier conversions no longer need. */
+export async function writePages({ out, projectDirectory, payload, results, variables, tokensCss, fileKey, fileName, projectName, completePages }) {
   for (const result of results) {
     result.page = pageForNode(payload, result.node.id);
     result.directory = pageDirectory(result.page);
@@ -158,7 +187,14 @@ export async function writePages({ root, payload, results, variables, tokensCss,
       project_name: projectName, file_key: fileKey, file_name: fileName, page_id: result.page.id, page_name: result.page.name,
     }),
   }));
-  const { records, obsolete } = planOutput(await readManifests(root), incoming, completePages);
+  const root = resolve(out, projectDirectory, fileKey);
+  const oldRoot = await previousRoot(out, projectDirectory, fileKey);
+  if (oldRoot !== root && completePages !== 'all') {
+    throw new Error(`The Figma project of this file was renamed to "${projectName}"; ${FULL_FILE}`);
+  }
+  const { records, obsolete } = planOutput(await readManifests(oldRoot), incoming, completePages);
+  const directories = new Set(records.map((record) => record.directory));
+  await assertPagesFreeInProject(resolve(out, projectDirectory), fileKey, directories);
 
   const files = new Map([['tokens.css', tokensCss]]);
   for (const result of results.filter(({ reuseName }) => !reuseName)) {
@@ -167,18 +203,21 @@ export async function writePages({ root, payload, results, variables, tokensCss,
     files.set(`${result.directory}/${name}.css`, css);
   }
   for (const { page, entries, file } of stories) {
-    files.set(file, storySource({ entries, page, projectName, fileName, fileKey }));
+    files.set(file, storySource({ entries, page, projectName, fileKey }));
   }
-  for (const directory of new Set(records.map((record) => record.directory))) {
+  for (const directory of directories) {
     const manifest = records.filter((record) => record.directory === directory).map(({ entry }) => entry);
     files.set(`${directory}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');
   }
 
+  if (oldRoot !== root) {
+    await mkdir(dirname(root), { recursive: true });
+    await rename(oldRoot, root);
+    await removeIfEmpty(dirname(oldRoot));
+  }
   await Promise.all(obsolete.map((file) => rm(resolve(root, file), { force: true })));
   await Promise.all([...new Set(obsolete.map((file) => dirname(file)))].map((directory) =>
-    rmdir(resolve(root, directory)).catch((error) => {
-      if (!['ENOTEMPTY', 'EEXIST', 'ENOENT'].includes(error.code)) throw error;
-    })));
+    removeIfEmpty(resolve(root, directory))));
   await Promise.all([...new Set([...files.keys()].map((file) => dirname(file)))].map((directory) =>
     mkdir(resolve(root, directory), { recursive: true })));
   await Promise.all([...files].map(([file, content]) => writeFile(resolve(root, file), content)));

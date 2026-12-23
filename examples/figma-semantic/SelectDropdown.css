@@ -1,8 +1,0 @@
-@import './tokens.css';
-.figma-select-dropdown { position: relative; width: 260px; font: 14px Inter, sans-serif; color: #1f2937; }
-.figma-select-dropdown-label { display: block; margin-bottom: 8px; font-weight: 500; }
-.figma-select-dropdown-trigger { width: 100%; height: 42px; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; border: 1px solid #9ca3af; border-radius: 8px; background: white; color: inherit; font: inherit; cursor: pointer; }
-.figma-select-dropdown-options { position: absolute; z-index: 1; top: 74px; width: 100%; border: 1px solid #9ca3af; border-radius: 8px; background: white; overflow: hidden; }
-.figma-select-dropdown-options [role=option] { height: 40px; display: flex; align-items: center; padding: 0 12px; cursor: pointer; }
-.figma-select-dropdown-options .active { background: #eef2ff; }
-.figma-select-dropdown-trigger:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
