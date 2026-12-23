@@ -35,7 +35,7 @@ test('converts Figma click actions and visibility binding into working React sta
   assert.match(tsx, /"VariableID:45:16": false/);
   assert.match(tsx, /"VariableID:45:16": true/);
   assert.match(tsx, /visibility\["VariableID:45:16"\] && <button/);
-  const story = storySource({ entries: [{ node, name: 'VisibilityExample' }], page: { id: '0:1', name: 'Page 1' }, projectName: 'Sample', fileName: 'test', fileKey: 'file123' });
+  const story = storySource({ entries: [{ node, name: 'VisibilityExample' }], page: { id: '0:1', name: 'Page 1' }, projectName: 'Sample', fileKey: 'file123' });
   assert.match(story, /await userEvent\.click\(button0\)/);
   assert.match(story, /\.toBeNull\(\)/);
   assert.match(story, /\.not\.toBeNull\(\)/);

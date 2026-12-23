@@ -43,8 +43,8 @@ test('a Variable and Auto Layout edit updates tokens and generated CSS together'
     (node.children ?? []).forEach(recolor);
   };
   recolor(page);
-  const config = { fileKey: 'file123', projectName: 'Sample', targets: [{ out: 'out', node: '0:1', name: 'Button/Primary' }] };
-  const result = await syncFigma({ root, config, payload: payloadOf(page), metadata: { name: 'test' } });
+  const config = { fileKey: 'file123', out: 'out', strict: ['Button/Primary'] };
+  const result = await syncFigma({ root, config, payload: payloadOf(page), metadata: { name: 'test', folder_name: 'Sample' } });
   assert.deepEqual(result.changes.map(({ name, next }) => [name, next]), [['color.primary', '#112233'], ['radius.button', '20px']]);
   const written = await readFile(join(root, 'design-data/tokens.json'), 'utf8');
   assert.equal(written, tokenSource.replace('#2563EB', '#112233').replace('"12px"', '"20px"'));
@@ -70,14 +70,14 @@ test('a Variable that resolves to two values stops with both nodes', () => {
   assert.throws(() => compareTokens(JSON.parse(tokenSource), page), /color\.primary.*\(2:5\).*\(99:1\).*modes are not supported/);
 });
 
-test('a conversion failure names the target and leaves tokens unwritten', async (t) => {
+test('a conversion failure names the node and leaves tokens unwritten', async (t) => {
   const root = await temporary(t);
   await mkdir(join(root, 'design-data'));
   await writeFile(join(root, 'design-data/tokens.json'), tokenSource);
   const page = structuredClone(fixture.document);
   primaryOf(page).fills[0].boundVariables = {};
-  const config = { fileKey: 'file123', projectName: 'Sample', targets: [{ out: 'out', nodes: ['2:5'], strict: true }] };
-  await assert.rejects(syncFigma({ root, config, payload: payloadOf(page), metadata: { name: 'test' } }), /out: Design validation failed[^]*\(2:5\): fill color/);
+  const config = { fileKey: 'file123', out: 'out', strict: ['Button/Primary'] };
+  await assert.rejects(syncFigma({ root, config, payload: payloadOf(page), metadata: { name: 'test', folder_name: 'Sample' } }), /Design validation failed[^]*\(2:5\): fill color/);
   assert.equal(await readFile(join(root, 'design-data/tokens.json'), 'utf8'), tokenSource);
 });
 

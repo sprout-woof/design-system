@@ -23,10 +23,10 @@ test('generates native HTML controls from Figma layer text', () => {
   assert.match(generated, /value=\{"작게"\}/);
   assert.match(generated, /value=\{"크게"\}/);
   assert.doesNotMatch(generated, /보통/);
-  const story = storySource({ entries: [{ name: 'SelectNative', node: select }], page: { id: '0:1', name: 'Page 1' }, projectName: 'Sample', fileName: 'test', fileKey: 'file123' });
+  const story = storySource({ entries: [{ name: 'SelectNative', node: select }], page: { id: '0:1', name: 'Page 1' }, projectName: 'Sample', fileKey: 'file123' });
   assert.match(story, /await userEvent\.selectOptions\(select, "작게"\)/);
   select.children[2].children[0].characters = ' 작게 ';
-  const trimmed = storySource({ entries: [{ name: 'SelectNative', node: select }], page: { id: '0:1', name: 'Page 1' }, projectName: 'Sample', fileName: 'test', fileKey: 'file123' });
+  const trimmed = storySource({ entries: [{ name: 'SelectNative', node: select }], page: { id: '0:1', name: 'Page 1' }, projectName: 'Sample', fileKey: 'file123' });
   assert.match(trimmed, /await userEvent\.selectOptions\(select, "작게"\)/);
 
   const details = component('Details/Default', [text('Summary', '안내'), text('Content', '본문')]);

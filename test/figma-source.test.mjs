@@ -14,10 +14,9 @@ test('records the containing Figma page and groups generated stories by project'
     entries: [{ name: 'SelectDropdown', node }],
     page,
     projectName: 'Actual Project',
-    fileName: 'Components',
     fileKey: 'file123',
   });
-  assert.match(source, /Actual Project\/Components \(file123\)\//);
+  assert.match(source, /title: "Actual Project\/Page 1\/Select\/Dropdown"/);
   assert.match(source, /Select\/Dropdown/);
   assert.match(source, /node-id=32-15/);
 });
@@ -30,7 +29,6 @@ test('adds instance previews to the source component story', () => {
     ],
     page: { id: '0:1', name: 'Page 1' },
     projectName: 'Sample',
-    fileName: 'test',
     fileKey: 'file123',
   });
   assert.match(source, /export const Original: Story/);
@@ -56,7 +54,6 @@ test('an instance-only story can reuse a component from another page', () => {
     entries: [{ name: 'ButtonPrimaryInstance2915', reuseName: 'ButtonPrimary', directory: 'Examples', reuseDirectory: 'Actions', node: { id: '29:15', name: 'Button/Primary', type: 'INSTANCE', componentId: '2:5' } }],
     page: { id: '0:2', name: 'Examples' },
     projectName: 'Sample',
-    fileName: 'test',
     fileKey: 'file123',
   });
   assert.match(source, /component: Actions_ButtonPrimary,/);

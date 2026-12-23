@@ -10,35 +10,24 @@ import { convertPayload } from './figma-to-react.mjs';
 const nodeUrl = (fileKey, id) => `https://www.figma.com/design/${fileKey}/?node-id=${id.replace(':', '-')}`;
 const list = (items, empty) => items.length ? items.map((item) => `- ${item}`).join('\n') : empty;
 
-/** Update tokens.json and every configured target from one Figma file payload. */
+/** Update tokens.json and every generated component from one Figma file payload. */
 export async function syncFigma({ root, config, payload, metadata }) {
   const tokenPath = resolve(root, 'design-data/tokens.json');
   const source = await readFile(tokenPath, 'utf8');
   const comparison = compareTokens(JSON.parse(source), payload.document);
   const nextSource = updateTokenSource(source, comparison.changes);
   const tokens = JSON.parse(nextSource);
-  const nodes = new Map();
-  for (const target of config.targets) {
-    try {
-      const converted = await convertPayload({
-        payload,
-        metadata: target.nodes ? null : metadata,
-        figma: { fileKey: config.fileKey, nodeId: target.node },
-        nodeIds: target.nodes,
-        name: target.name,
-        out: resolve(root, target.out),
-        projectName: config.projectName,
-        strictDesign: target.strict,
-        tokens,
-      });
-      for (const node of converted) nodes.set(node.id, node);
-    } catch (error) {
-      throw new Error(`${target.out}: ${error.message}`, { cause: error });
-    }
-  }
+  const nodes = await convertPayload({
+    payload,
+    metadata,
+    figma: { fileKey: config.fileKey },
+    out: resolve(root, config.out),
+    strictNames: config.strict,
+    tokens,
+  });
   if (nextSource !== source) await writeFile(tokenPath, nextSource);
-  const colors = new Map([...nodes.values()].flatMap(unboundColors).map((item) => [item.node, item]));
-  return { ...comparison, nodes: [...nodes.values()], unbound: [...colors.values()] };
+  const colors = new Map(nodes.flatMap(unboundColors).map((item) => [item.node, item]));
+  return { ...comparison, nodes, unbound: [...colors.values()] };
 }
 
 export function syncSummary({ changes, unused, unregistered, nodes, unbound }, files, fileKey) {
@@ -77,7 +66,7 @@ async function main() {
   const [payload, metadata] = await Promise.all(['', '/meta'].map((path) =>
     fetchFigmaNode(`https://api.figma.com/v1/files/${config.fileKey}${path}`, token)));
   const result = await syncFigma({ root, config, payload, metadata: metadata.file });
-  const paths = ['design-data/tokens.json', ...config.targets.map(({ out }) => out)];
+  const paths = ['design-data/tokens.json', config.out];
   const files = execFileSync('git', ['-c', 'core.quotePath=false', 'status', '--porcelain', '--untracked-files=all', '--no-renames', '--', ...paths], { cwd: root, encoding: 'utf8' })
     .split('\n').filter(Boolean).map((line) => line.slice(3));
   const summary = syncSummary(result, files, config.fileKey);
