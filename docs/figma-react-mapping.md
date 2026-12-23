@@ -56,4 +56,4 @@ Figma 편집 캔버스에서 클릭하면 노드가 선택된다. 동작을 실�
 
 Figma URL로 변환하면 생성 TSX 주석과 `manifest.json`의 `source_url`에 실제 파일 키·노드 ID의 원본 링크를 남긴다. `--input` JSON만으로 변환할 때 파일 키를 알 수 없으면 링크를 만들지 않는다.
 
-페이지 URL을 조회하면 컴포넌트와 인스턴스 노드를 함께 찾는다. 인스턴스는 Figma의 `componentId`, `overrides`, 현재 렌더링 속성을 읽는다. 지원하는 렌더링 결과가 원본 컴포넌트와 같으면 React 함수와 CSS를 다시 만들지 않고 같은 컴포넌트를 참조하는 Storybook `Instance <node-id>` 스토리를 만든다. 결과가 다르면 노드 ID가 붙은 React 함수와 CSS를 생성한다. manifest에는 원본 컴포넌트 ID와 변경 필드를 기록한다. Figma 변경을 자동 감지해 PR을 여는 동기화는 아직 지원하지 않는다.
+페이지 URL을 조회하면 컴포넌트와 인스턴스 노드를 함께 찾는다. 인스턴스는 Figma의 `componentId`, `overrides`, 현재 렌더링 속성을 읽는다. 지원하는 렌더링 결과가 원본 컴포넌트와 같으면 React 함수와 CSS를 다시 만들지 않고 같은 컴포넌트를 참조하는 Storybook `Instance <node-id>` 스토리를 만든다. 결과가 다르면 노드 ID가 붙은 React 함수와 CSS를 생성한다. manifest에는 원본 컴포넌트 ID와 변경 필드를 기록한다. 등록한 대상을 다시 변환해 PR을 여는 방법은 [README의 Figma 동기화](../README.md#figma-동기화)를 따른다.

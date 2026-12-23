@@ -1,0 +1,14 @@
+{
+  "fileKey": "o87CApWHofYXTisObUnH6X",
+  "projectName": "Sample",
+  "targets": [
+    { "out": "examples/figma-imports", "node": "0:1", "name": "Button/Primary" },
+    { "out": "examples/figma-interactions", "node": "45:17", "strict": true },
+    { "out": "examples/figma-generated/checkbox", "node": "0:1", "name": "Checkbox/Default" },
+    { "out": "examples/figma-generated/details", "node": "0:1", "name": "Details/Default" },
+    { "out": "examples/figma-generated/select-native", "node": "0:1", "name": "Select/Native" },
+    { "out": "examples/figma-generated/text-input", "node": "0:1", "name": "TextInput/Default" },
+    { "out": "examples/variable-button", "nodes": ["2:5", "13:2"], "strict": true },
+    { "out": "examples/figma-semantic", "nodes": ["32:15", "32:27"] }
+  ]
+}

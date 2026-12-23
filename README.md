@@ -20,7 +20,7 @@ Storybook의 시험용 컴포넌트는 최상단 `Sample`에 모으고, 그 아�
 
 `Forms`에는 TextInput·Checkbox·Select/Native, [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15), [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27), `Disclosure`에는 Details 샘플이 있습니다. 모두 Figma 노드의 구조와 텍스트를 변환해 생성했습니다. 각 Docs 페이지에 실제 원본 노드 링크를 표시합니다. [이름과 HTML 의미 규칙](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)을 참고하세요.
 
-[Figma 원본과 인스턴스 Storybook 스토리](./examples/figma-imports/Sample/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)는 페이지 조회 결과에서 자동 생성했습니다. 변환 결과가 원본과 같은 `19:18`·`29:15`는 원본 React 컴포넌트를 재사용하고, `Instance 29-17`은 Figma `INSTANCE` 노드의 색상 override를 읽어 별도로 렌더링합니다. [manifest](./examples/figma-imports/Sample/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. Figma 변경을 자동으로 감지해 PR을 여는 동기화는 #6의 범위입니다.
+[Figma 원본과 인스턴스 Storybook 스토리](./examples/figma-imports/Sample/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)는 페이지 조회 결과에서 자동 생성했습니다. 변환 결과가 원본과 같은 `19:18`·`29:15`는 원본 React 컴포넌트를 재사용하고, `Instance 29-17`은 Figma `INSTANCE` 노드의 색상 override를 읽어 별도로 렌더링합니다. [manifest](./examples/figma-imports/Sample/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다.
 
 사용할 때 `@sprout-woof/design-system/styles.css`를 한 번 가져온 뒤 `Button`을 렌더링합니다.
 
@@ -73,8 +73,25 @@ PR CI는 이름 검사, 테스트, 라이브러리 빌드, 엄격 변환, 미리
 
 Figma 컴포넌트 이름은 `Button/Primary`처럼 PascalCase 구간으로 작성합니다. `pnpm validate:design`과 PR CI가 이름 형식·ID 중복·React 이름 충돌을 검사합니다. 앱은 배포된 패키지의 정확한 버전을 지정하고, 이름 변경은 새 릴리스에서 적용합니다. 현재 패키지는 `0.0.0` 로컬 실험용이며 아직 배포하지 않았습니다.
 
+## Figma 동기화
+
+Storybook 상단의 **Figma 동기화** 버튼은 GitHub Actions의 [`Figma sync`](./.github/workflows/figma-sync.yml)를 실행합니다. 바뀐 내용이 있으면 이슈와 `main` 대상 PR을 만들고, 없으면 PR을 만들지 않습니다. PR이 열려 있는 동안 다시 실행하면 같은 PR을 갱신합니다. 사람이 그 브랜치에 커밋했다면 덮어쓰지 않고 중단합니다.
+
+- 로컬 Storybook(`pnpm storybook`)에서는 `gh auth login`으로 로그인한 계정이 워크플로를 실행하고, 버튼 옆에 진행 상황·PR 링크·실패 원인을 표시합니다. `gh` 최신 버전과 저장소 쓰기 권한이 필요합니다.
+- 정적으로 배포한 Storybook에서는 버튼이 GitHub Actions 페이지를 엽니다. 거기서 **Run workflow**를 누릅니다.
+- 자동으로 만든 PR의 CI는 PR 화면에서 **Approve workflows to run**을 눌러야 시작됩니다.
+
+처음 한 번 저장소에 설정합니다.
+
+1. Figma에서 파일 내용(`file_content:read`)과 파일 메타데이터(`file_metadata:read`) 읽기 권한만 가진 개인 액세스 토큰을 만들고, `gh secret set FIGMA_ACCESS_TOKEN --repo sprout-woof/design-system`을 실행해 프롬프트에 입력합니다.
+2. 저장소 **Settings → Actions → General → Workflow permissions**에서 **Allow GitHub Actions to create and approve pull requests**를 켭니다.
+
+Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저장소 쓰기 권한이 없습니다. PR을 만드는 작업에는 Figma 토큰이 없습니다.
+
+동기화 대상은 [`figma-sync.config.json`](./figma-sync.config.json)에 등록합니다. 로컬에서 PR 없이 결과만 보려면 `pnpm sync:figma`를 실행합니다. `src/`의 수동 작성 컴포넌트와 CSS는 대상이 아닙니다.
+
 ## Variable 연결 샘플
 
 [Figma `Button/Primary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)와 [Figma `Button/Secondary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2)의 배경·텍스트 색, 간격·패딩, 반경을 `Core` 컬렉션의 Variable에 연결했습니다. [토큰 정의](./design-data/tokens.json)는 각 Variable ID와 값을 기록합니다. 실제 Figma API 응답을 변환한 [React 컴포넌트](./examples/variable-button/ButtonPrimary.tsx), [두 번째 버튼](./examples/variable-button/ButtonSecondary.tsx), [토큰 CSS](./examples/variable-button/tokens.css)를 함께 볼 수 있습니다.
 
-변환기는 노드의 `boundVariables` ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. 이 샘플의 Variable 이름·값은 Figma 편집기에서 만든 뒤 JSON에 기록했습니다. Variables API 전체 조회는 Figma 요금제에 따라 제한되므로, 현재 스크립트가 모든 Variable을 자동 추출하는 단계는 아닙니다.
+변환기는 노드의 `boundVariables` ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. Variables API 전체 조회는 Figma 요금제에 따라 제한되므로, 동기화는 레이어에 연결된 Variable ID와 실제 값을 읽어 이미 등록된 토큰의 값만 갱신합니다. 새 Variable은 이름을 알 수 없어 PR 본문에 알리고, 토큰 이름은 `design-data/tokens.json`에 직접 등록합니다.

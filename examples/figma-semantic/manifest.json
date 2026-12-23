@@ -1,0 +1,16 @@
+[
+  {
+    "original_id": "32:15",
+    "source_url": "https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=32-15",
+    "type": "COMPONENT",
+    "name": "Select/Dropdown",
+    "output": "SelectDropdown.tsx"
+  },
+  {
+    "original_id": "32:27",
+    "source_url": "https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=32-27",
+    "type": "COMPONENT",
+    "name": "RadioGroup/Default",
+    "output": "RadioGroupDefault.tsx"
+  }
+]

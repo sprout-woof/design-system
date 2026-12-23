@@ -22,6 +22,7 @@
     "preview": "vite --config preview/vite.config.ts",
     "preview:build": "vite build --config preview/vite.config.ts",
     "convert:figma": "node scripts/figma-to-react.mjs",
+    "sync:figma": "node scripts/figma-sync.mjs",
     "validate:design": "node scripts/validate-components.mjs",
     "test": "node --test test/*.test.mjs",
     "storybook": "storybook dev -p 6006",
