@@ -1,0 +1,23 @@
+/* Show the rendered component bounds without adding padding or changing its size. */
+.sample-boundary {
+  display: inline-block;
+  position: relative;
+  vertical-align: top;
+}
+
+.sample-boundary:hover {
+  outline: 1px dashed #2563eb;
+  outline-offset: 2px;
+}
+
+/* The custom list is absolutely positioned; include it in the open-state guide. */
+.sample-boundary:has([aria-expanded="true"]) {
+  min-height: 198px;
+}
+
+.docs-story:has(.sample-boundary select),
+.docs-story:has(.sample-boundary [role="combobox"]) {
+  min-height: 300px;
+  overflow: visible;
+}
+

@@ -19,9 +19,22 @@ flowchart TD
 
 React로 변환할 컴포넌트의 자식 배치는 가로·세로 Auto Layout으로 정의한다. 정렬은 Auto Layout의 방향·주축·교차축 속성을 사용하고, 0이 아닌 gap·padding은 등록된 숫자 Variable에 연결한다. 변환기의 `--strict-layout`은 이를 검사해 절대 위치 자식과 미등록 간격을 거부한다. Figma 편집기 자체의 입력을 막는 규칙이 아니므로 PR 검증에 실제 Figma 노드 JSON을 넣어 검사해야 한다.
 
+### 디자이너용 여백 기준
+
+- 메인 컴포넌트 프레임은 실제 UI와 그 내부 padding을 감싸는 크기로 만든다. 화면에서 컴포넌트 주변에 둘 여백을 만들려고 프레임 바깥쪽에 빈 공간을 포함하지 않는다.
+- 컴포넌트 간 거리와 페이지 가장자리 여백은 컴포넌트를 배치하는 상위 Frame의 Auto Layout gap·padding으로 지정한다. Storybook에서도 샘플을 보여주는 캔버스가 같은 역할을 한다.
+- 버튼의 클릭 영역, 입력창의 내부 padding, 옵션 행 높이처럼 컴포넌트 자체의 크기를 정하는 공간은 컴포넌트 안에 둔다. 포커스 테두리와 펼쳐지는 목록은 프레임 경계에서 잘리지 않도록 상태별로 확인한다.
+- Figma와 Storybook을 시각 비교할 때는 같은 상태·배율·배경·상위 여백으로 맞춘다. 바깥 여백 차이를 컴포넌트 스타일 차이로 판단하지 않는다.
+
 Figma API 필드와 생성된 React/CSS의 현재 대응 기준은 [`docs/figma-react-mapping.md`](../../docs/figma-react-mapping.md)에 기록한다. 대응 값은 `scripts/figma/mappings.mjs`에서 관리하고, 지원하지 않는 필드는 문서에 명시한다.
 
 컴포넌트 이름은 `Button/Primary`처럼 PascalCase 구간을 `/`로 구분한다. 각 구간은 영문 대문자로 시작하고 영문·숫자만 쓴다. 생성된 React 이름은 구간을 이어 붙인 `ButtonPrimary`다. 서로 다른 Figma 이름이 같은 React 이름으로 합쳐지면 변환을 중단한다. 원본 노드 ID는 추적용으로 남기고, 공개 API 이름은 릴리스 버전으로 관리한다.
+
+선택 컨트롤은 `Select/Native`, `Select/Dropdown`, `RadioGroup/Default`로 이름을 구분한다. 커스텀 드롭다운은 `Trigger`와 `Options`를 한 세트로 두고, `Options` 안에는 `Option`을 한 개 이상 둔다. 라디오 그룹은 `Legend`와 `RadioOption`을 한 개 이상 두며 각 항목은 `Radio`와 `Label`을 함께 둔다. 필수 짝이 빠진 세트는 변환 오류로 처리한다. 세부 레이어 계약은 [`docs/figma-react-mapping.md`](../../docs/figma-react-mapping.md)를 따른다.
+
+Storybook에 표시하는 샘플 컴포넌트는 실제 Figma 노드에서 생성한다. `TextInput/Default`, `Checkbox/Default`, `Select/Native`, `Details/Default`도 의미 있는 HTML 태그로 변환하며, 원본에 없는 선택지나 문구를 코드에 따로 채우지 않는다. 변환할 수 없는 샘플은 수동 HTML로 대체해 Storybook에 올리지 않는다.
+
+페이지 URL을 조회하면 컴포넌트와 인스턴스 노드를 함께 찾아 각각 변환한다. 인스턴스의 `componentId`와 변경 필드도 manifest에 기록하고, 같은 컴포넌트의 Storybook Docs 아래 Original·Instance 스토리로 보여준다. 지원하는 TSX·CSS 결과가 원본과 같으면 인스턴스용 코드를 중복 생성하지 않고 원본을 재사용한다. Figma URL 조회에서는 파일 메타데이터의 `folder_name`을 프로젝트 표시명으로, 파일 키를 원본 파일 식별자로 저장한다. 노드가 속한 CANVAS의 ID·이름도 함께 기록하고, 생성 파일은 페이지 이름 폴더로 나눈다. 페이지 이름은 PascalCase 한 단어이며 파일 안에서 고유해야 한다. 페이지 이름 변경은 생성된 import 경로를 바꾸므로 컴포넌트 이름 변경과 같은 호환성 변경으로 다룬다. Storybook 생성 스토리는 프로젝트 → 파일 → 페이지 → 컴포넌트 순으로 묶는다. 폴더명은 표시명일 뿐 고유 ID가 아니므로 서로 같은 이름의 Figma 폴더는 구별되지 않을 수 있다. 샘플처럼 표시명을 바꿀 때만 `--project-name`을 사용한다.
 
 ## 단방향 동기화
 

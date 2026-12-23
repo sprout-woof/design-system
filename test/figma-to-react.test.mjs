@@ -2,8 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { layoutIssues } from '../scripts/figma/layout.mjs';
-import { parseFigmaUrl, selectNodes } from '../scripts/figma/nodes.mjs';
+import { hasNode, parseFigmaUrl, selectNodes } from '../scripts/figma/nodes.mjs';
 import { convertNode } from '../scripts/figma/react.mjs';
+import { canReuseComponent } from '../scripts/figma/reuse.mjs';
 import { tokenVariables } from '../scripts/figma/tokens.mjs';
 import { tokenIssues } from '../scripts/figma/validation.mjs';
 import { reactName } from '../scripts/component-names.mjs';
@@ -24,6 +25,44 @@ test('discovers multiple components on a page and refuses to guess for a stale I
   assert.throws(() => selectNodes({ document: page }, '2:4', undefined, true), /multiple components/);
 });
 
+test('selects components only from the requested page', () => {
+  const payload = { document: { type: 'DOCUMENT', children: [
+    { id: '0:1', name: 'Page 1', type: 'CANVAS', children: [{ id: '2:5', name: 'Button/Primary', type: 'COMPONENT' }] },
+    { id: '0:2', name: 'Page 2', type: 'CANVAS', children: [{ id: '3:1', name: 'Card', type: 'COMPONENT' }] },
+  ] } };
+  assert.equal(hasNode(payload, '0:1'), true);
+  assert.deepEqual(selectNodes(payload, '0:1').map((node) => node.id), ['2:5']);
+});
+
+test('selects only the requested component set', () => {
+  const payload = { document: { type: 'DOCUMENT', children: [
+    { id: '0:1', type: 'CANVAS', children: [
+      { id: '10:1', type: 'COMPONENT_SET', children: [{ id: '10:2', name: 'Button/Primary', type: 'COMPONENT' }] },
+      { id: '20:1', name: 'RadioGroup/Default', type: 'COMPONENT' },
+    ] },
+  ] } };
+  assert.deepEqual(selectNodes(payload, '10:1').map((node) => node.id), ['10:2']);
+});
+
+test('selects and converts an instance with its own node ID', async () => {
+  const fixture = JSON.parse(await readFile(new URL('./fixtures/button-node.json', import.meta.url), 'utf8'));
+  const original = fixture.document.children.find((node) => node.id === '2:5');
+  const instance = structuredClone(original);
+  instance.id = '29:17';
+  instance.type = 'INSTANCE';
+  instance.componentId = original.id;
+  instance.overrides = [{ id: instance.id, overriddenFields: ['fills'] }];
+  const page = { type: 'CANVAS', children: [original, { type: 'FRAME', children: [instance] }] };
+  assert.deepEqual(selectNodes({ document: page }, null, 'Button/Primary').map((node) => node.id), ['2:5', '29:17']);
+  const tokens = tokenVariables(JSON.parse(await readFile(new URL('../design-data/tokens.json', import.meta.url), 'utf8')));
+  assert.equal(canReuseComponent(instance, original, tokens.variables, 'file123'), true);
+  instance.fills[0].boundVariables.color.id = 'VariableID:29:13';
+  assert.equal(canReuseComponent(instance, original, tokens.variables, 'file123'), false);
+  const result = convertNode(instance, tokens.variables);
+  assert.equal(result.name, 'ButtonPrimaryInstance2917');
+  assert.match(result.css, /var\(--sprout-color-overrideSample\)/);
+});
+
 test('requires predictable Figma component names', () => {
   assert.equal(reactName('Button/Primary'), 'ButtonPrimary');
   assert.throws(() => reactName('button/primary'), /Invalid Figma component name/);
@@ -37,6 +76,8 @@ test('generates React and CSS from a component node', async () => {
   const { name, tsx, css } = convertNode(fixture.document.children.find((node) => node.id === '2:5'), output.variables);
   assert.equal(name, 'ButtonPrimary');
   assert.match(tsx, /export function ButtonPrimary\(\)/);
+  assert.doesNotMatch(tsx, /Source:/);
+  assert.match(convertNode(fixture.document.children.find((node) => node.id === '2:5'), output.variables, false, 'o87CApWHofYXTisObUnH6X').tsx, /https:\/\/www\.figma\.com\/design\/o87CApWHofYXTisObUnH6X\/\?node-id=2-5/);
   assert.match(tsx, /<button className="figma-button-primary" type="button">/);
   assert.match(tsx, /<span className="figma-button-primary-1">\{"Button"\}<\/span>/);
   assert.match(css, /background-color: var\(--sprout-color-primary\);/);

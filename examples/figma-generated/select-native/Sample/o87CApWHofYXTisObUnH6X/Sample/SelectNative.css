@@ -1,0 +1,4 @@
+@import '../tokens.css';
+.figma-sample__select-native { display: grid; gap: 8px; width: 260px; font: 500 14px/1.4 Inter, sans-serif; color: #1f2937; }
+.figma-sample__select-native select { box-sizing: border-box; width: 100%; padding: 10px 12px; border: 1px solid #94a3b8; border-radius: 8px; background: white; color: #111827; font: inherit; }
+.figma-sample__select-native select:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }

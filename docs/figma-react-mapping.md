@@ -6,7 +6,14 @@
 | --- | --- | --- |
 | `COMPONENT`·`FRAME`·`INSTANCE` | React 함수 1개 | 루트로 선택할 수 있는 노드 타입이다. |
 | 이름 `Button/Primary` | `ButtonPrimary` 함수 | `/`로 나눈 PascalCase 구간을 이어 붙인다. |
-| 이름이 `Button`으로 시작 | `<button type="button">` | 현재 샘플의 의미 태그 규칙이다. 다른 루트는 `<div>`, 텍스트는 `<span>`이다. |
+| 이름이 `Button`으로 시작 | `<button type="button">` | 아래의 세트 규칙과 일치하지 않는 다른 루트는 `<div>`, 텍스트는 `<span>`이다. |
+| `TextInput/Default` | `<label>` + `<input type="text">` | `Label`과 `Field/Placeholder` 텍스트를 읽는다. |
+| `Checkbox/Default` | `<label>` + `<input type="checkbox">` | `Box`와 `Label` 레이어를 요구한다. |
+| `Select/Native` | `<label>` + `<select>/<option>` | `Label`, `Field/Placeholder`, 숨김 `Options/Option` 텍스트를 읽는다. 옵션이 없으면 변환 오류다. |
+| `Details/Default` | `<details>/<summary>` | `Summary`와 `Content` 텍스트를 읽는다. |
+| `Select/Dropdown` | 선택 전용 combobox + listbox | `Trigger`와 `Options`를 정확히 한 개씩 둔다. `Trigger`에는 `SelectedValue`와 `Chevron`, `Options`에는 한 개 이상의 `Option/Label`을 둔다. |
+| `RadioGroup/Default` | `<fieldset>` + 라디오 입력 | `Legend`와 한 개 이상의 `RadioOption`을 둔다. 각 항목에는 `Radio`와 `Label`을 정확히 한 개씩 둔다. |
+| `interactions: ON_CLICK → SET_VARIABLE(BOOLEAN)` + 대상의 `boundVariables.visible` | React 클릭 이벤트와 표시 상태, Storybook 클릭 검사 | 클릭 동작과 표시 대상이 같은 컴포넌트 트리 안에 있어야 한다. 여러 버튼이 같은 변수를 설정할 수 있다. |
 | `layoutMode: HORIZONTAL`·`VERTICAL` | `display: flex`, `flex-direction: row`·`column` | 자식이 들어가는 방향을 보존한다. |
 | `primaryAxisAlignItems` | `justify-content` | 주축의 `MIN`·`CENTER`·`MAX`·간격 분배 값을 대응한다. |
 | `counterAxisAlignItems` | `align-items` | 교차축의 `MIN`·`CENTER`·`MAX`·`BASELINE`을 대응한다. |
@@ -21,4 +28,32 @@
 
 `--strict-design`은 이 레이아웃 검사와 함께 단색 채우기 및 0이 아닌 모서리 반경이 등록된 Figma Variable에 연결됐는지 검사한다. 값만 토큰과 같아도 Variable 연결이 없으면 오류로 보고한다.
 
-현재 `GRID`, Auto Layout 줄바꿈, 이미지·SVG, variant, 인스턴스 오버라이드, Variable 별칭·모드 추출은 대응하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
+현재 `GRID`, Auto Layout 줄바꿈, 이미지·SVG, variant, Variable 별칭·모드 추출은 대응하지 않는다. 프로토타입은 한 노드의 `ON_CLICK`과 Boolean `SET_VARIABLE`로 같은 컴포넌트 안의 레이어 표시 여부를 바꾸는 경우만 변환한다. 그 외 트리거·액션, 표시 대상이 없는 변수 변경, 표시 여부 변수에 묶인 클릭 노드, 중첩 인터랙티브 컨트롤, 중첩된 표시 여부 변수 연결은 변환 오류로 처리한다. 인스턴스는 Figma가 반환한 현재 노드의 지원 속성으로 별도 React 함수를 만들며, 모든 override 유형의 의미 변환을 보장하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
+
+## 페이지별 출력
+
+Figma URL로 변환하면 `<프로젝트>/<파일 키>/<페이지 이름>/`에 TSX·CSS·스토리·`manifest.json`을 만들고, `tokens.css`는 파일 키 폴더에서 함께 쓴다. 다른 페이지에는 같은 컴포넌트 이름을 쓸 수 있다.
+
+- 페이지 이름은 `Actions`처럼 PascalCase 한 단어로 쓴다. 형식이 다르거나 한 파일에서 이름이 겹치면(대소문자만 다른 경우 포함) 페이지 ID를 표시하고 중단한다. Figma에서 이름을 바꾼 뒤 다시 변환한다.
+- CSS 클래스에는 `figma-actions__button-primary`처럼 페이지 이름을 넣는다. 다른 Figma 파일의 같은 페이지·컴포넌트 이름까지 구분하지는 않는다.
+- 인스턴스가 다른 페이지의 원본을 재사용하면 `import { ButtonPrimary as Actions_ButtonPrimary } from '../Actions/ButtonPrimary'`처럼 경로와 별칭을 명시한다.
+- 페이지 이름이 바뀌거나 컴포넌트가 다른 페이지로 옮겨지면 이전 생성 파일을 지운다. 일부만 변환해 다른 페이지의 import가 깨질 때는 쓰기 전에 중단하므로 파일 전체를 변환한다.
+- 같은 페이지의 `Button/Primary`와 `ButtonPrimary`처럼 React 이름이 겹치면 오류다.
+
+`--input` JSON 변환에는 페이지 정보가 없을 수 있으므로 `--out`에 바로 저장한다.
+
+## 컴포넌트 이름과 HTML 의미
+
+Figma 컴포넌트 이름의 첫 구간에는 `Button`, `TextInput`, `Checkbox`, `Select`, `RadioGroup`처럼 용도를 적는다. 뒤 구간은 `Primary`, `Native`, `Dropdown`, `Default` 등 디자인 변형과 동작 방식을 나타낸다. `Select/Native`는 브라우저 기본 `<select>`, `Select/Dropdown`은 Trigger와 Options로 구성된 선택형 목록, `RadioGroup/Default`는 보이는 라디오 항목들의 묶음이다. 선택형 목록과 정보 펼침 영역을 모두 `Dropdown`으로 이름 짓지 않는다. 위 이름과 레이어 계약에 맞는 샘플은 Figma 노드에서 HTML 컨트롤로 변환한다. 그 외 루트는 `<div>`로 만든다.
+
+Storybook의 TextInput·Checkbox·Select/Native·Details는 각각 [Figma 컴포넌트 샘플](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=18-2)의 노드에서 생성한다. `Select/Native`의 옵션은 닫힌 디자인을 유지하기 위해 숨긴 `Options` 레이어에서 읽는다. [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15)과 [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27)도 Figma 레이어의 텍스트와 세트 구조를 읽어 생성한다. 현재 의미 컨트롤들의 CSS는 샘플 디자인에 맞춘 고정 스타일이며, 레이어의 색·크기 변경을 모두 자동 반영하지 않는다. 링크 목적지와 이동 action은 앱 DB에서 관리한다.
+
+[Visibility/Example](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=45-17)은 기존 Button/Primary 인스턴스 두 개의 클릭으로 Boolean 변수를 변경하고, 그 변수에 연결된 Button/Secondary 인스턴스를 숨기거나 다시 보인다. `node scripts/figma-to-react.mjs --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=45-17' --out examples/figma-interactions --project-name Sample --strict-design`으로 React·CSS·Storybook 동작 검사를 생성한다.
+
+Figma 편집 캔버스에서 클릭하면 노드가 선택된다. 동작을 실행하려면 [Visibility interaction / Play 프레임](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=49-18)을 선택하고 오른쪽 위 **Present(재생)**를 누른 뒤, 열린 프로토타입에서 **Hide target**과 **Show target**을 누른다. 이 프레임은 프로토타입 시작점으로 등록돼 있다.
+
+세트 검사는 변환 시 실행한다. `Select/Dropdown`에서 `Trigger` 또는 `Options`가 없거나 중복되거나, `Option`의 `Label`이 없으면 오류다. `RadioGroup/Default`에서 `Legend`, `RadioOption`의 `Radio` 또는 `Label`이 없으면 오류다. 같은 이름의 옵션도 오류다. `--input`에 Figma JSON을 전달하면서 `--url`을 함께 지정하면 원본 링크를 생성 주석과 manifest에 남긴다.
+
+Figma URL로 변환하면 생성 TSX 주석과 `manifest.json`의 `source_url`에 실제 파일 키·노드 ID의 원본 링크를 남긴다. `--input` JSON만으로 변환할 때 파일 키를 알 수 없으면 링크를 만들지 않는다.
+
+페이지 URL을 조회하면 컴포넌트와 인스턴스 노드를 함께 찾는다. 인스턴스는 Figma의 `componentId`, `overrides`, 현재 렌더링 속성을 읽는다. 지원하는 렌더링 결과가 원본 컴포넌트와 같으면 React 함수와 CSS를 다시 만들지 않고 같은 컴포넌트를 참조하는 Storybook `Instance <node-id>` 스토리를 만든다. 결과가 다르면 노드 ID가 붙은 React 함수와 CSS를 생성한다. manifest에는 원본 컴포넌트 ID와 변경 필드를 기록한다. Figma 변경을 자동 감지해 PR을 여는 동기화는 아직 지원하지 않는다.

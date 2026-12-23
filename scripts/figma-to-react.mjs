@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { readFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fetchFigmaNode, figmaToken } from './figma/api.mjs';
 import { layoutIssues } from './figma/layout.mjs';
-import { parseFigmaUrl, selectNodes } from './figma/nodes.mjs';
+import { hasNode, parseFigmaUrl, selectNodes } from './figma/nodes.mjs';
 import { convertNode } from './figma/react.mjs';
 import { tokenVariables } from './figma/tokens.mjs';
 import { tokenIssues } from './figma/validation.mjs';
+import { assertUniqueNames, manifestEntry, markReused, writePages } from './figma/output.mjs';
 
 function options(args) {
   const result = {};
@@ -29,21 +30,33 @@ async function loadPayload(args, figma) {
   if (args.input) return { payload: JSON.parse(await readFile(resolve(args.input), 'utf8')), staleId: false };
   const token = figmaToken();
   const endpoint = figma.nodeId
-    ? `https://api.figma.com/v1/files/${figma.fileKey}/nodes?ids=${encodeURIComponent(figma.nodeId)}`
+    ? `https://api.figma.com/v1/files/${figma.fileKey}?ids=${encodeURIComponent(figma.nodeId)}`
     : `https://api.figma.com/v1/files/${figma.fileKey}`;
   let payload = await fetchFigmaNode(endpoint, token);
   let staleId = false;
-  if (figma.nodeId && !payload.nodes?.[figma.nodeId]?.document) {
+  if (figma.nodeId && !hasNode(payload, figma.nodeId)) {
     staleId = true;
     payload = await fetchFigmaNode(`https://api.figma.com/v1/files/${figma.fileKey}`, token);
   }
-  return { payload, staleId };
+  const metadata = await fetchFigmaNode(`https://api.figma.com/v1/files/${figma.fileKey}/meta`, token);
+  return { payload, staleId, metadata: metadata.file };
+}
+
+function directoryName(name) {
+  const value = name.normalize('NFKC').replace(/[/\\]/g, '-').replace(/[^\p{L}\p{N}._ -]/gu, '').trim();
+  if (!value || value === '.' || value === '..') throw new Error('Figma project name cannot be used as a directory');
+  return value;
 }
 
 async function main() {
   const args = options(process.argv.slice(2));
   const figma = args.url ? parseFigmaUrl(args.url) : null;
-  const { payload, staleId } = await loadPayload(args, figma);
+  const liveSource = Boolean(figma && !args.input);
+  const sourceFileKey = figma?.fileKey ?? null;
+  const { payload, staleId, metadata } = await loadPayload(args, figma);
+  const projectName = liveSource ? args['project-name'] ?? metadata?.folder_name : null;
+  if (liveSource && !projectName) throw new Error('Figma file has no project folder; pass --project-name or move it into a folder');
+  if (liveSource && !metadata?.name) throw new Error('Figma file metadata has no file name');
   const nodes = selectNodes(payload, figma?.nodeId, args.name, staleId);
   const tokens = JSON.parse(await readFile(new URL('../design-data/tokens.json', import.meta.url), 'utf8'));
   const tokenOutput = tokenVariables(tokens);
@@ -54,19 +67,36 @@ async function main() {
     ]);
     if (issues.length) throw new Error(`Design validation failed (${issues.length} issue${issues.length === 1 ? '' : 's'}):\n${issues.map((issue) => `- ${issue}`).join('\n')}`);
   }
-  const results = nodes.map((node) => ({ node, ...convertNode(node, tokenOutput.variables) }));
-  if (new Set(results.map((result) => result.name)).size !== results.length) {
-    throw new Error('Multiple components have the same generated name; use --name to select one');
+  const results = nodes.map((node) => ({ node, ...convertNode(node, tokenOutput.variables, false, sourceFileKey) }));
+  let directory = resolve(args.out);
+  if (liveSource) {
+    directory = resolve(directory, directoryName(projectName), figma.fileKey);
+    const isPage = payload.document?.children?.some((page) => page.id === figma.nodeId);
+    await writePages({
+      root: directory,
+      payload,
+      results,
+      variables: tokenOutput.variables,
+      tokensCss: tokenOutput.css,
+      fileKey: figma.fileKey,
+      fileName: metadata.name,
+      projectName,
+      completePages: args.name ? new Set() : !figma.nodeId ? 'all' : new Set(isPage ? [figma.nodeId] : []),
+    });
+  } else {
+    assertUniqueNames(results);
+    markReused(results, tokenOutput.variables, sourceFileKey);
+    await mkdir(directory, { recursive: true });
+    await Promise.all(results.flatMap(({ name, reuseName, tsx, css }) => [[`${name}.tsx`, tsx], [`${name}.css`, css]]
+      .map(([file, content]) => reuseName ? rm(resolve(directory, file), { force: true }) : writeFile(resolve(directory, file), content))));
+    await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
+    await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.map((result) => manifestEntry(result, sourceFileKey)), null, 2) + '\n');
   }
-  const directory = resolve(args.out);
-  await mkdir(directory, { recursive: true });
-  await Promise.all(results.flatMap(({ name, tsx, css }) => [
-    writeFile(resolve(directory, `${name}.tsx`), tsx),
-    writeFile(resolve(directory, `${name}.css`), css),
-  ]));
-  await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
-  await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.map(({ node, name }) => ({ original_id: node.id, type: node.type, name: node.name, output: `${name}.tsx` })), null, 2) + '\n');
-  for (const { node, name } of results) console.log(`Generated ${basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
+  for (const { node, name, reuseName, directory: page } of results) {
+    console.log(reuseName
+      ? `Reused ${reuseName} for ${node.type} ${node.id}`
+      : `Generated ${page ?? basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
