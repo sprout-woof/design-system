@@ -84,13 +84,9 @@ export function storySource({ entries, page, projectName, fileKey }) {
     ...node.name.split('/').map(titleSegment),
   ].join('/');
   const original = entries.find((entry) => entry.node.type !== 'INSTANCE');
-  // A component reused from another page gets an alias, because this page may have one with the same name.
-  const reference = ({ name, reuseName, directory, reuseDirectory }) => reuseName && reuseDirectory !== directory
-    ? { local: `${reuseDirectory}_${reuseName}`, statement: `import { ${reuseName} as ${reuseDirectory}_${reuseName} } from '../${reuseDirectory}/${reuseName}';` }
-    : { local: reuseName ?? name, statement: `import { ${reuseName ?? name} } from './${reuseName ?? name}';` };
-  const component = reference(original ?? entries[0]).local;
+  const component = (original ?? entries[0]).name;
   const sourceUrl = original ? `https://www.figma.com/design/${fileKey}/?node-id=${original.node.id.replace(':', '-')}` : null;
-  const imports = [...new Set(entries.map((entry) => reference(entry).statement))].join('\n');
+  const imports = entries.map(({ name }) => `import { ${name} } from './${name}';`).join('\n');
   const targets = new Map();
   function collectTargets(current) {
     const variableId = current.boundVariables?.visible?.id;
@@ -110,17 +106,17 @@ export function storySource({ entries, page, projectName, fileKey }) {
   ]).join('\n');
   const checks = original ? [semanticPlay(original.node), visibilityChecks].filter(Boolean).join('\n') : '';
   const stories = entries.map((entry) => {
-    const { node: item, reuseName } = entry;
+    const { node: item, name } = entry;
     if (item.type !== 'INSTANCE') return checks
       ? `export const Original: Story = {\n  play: async ({ canvasElement }) => {\n${checks}\n  },\n};`
       : 'export const Original: Story = {};';
     const suffix = item.id.replace(/[^A-Za-z0-9]/g, '');
     const instanceUrl = `https://www.figma.com/design/${fileKey}/?node-id=${item.id.replace(':', '-')}`;
     const fields = [...new Set((item.overrides ?? []).flatMap((override) => override.overriddenFields ?? []))];
-    const description = `Figma instance: ${instanceUrl}. Source component: ${item.componentId}. Overridden fields: ${fields.join(', ') || 'none'}.${reuseName ? ' Reuses the source React component.' : ''}`;
+    const description = `Figma instance: ${instanceUrl}. Source component: ${item.componentId}. Overridden fields: ${fields.join(', ') || 'none'}.`;
     return `export const Instance${suffix}: Story = {
   name: ${JSON.stringify(`Instance ${item.id.replace(':', '-')}`)},
-  render: () => <${reference(entry).local} />,
+  render: () => <${name} />,
   parameters: { docs: { description: { story: ${JSON.stringify(description)} } } },
 };`;
   }).join('\n\n');

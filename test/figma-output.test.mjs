@@ -53,15 +53,40 @@ test('keeps equal component names on different pages apart', async (t) => {
   assert.match(await read('Actions/ButtonPrimary.tsx'), /\{"A"\}/);
 });
 
-test('imports a component reused from another page even when this page has the same name', async (t) => {
-  const { convert, read, exists } = await sandbox(t);
-  await convert([page('0:1', 'Actions', [button('2:5')]), page('5:1', 'Marketing', [button('6:1', 'Button/Primary', 'Other'), instance('6:2', '2:5')])]);
-  const story = await read('Marketing/ButtonPrimary.stories.tsx');
-  assert.match(story, /import \{ ButtonPrimary \} from '\.\/ButtonPrimary';/);
-  assert.match(story, /import \{ ButtonPrimary as Actions_ButtonPrimary \} from '\.\.\/Actions\/ButtonPrimary';/);
-  assert.match(story, /render: \(\) => <Actions_ButtonPrimary \/>/);
-  assert.equal(await exists('Marketing/ButtonPrimaryInstance62.tsx'), false);
-  assert.equal(JSON.parse(await read('Marketing/manifest.json'))[1].output, '../Actions/ButtonPrimary.tsx');
+test('skips instances that match their component, on the same page and on others', async (t) => {
+  const { convert, read, root } = await sandbox(t);
+  const pages = [
+    page('0:1', 'Actions', [button('2:5'), instance('2:9', '2:5')]),
+    page('5:1', 'Marketing', [instance('6:1', '2:5')]),
+    page('7:1', 'Campaign', [instance('8:1', '2:5'), instance('8:2', '2:5', 'Changed')]),
+  ];
+  const ids = async (name) => JSON.parse(await read(`${name}/manifest.json`)).map((entry) => entry.original_id);
+  await convert(pages);
+  assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Campaign', 'tokens.css']);
+  assert.deepEqual(await ids('Actions'), ['2:5']);
+  assert.deepEqual(await ids('Campaign'), ['8:2']);
+  assert.doesNotMatch(await read('Actions/ButtonPrimary.stories.tsx'), /Instance/);
+  // One page alone still finds the component on another page.
+  await convert(pages, ['5:1']);
+  assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Campaign', 'tokens.css']);
+});
+
+test('removes an instance whose override was reverted', async (t) => {
+  const { convert, exists } = await sandbox(t);
+  const pages = (label) => [page('0:1', 'Actions', [button('2:5')]), page('5:1', 'Marketing', [instance('6:1', '2:5', label)])];
+  await convert(pages('Changed'));
+  assert.equal(await exists('Marketing/ButtonPrimaryInstance61.tsx'), true);
+  await convert(pages('Go'), ['5:1'], ['6:1']);
+  assert.equal(await exists('Marketing'), false);
+  assert.equal(await exists('Actions/ButtonPrimary.tsx'), true);
+});
+
+test('a partial conversion cannot drop one instance from a story it does not rewrite', async (t) => {
+  const { convert, exists } = await sandbox(t);
+  const pages = (label) => [page('0:1', 'Actions', [button('2:5'), instance('2:9', '2:5', label)])];
+  await convert(pages('Changed'));
+  await assert.rejects(convert(pages('Go'), ['0:1'], ['2:9']), /overwrite another preview/);
+  assert.equal(await exists('Actions/ButtonPrimaryInstance29.tsx'), true);
 });
 
 test('rejects unusable and duplicate page names before writing', async (t) => {
@@ -102,17 +127,6 @@ test('cleans up a component that moved to another page', async (t) => {
   await convert([page('0:1', 'Actions', []), page('5:1', 'Marketing', [button('2:5')])], ['5:1']);
   assert.equal(await exists('Actions'), false);
   assert.equal(await exists('Marketing/ButtonPrimary.tsx'), true);
-});
-
-test('refuses to move a component that another page still imports', async (t) => {
-  const { convert, exists } = await sandbox(t);
-  const user = page('5:1', 'Marketing', [instance('6:2', '2:5')]);
-  await convert([page('0:1', 'Actions', [button('2:5')]), user]);
-  const renamed = [page('0:1', 'Controls', [button('2:5')]), user];
-  await assert.rejects(convert(renamed, ['0:1']), /Marketing\/Button\/Primary \(6:2\) still imports Actions\/ButtonPrimary\.tsx/);
-  assert.equal(await exists('Actions/ButtonPrimary.tsx'), true);
-  await convert(renamed);
-  assert.equal(await exists('Actions'), false);
 });
 
 test('single-node conversion keeps the rest of the page and rejects replacing its preview', async (t) => {

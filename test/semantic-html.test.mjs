@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convertNode } from '../scripts/figma/react.mjs';
-import { canReuseComponent } from '../scripts/figma/reuse.mjs';
+import { matchesComponent } from '../scripts/figma/reuse.mjs';
 import { storySource } from '../scripts/figma/source.mjs';
 
 const text = (name, characters) => ({ name, characters, type: 'TEXT', id: name });
@@ -50,15 +50,15 @@ test('rejects prototype behavior that semantic conversion cannot render', () => 
   assert.throws(() => convertNode(checkbox), /prototype actions and variable-bound visibility are not supported/);
 });
 
-test('reuses an unchanged semantic instance and converts an overridden instance', () => {
+test('matches an unchanged semantic instance and converts an overridden instance', () => {
   const source = component('Select/Native', [text('Label', '크기'), frame('Field', [text('Placeholder', '고르세요')]), frame('Options', [text('Option', '작게')])]);
   const instance = structuredClone(source);
   instance.id = '2:1';
   instance.type = 'INSTANCE';
   instance.componentId = source.id;
-  assert.equal(canReuseComponent(instance, source, new Map(), 'file123'), true);
+  assert.equal(matchesComponent(instance, source, new Map(), 'file123'), true);
   instance.children[2].children[0].characters = '보통';
-  assert.equal(canReuseComponent(instance, source, new Map(), 'file123'), false);
+  assert.equal(matchesComponent(instance, source, new Map(), 'file123'), false);
   const converted = convertNode(instance);
   assert.equal(converted.name, 'SelectNativeInstance21');
   assert.match(converted.tsx, /value=\{"보통"\}/);

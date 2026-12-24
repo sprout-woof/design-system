@@ -25,7 +25,7 @@ test('adds instance previews to the source component story', () => {
   const source = storySource({
     entries: [
       { name: 'ButtonPrimary', node: { id: '2:5', name: 'Button/Primary', type: 'COMPONENT' } },
-      { name: 'ButtonPrimaryInstance2917', reuseName: 'ButtonPrimary', node: { id: '29:17', name: 'Button/Primary', type: 'INSTANCE', componentId: '2:5', overrides: [{ overriddenFields: ['fills'] }] } },
+      { name: 'ButtonPrimaryInstance2917', node: { id: '29:17', name: 'Button/Primary', type: 'INSTANCE', componentId: '2:5', overrides: [{ overriddenFields: ['fills'] }] } },
     ],
     page: { id: '0:1', name: 'Page 1' },
     projectName: 'Sample',
@@ -35,8 +35,7 @@ test('adds instance previews to the source component story', () => {
   assert.match(source, /export const Instance2917: Story/);
   assert.match(source, /Overridden fields: fills/);
   assert.match(source, /node-id=29-17/);
-  assert.match(source, /render: \(\) => <ButtonPrimary \/>/);
-  assert.doesNotMatch(source, /import \{ ButtonPrimaryInstance2917 \}/);
+  assert.match(source, /render: \(\) => <ButtonPrimaryInstance2917 \/>/);
 });
 
 test('rejects Storybook output paths shared by different component names', () => {
@@ -49,15 +48,14 @@ test('rejects Storybook output paths shared by different component names', () =>
   assert.throws(() => storyOutputs(groups), /overwrite the same Storybook story file/);
 });
 
-test('an instance-only story can reuse a component from another page', () => {
+test('an instance-only story shows the overridden instance', () => {
   const source = storySource({
-    entries: [{ name: 'ButtonPrimaryInstance2915', reuseName: 'ButtonPrimary', directory: 'Examples', reuseDirectory: 'Actions', node: { id: '29:15', name: 'Button/Primary', type: 'INSTANCE', componentId: '2:5' } }],
+    entries: [{ name: 'ButtonPrimaryInstance2917', node: { id: '29:17', name: 'Button/Primary', type: 'INSTANCE', componentId: '2:5' } }],
     page: { id: '0:2', name: 'Examples' },
     projectName: 'Sample',
     fileKey: 'file123',
   });
-  assert.match(source, /component: Actions_ButtonPrimary,/);
-  assert.match(source, /import \{ ButtonPrimary as Actions_ButtonPrimary \} from '\.\.\/Actions\/ButtonPrimary';/);
-  assert.match(source, /render: \(\) => <Actions_ButtonPrimary \/>/);
-  assert.doesNotMatch(source, /component: ButtonPrimaryInstance2915/);
+  assert.match(source, /component: ButtonPrimaryInstance2917,/);
+  assert.match(source, /import \{ ButtonPrimaryInstance2917 \} from '\.\/ButtonPrimaryInstance2917';/);
+  assert.doesNotMatch(source, /export const Original/);
 });

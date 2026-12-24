@@ -20,9 +20,3 @@ export const Original: Story = {
     checkbox.blur();
   },
 };
-
-export const Instance187: Story = {
-  name: "Instance 18-7",
-  render: () => <CheckboxDefault />,
-  parameters: { docs: { description: { story: "Figma instance: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=18-7. Source component: 17:6. Overridden fields: none. Reuses the source React component." } } },
-};

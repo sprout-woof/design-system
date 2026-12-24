@@ -21,9 +21,3 @@ export const Original: Story = {
     summary.blur();
   },
 };
-
-export const Instance1814: Story = {
-  name: "Instance 18-14",
-  render: () => <DetailsDefault />,
-  parameters: { docs: { description: { story: "Figma instance: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=18-14. Source component: 17:13. Overridden fields: none. Reuses the source React component." } } },
-};
