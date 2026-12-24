@@ -31,20 +31,21 @@ export const Example: StoryObj = { render: () => ${element}${OPENED.includes(nam
 `;
 }
 
-/** The library as one project shows it: the original examples with the changes of the project. */
-export function projectStories(directory, name, components) {
-  return `// Made by scripts/react-library. The changes are in overrides.json.
+/** A component as one project shows it: the original example with the changes of the project. */
+export function projectStory(directory, project, name) {
+  const component = pascal(name);
+  return `// Made by scripts/react-library. The changes are in overrides.json here and in ../theme.json.
 import type { Meta, StoryObj } from '@storybook/react-vite';
-${components.map((component) => `import { Example as ${pascal(component)}Example } from '../../${pascal(component)}.stories';\n`).join('')}import { withProject } from '../../theme';
+import { Example } from '../../../${component}.stories';
+import { withProject } from '../../../theme';
 
 const meta = {
-  title: ${JSON.stringify(`${name.replaceAll('/', '／').trim()}/React`)},
-  decorators: [withProject(${JSON.stringify(directory)})],
+  title: ${JSON.stringify(`${project.replaceAll('/', '／').trim()}/React/${component}`)},
+  decorators: [withProject(${JSON.stringify(directory)}, '${component}')],
   parameters: { reactProject: ${JSON.stringify(directory)} },
 } satisfies Meta;
 export default meta;
-type Story = StoryObj;
 
-${components.map((component) => `export const ${pascal(component)}: Story = { render: ${pascal(component)}Example.render${OPENED.includes(component) ? `, play: ${pascal(component)}Example.play` : ''} };`).join('\n')}
+export const Original: StoryObj = { render: Example.render${OPENED.includes(name) ? ', play: Example.play' : ''} };
 `;
 }

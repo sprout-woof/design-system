@@ -37,12 +37,12 @@ export function setDraft(directory: string, overrides: Overrides) {
 }
 
 export const projectTokens = (directory: string): Record<string, string> => tokenColors(tokens[`../../design-data/${directory}/tokens.json`]);
-export const savedOverrides = (directory: string): Overrides => saved[`./projects/${directory}/overrides.json`] ?? {};
+export const savedOverrides = (directory: string): Overrides => saved[directory] ?? {};
 
-/** The theme with what one project changes. The styles are on the page, because dialogs and tooltips are drawn outside the story. */
-export const withProject = (directory: string) => function ProjectTheme(Story: ComponentType) {
+/** The theme with what one project changes about a component. The styles are on the page, because dialogs and tooltips are drawn outside the story. */
+export const withProject = (directory: string, component: string) => function ProjectTheme(Story: ComponentType) {
   const overrides = useSyncExternalStore(subscribe, () => drafts.get(directory)) ?? savedOverrides(directory);
-  const text = overridesCss(overrides, projectTokens(directory));
+  const text = overridesCss(overrides, component, projectTokens(directory));
   useInsertionEffect(() => {
     const style = document.createElement('style');
     style.textContent = text;

@@ -24,7 +24,7 @@ function SidebarButton({ label, onPress, children }: { label: string; onPress: (
   );
 }
 
-/** Adds a button to the original library (add components) and to React in each project (change how it looks). */
+/** Adds a button to the original library (add components) and to each component of a project (change how it looks). */
 export function renderLabel(item: { type: string; id: string; name: string; importPath?: string; children?: string[] }, api: API, context?: { location: string }) {
   if (context?.location === 'bottom-bar') return item.name;
   if (item.type === 'root' && item.id === 'react') {
@@ -32,18 +32,17 @@ export function renderLabel(item: { type: string; id: string; name: string; impo
     const add = () => { api.toggleToolbar(true); setDialogOpen(true); };
     return <>{item.name}<SidebarButton label="React 컴포넌트 추가" onPress={add}><CogIcon size={14} /></SidebarButton></>;
   }
-  const project = item.type === 'component' && item.importPath?.match(/\/examples\/react\/projects\/([^/]+)\//)?.[1];
-  if (!project) return item.name;
+  const place = item.type === 'component' && item.importPath?.match(/\/(examples\/react\/projects\/([^/]+)\/([^/]+)\/)/);
+  if (!place) return item.name;
+  const [, folder, project, component] = place;
   const edit = () => {
     const current = api.getCurrentStoryData();
-    // The first entry is the Docs page, where dialogs and toasts would open over each other.
-    if (current?.type !== 'story' || current.parameters?.reactProject !== project) {
-      const first = item.children?.find((id) => !id.endsWith('--docs'));
-      if (first) api.selectStory(first);
-    }
+    // The first entry is the Docs page, where a dialog has to be opened first.
+    const first = item.children?.find((id) => !id.endsWith('--docs'));
+    if (first && !(current?.type === 'story' && current.importPath?.includes(folder))) api.selectStory(first);
     api.togglePanelPosition('right');
     api.togglePanel(true);
     api.setSelectedPanel(PANEL);
   };
-  return <>{item.name}<SidebarButton label={`${project} React 수정`} onPress={edit}><EditIcon size={14} /></SidebarButton></>;
+  return <>{item.name}<SidebarButton label={`${project} ${component} 수정`} onPress={edit}><EditIcon size={14} /></SidebarButton></>;
 }

@@ -1,9 +1,0 @@
-{
-  "theme": {
-    "primary": "{color.primary}",
-    "primary-foreground": "{color.onPrimary}",
-    "secondary": "{color.secondary}",
-    "secondary-foreground": "{color.primary}"
-  },
-  "parts": {}
-}

@@ -87,15 +87,19 @@ test('a project stores only what it changes', async (t) => {
   await writeFile(join(root, 'design-data/shop/tokens.json'), JSON.stringify({ color: { primary: { $value: '#2563EB' } } }));
 
   // A new project shows the original look, so it stores none.
-  await updateProjects(root);
-  assert.match(await file('projects/shop/React.stories.tsx'), /withProject\("shop"\)/);
-  await assert.rejects(file('projects/shop/overrides.json'), /ENOENT/);
-
-  await saveOverrides('shop', { theme: { border: '#00ff00', primary: '{color.primary}' }, parts: { 'dialog-title': { size: '20px', text: '#112233' }, 'alert-title': {} } }, { root });
-  assert.equal(await file('projects/shop/overrides.json'), `${JSON.stringify({ theme: { primary: '{color.primary}', border: '#00ff00' }, parts: { 'dialog-title': { text: '#112233', size: '20px' } } }, null, 2)}\n`);
-  assert.match(await file('projects/shop/React.stories.tsx'), /title: "shop／kr\/React"/);
   await addComponents(['dialog'], options);
-  assert.match(await file('projects/shop/React.stories.tsx'), /export const Dialog: Story = \{ render: DialogExample\.render, play: DialogExample\.play \}/);
+  assert.match(await file('projects/shop/Dialog/Dialog.stories.tsx'), /title: "shop／kr\/React\/Dialog"[^]*withProject\("shop", 'Dialog'\)[^]*Original: StoryObj = \{ render: Example\.render, play: Example\.play \}/);
+  await updateProjects(root);
+  await assert.rejects(file('projects/shop/theme.json'), /ENOENT/);
+
+  await saveOverrides('shop', { theme: { border: '#00ff00', primary: '{color.primary}' }, components: { Dialog: { 'dialog-title': { size: '20px', text: '#112233' }, 'dialog-close': {} } } }, { root });
+  const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
+  assert.equal(await file('projects/shop/theme.json'), json({ primary: '{color.primary}', border: '#00ff00' }));
+  assert.equal(await file('projects/shop/Dialog/overrides.json'), json({ 'dialog-title': { text: '#112233', size: '20px' } }));
+  // Back to the original: nothing is left behind.
+  await saveOverrides('shop', { components: { Dialog: { 'dialog-title': {} } } }, { root });
+  await assert.rejects(file('projects/shop/theme.json'), /ENOENT/);
+  await assert.rejects(file('projects/shop/Dialog/overrides.json'), /ENOENT/);
 
   await assert.rejects(saveOverrides('../shop', {}, { root }), /없는 프로젝트/);
   for (const [overrides, message] of [
@@ -103,21 +107,22 @@ test('a project stores only what it changes', async (t) => {
     [{ theme: { primary: 'red' } }, /쓸 수 없는/],
     [{ theme: { primary: '{color.gone}' } }, /쓸 수 없는/],
     [{ theme: { font: 'Inter"; color: red' } }, /쓸 수 없는/],
-    [{ parts: { 'x"] *': { text: '#000000' } } }, /없는 부분/],
-    [{ parts: { button: { size: '1em' } } }, /쓸 수 없는/],
-    [{ parts: { button: { margin: '1px' } } }, /쓸 수 없는/],
+    [{ components: { '../Dialog': {} } }, /없는 컴포넌트/],
+    [{ components: { Dialog: { 'x"] *': { text: '#000000' } } } }, /없는 부분/],
+    [{ components: { Dialog: { button: { size: '1em' } } } }, /쓸 수 없는/],
+    [{ components: { Dialog: { button: { margin: '1px' } } } }, /쓸 수 없는/],
   ]) await assert.rejects(saveOverrides('shop', overrides, { root }), message);
 });
 
 test('linked colors follow their token, and fall back to the original without it', () => {
   const tokens = tokenColors({ color: { primary: { $value: '#2563EB' }, onPrimary: { $value: '#FFFFFF' } } });
   assert.deepEqual(matchTokens(['primary', 'primary-foreground', 'border'], tokens), { primary: '{color.primary}', 'primary-foreground': '{color.onPrimary}' });
-  const css = overridesCss({ theme: { primary: '{color.primary}', ring: '{color.gone}', font: 'Inter' }, parts: { 'button:outline': { text: '{color.primary}', border: '{color.gone}', weight: '700' } } }, tokens);
+  const css = overridesCss({ theme: { primary: '{color.primary}', ring: '{color.gone}', font: 'Inter' }, components: { Dialog: { 'button:outline': { text: '{color.primary}', border: '{color.gone}', weight: '700' } }, Alert: { alert: { size: '99px' } } } }, 'Dialog', tokens);
   assert.match(css, /--primary: #2563eb;/);
   assert.match(css, /font-family: "Inter", sans-serif/);
   assert.match(css, /\[data-slot="button"\]\[data-variant="outline"\] \{ color: #2563eb !important; \}/);
   assert.match(css, /font-weight: 700/);
-  assert.doesNotMatch(css, /ring|border-color|undefined/);
+  assert.doesNotMatch(css, /ring|border-color|undefined|99px/);
 });
 
 test('a variant that is only a class is a part of its own', () => {

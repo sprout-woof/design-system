@@ -12,7 +12,9 @@ export const CONTEXT = 'react-library/context';
 export const SELECTED = 'react-library/selected';
 
 export type Changes = Record<string, string>;
-export interface Overrides { theme?: Changes; parts?: Record<string, Changes> }
+export type Parts = Record<string, Changes>;
+/** components: changed parts by the folder name of the component. */
+export interface Overrides { theme?: Changes; components?: Record<string, Parts> }
 /** project: null when nothing is being edited. */
 export interface Edit { project: string | null; overrides?: Overrides; part?: string | null }
 export interface ProjectContext {

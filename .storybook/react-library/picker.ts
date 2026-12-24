@@ -85,23 +85,26 @@ window.addEventListener(SAVED, () => { if (edit.project) channel.emit(CONTEXT, c
 
 const block = (event: Event) => { event.preventDefault(); event.stopImmediatePropagation(); };
 
-/** An open dialog, tooltip or toast stays as it is, and so does the date. Anything else also works as usual, so a button can open its dialog. */
+// What closes a dialog or toast. It still does, and the button that opened it opens it again.
+const CLOSES = '[data-slot$="-close"], [data-slot$="-cancel"], [data-slot$="-overlay"], [data-sonner-toast] [data-button]';
+
+/** Pressing inside an open dialog, tooltip or toast only selects, and so does a date. Anything else also works as usual. */
 function press(event: Event) {
   // A story that opens its own dialog is not the developer.
   if (!event.isTrusted) return;
   const found = edit.project && event.target instanceof Element ? partAt(event.target) : null;
-  const quiet = found && (layer(found.element) || found.element.matches('[data-day]'));
+  const quiet = found && (layer(found.element) ? !found.element.matches(CLOSES) : found.element.matches('[data-day]'));
   if (quiet) block(event);
-  if (event.type !== 'click') return;
+  // On the way down, because pressing next to a dialog already closes it then.
+  if (event.type !== 'pointerdown') return;
   if (!found) { held = false; return; }
-  held = layer(found.element);
+  held = Boolean(quiet) && layer(found.element);
   selected = found.element;
   edit = { ...edit, part: found.key };
   mark();
   measure();
 }
 for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) window.addEventListener(type, press, true);
-window.addEventListener('keydown', (event) => { if (edit.project && event.key === 'Escape') block(event); }, true);
 window.addEventListener('pointerover', (event) => {
   if (!edit.project) return;
   const next = event.target instanceof Element ? partAt(event.target)?.key ?? null : null;

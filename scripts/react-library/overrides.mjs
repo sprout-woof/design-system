@@ -1,5 +1,5 @@
 // What a project changes about the React components. Used by the server and in the browser, so it must not import Node modules.
-// { theme: { primary: '{color.primary}', font: 'Inter' }, parts: { 'dialog-title': { text: '#112233', size: '20px' } } }
+// { theme: { primary: '{color.primary}', font: 'Inter' }, components: { Dialog: { 'dialog-title': { text: '#112233', size: '20px' } } } }
 // A color is '#rrggbb', or a design token such as '{color.primary}', which it then follows.
 import { isPart, partSelector } from './parts.mjs';
 
@@ -39,26 +39,31 @@ const PROPERTIES = {
   weight: { css: 'font-weight', valid: (value) => /^[1-9]00$/.test(value), value: String },
 };
 
-/** Check and sort what a project changes, so each change is one line in the file. colors: names in theme.css. */
-export function cleanOverrides({ theme = {}, parts = {} }, colors, tokens) {
-  const check = (valid, name, value) => { if (typeof value !== 'string' || !valid) throw new Error(`${name}: "${value}"은(는) 쓸 수 없는 값입니다.`); };
+const check = (valid, name, value) => { if (typeof value !== 'string' || !valid(value)) throw new Error(`${name}: "${value}"은(는) 쓸 수 없는 값입니다.`); };
+/** In a fixed order, so each change is one line in the file. */
+const pick = (from, names) => Object.fromEntries(names.filter((name) => Object.hasOwn(from, name)).map((name) => [name, from[name]]));
+
+/** colors: names in theme.css. */
+export function cleanTheme(theme, colors, tokens) {
   for (const [name, value] of Object.entries(theme)) {
     if (name !== 'font' && !colors.includes(name)) throw new Error(`"${name}"은(는) 없는 색 이름입니다.`);
-    check(typeof value === 'string' && (name === 'font' ? isFont(value) : isColor(value, tokens)), name, value);
+    check((text) => name === 'font' ? isFont(text) : isColor(text, tokens), name, value);
   }
-  for (const [part, changes] of Object.entries(parts)) {
-    if (!isPart(part)) throw new Error(`"${part}"은(는) 없는 부분입니다.`);
-    for (const [name, value] of Object.entries(changes)) check(typeof value === 'string' && Object.hasOwn(PROPERTIES, name) && PROPERTIES[name].valid(value, tokens), `${part} ${name}`, value);
-  }
-  const pick = (from, names) => Object.fromEntries(names.filter((name) => Object.hasOwn(from, name)).map((name) => [name, from[name]]));
-  return {
-    theme: pick(theme, [...colors, 'font']),
-    parts: Object.fromEntries(Object.keys(parts).sort().map((part) => [part, pick(parts[part], Object.keys(PROPERTIES))]).filter(([, changes]) => Object.keys(changes).length)),
-  };
+  return pick(theme, [...colors, 'font']);
 }
 
-/** The changes as CSS that wins over the styles of the components. */
-export function overridesCss({ theme = {}, parts = {} } = {}, tokens = {}) {
+/** The changed parts of one component. */
+export function cleanParts(parts, tokens) {
+  for (const [part, changes] of Object.entries(parts)) {
+    if (!isPart(part)) throw new Error(`"${part}"은(는) 없는 부분입니다.`);
+    for (const [name, value] of Object.entries(changes)) check((text) => Object.hasOwn(PROPERTIES, name) && PROPERTIES[name].valid(text, tokens), `${part} ${name}`, value);
+  }
+  return Object.fromEntries(Object.keys(parts).sort().map((part) => [part, pick(parts[part], Object.keys(PROPERTIES))]).filter(([, changes]) => Object.keys(changes).length));
+}
+
+/** The changes to one component as CSS that wins over its own styles. */
+export function overridesCss({ theme = {}, components = {} }, component, tokens = {}) {
+  const parts = components[component] ?? {};
   const { font, ...colors } = theme;
   const rules = Object.entries(colors).map(([name, value]) => [name, resolveColor(value, tokens)]).filter(([, value]) => value)
     .map(([name, value]) => `:root:root { --${name}: ${value}; }`);

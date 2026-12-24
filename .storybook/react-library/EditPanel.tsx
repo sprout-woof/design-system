@@ -14,8 +14,8 @@ const note: CSSProperties = { fontSize: 12, opacity: 0.75 };
 type OnChange = (value: string | null) => void;
 const without = (changes: Changes, name: string) => Object.fromEntries(Object.entries(changes).filter(([other]) => other !== name));
 const same = (one: Overrides, other: Overrides) => {
-  const flat = ({ theme = {}, parts = {} }: Overrides) => JSON.stringify([Object.entries(theme).sort(),
-    Object.entries(parts).filter(([, changes]) => Object.keys(changes).length).sort(([a], [b]) => a.localeCompare(b)).map(([part, changes]) => [part, Object.entries(changes).sort()])]);
+  const flat = ({ theme = {}, components = {} }: Overrides) => JSON.stringify([Object.entries(theme).sort(),
+    Object.entries(components).flatMap(([component, parts]) => Object.entries(parts).flatMap(([part, changes]) => Object.entries(changes).map((change) => [component, part, ...change].join(' ')))).sort()]);
   return flat(one) === flat(other);
 };
 function contrast(one: string, other: string) {
@@ -74,7 +74,9 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
   const story = api.getCurrentStoryData();
   // Storybook can keep a panel active out of sight, where another tab is selected.
   const active = rendered && api.getSelectedPanel() === PANEL;
-  const project = active && api.getIsPanelShown() && layout ? (story?.importPath?.match(/\/examples\/react\/projects\/([^/]+)\//)?.[1] ?? null) : null;
+  const place = story?.importPath?.match(/\/examples\/react\/projects\/([^/]+)\/([^/]+)\//);
+  const project = active && api.getIsPanelShown() && layout ? (place?.[1] ?? null) : null;
+  const component = place?.[2] ?? '';
   const [context, setContext] = useState<ProjectContext | null>(null);
   const [part, setPart] = useState<SelectedPart | null>(null);
   const [state, setState] = useState<Partial<LibraryState>>({});
@@ -93,11 +95,12 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
   if (!project || !known) return <p style={{ padding: 16 }}>프로젝트 안의 React 컴포넌트를 고르세요.</p>;
 
   const { tokens, saved, colors, fonts } = known;
-  const { theme = {}, parts = {} } = overrides;
+  const { theme = {}, components = {} } = overrides;
+  const parts = components[component] ?? {};
   const changes = part ? parts[part.part] ?? {} : theme;
   const change = (name: string): OnChange => (value) => {
     const next = value === null ? without(changes, name) : { ...changes, [name]: value };
-    setDrafts({ ...drafts, [project]: part ? { theme, parts: { ...parts, [part.part]: next } } : { theme: next, parts } });
+    setDrafts({ ...drafts, [project]: part ? { theme, components: { ...components, [component]: { ...parts, [part.part]: next } } } : { theme: next, components } });
   };
   const unsaved = !same(overrides, saved);
   const busy = ['adding', 'saving', 'publishing'].includes(state.status ?? '');
@@ -131,7 +134,7 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
               </Form.Select>
             </Row>
           </>}
-          <p style={{ ...note, margin: '8px 0 0' }}>{project}의 React에서 같은 부분은 모두 함께 바뀝니다.</p>
+          <p style={{ ...note, margin: '8px 0 0' }}>{project}의 {component}에서 같은 부분은 모두 함께 바뀝니다.</p>
         </section>
       ) : (
         <section aria-label="프로젝트 전체">
@@ -139,7 +142,7 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
           <details>
             <summary style={{ cursor: 'pointer', padding: '4px 0' }}>{project} 전체에 적용할 색과 글꼴</summary>
             <FontRow value={theme.font} shown="원본" fonts={fonts} onChange={change('font')} />
-            <Button ariaLabel={false} size="small" onClick={() => setDrafts({ ...drafts, [project]: { parts, theme: { ...theme, ...matchTokens(Object.keys(colors), tokens) } } })}>이름이 같은 디자인 토큰에 연결</Button>
+            <Button ariaLabel={false} size="small" onClick={() => setDrafts({ ...drafts, [project]: { components, theme: { ...theme, ...matchTokens(Object.keys(colors), tokens) } } })}>이름이 같은 디자인 토큰에 연결</Button>
             {Object.entries(colors).map(([name, original]) => <ColorRow key={name} label={themeLabel(name)} value={theme[name]} shown={original} tokens={tokens} onChange={change(name)} />)}
           </details>
         </section>
