@@ -1,0 +1,57 @@
+name: React changes
+
+# The published Storybook cannot write files, so it opens an issue with the changes.
+on:
+  issues:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  pull-request:
+    if: ${{ startsWith(github.event.issue.title, 'React 수정:') }}
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: react-changes-${{ github.event.issue.number }}
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      # Anyone can open an issue in a public repository. Only people who can write to it get a pull request.
+      - id: author
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { join } = require('node:path');
+            const { mayChange } = await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE, 'scripts/react-library/publish-request.mjs')).href);
+            const allowed = await mayChange({ github, context });
+            if (!allowed) core.notice('The author of the issue cannot write to this repository.');
+            core.setOutput('allowed', allowed);
+      - if: ${{ steps.author.outputs.allowed == 'true' }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      # Only Node built-ins. The script reads the issue from the event file, so its text never reaches a shell.
+      - id: apply
+        if: ${{ steps.author.outputs.allowed == 'true' }}
+        run: node scripts/react-library/apply-request.mjs
+      - if: ${{ steps.author.outputs.allowed == 'true' }}
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { join } = require('node:path');
+            const { default: publishRequest } = await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE, 'scripts/react-library/publish-request.mjs')).href);
+            await publishRequest({ github, context, exec });
+      - if: ${{ failure() }}
+        uses: actions/github-script@v9
+        env:
+          REASON: ${{ steps.apply.outputs.error }}
+        with:
+          script: |
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const reason = (process.env.REASON || '실행 중 오류가 났습니다.').replaceAll('@', '');
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.payload.issue.number, body: `PR을 만들지 못했습니다: ${reason}\n\n[실행 기록](${run})` });

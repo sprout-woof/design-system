@@ -3,8 +3,13 @@ import { Button, Form } from 'storybook/internal/components';
 
 interface Props {
   component: string;
-  /** Name of the instance on view, or null for the original. */
+  /** Name of the instance on view, or null for the original and for an instance that is about to be removed. */
   name: string | null;
+  isInstance: boolean;
+  /** Instances that have no story yet, and the one of them on view. */
+  added: { key: string; name: string }[];
+  pending: string | null;
+  onShow: (key: string | null) => void;
   busy: boolean;
   onAdd: (name: string) => void;
   onRename: (name: string) => void;
@@ -12,7 +17,7 @@ interface Props {
 }
 
 /** Says what is being edited, and adds, renames and removes instances. */
-export function InstanceBar({ component, name, busy, onAdd, onRename, onRemove }: Props) {
+export function InstanceBar({ component, name, isInstance, added, pending, onShow, busy, onAdd, onRename, onRemove }: Props) {
   const [mode, setMode] = useState<'add' | 'rename' | 'remove' | null>(null);
   const [text, setText] = useState('');
   const show = (next: 'add' | 'rename') => { setText(next === 'rename' ? name ?? '' : ''); setMode(next); };
@@ -24,7 +29,13 @@ export function InstanceBar({ component, name, busy, onAdd, onRename, onRemove }
   };
   return (
     <section aria-label="인스턴스" style={{ display: 'grid', gap: 8 }}>
-      <div>{component} · <strong>{name ?? 'Original'}</strong></div>
+      <div>{component} · <strong>{name ?? (isInstance ? '저장하면 삭제됩니다' : 'Original')}</strong></div>
+      {added.length > 0 && (
+        <div role="group" aria-label="아직 저장하지 않은 인스턴스" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Button ariaLabel={false} size="small" variant={pending ? 'outline' : 'solid'} onClick={() => onShow(null)}>열린 스토리</Button>
+          {added.map((item) => <Button key={item.key} ariaLabel={false} size="small" variant={pending === item.key ? 'solid' : 'outline'} onClick={() => onShow(item.key)}>{item.name} (새)</Button>)}
+        </div>
+      )}
       {mode === 'add' || mode === 'rename' ? (
         <form onSubmit={submit} style={{ display: 'flex', gap: 8 }}>
           <Form.Input autoFocus aria-label="인스턴스 이름" placeholder="예: 삭제 확인" maxLength={40} value={text} onChange={(event) => setText(event.currentTarget.value)} style={{ flex: 1, minWidth: 0 }} />

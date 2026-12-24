@@ -1,7 +1,8 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { mergePatch } from './changes.mjs';
 import { LIBRARY, readLibrary, ROOT } from './files.mjs';
-import { cleanParts, cleanTheme, originalColors, tokenColors } from './overrides.mjs';
+import { cleanName, cleanParts, cleanTheme, originalColors, tokenColors } from './overrides.mjs';
 import { pascal, projectStory } from './story.mjs';
 
 const FIGMA = 'examples/figma';
@@ -88,21 +89,13 @@ async function findInstance(root, project, component, id) {
   return instance;
 }
 
-/** A name that can be told apart from the others of the component. */
-function cleanName(value, others) {
-  const name = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
-  if (!name || name.length > 40) throw new Error('인스턴스 이름은 1~40자로 입력하세요.');
-  if (['Original', 'Docs', ...others.map((other) => other.name)].some((other) => other.toLowerCase() === name.toLowerCase())) throw new Error(`"${name}"은(는) 이미 있는 이름입니다.`);
-  return name;
-}
-
 /** Add an instance that looks like its component. Returns its id. */
 export async function addInstance(project, component, name, { root = ROOT } = {}) {
   await checkPlace(root, project, [component]);
   const others = await readInstances(root, project, component);
   const id = `instance-${Math.max(0, ...others.map((other) => Number(other.id.slice('instance-'.length)))) + 1}`;
   const path = instancePath(root, project, component, id);
-  const text = json({ name: cleanName(name, others), parts: {} });
+  const text = json({ name: cleanName(name, others.map((other) => other.name)), parts: {} });
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, text, { flag: 'wx' });
   await writeStories(root, project);
@@ -113,7 +106,7 @@ export async function renameInstance(project, component, id, name, { root = ROOT
   await checkPlace(root, project, [component]);
   const { parts } = await findInstance(root, project, component, id);
   const others = (await readInstances(root, project, component)).filter((other) => other.id !== id);
-  await writeFile(instancePath(root, project, component, id), json({ name: cleanName(name, others), parts }));
+  await writeFile(instancePath(root, project, component, id), json({ name: cleanName(name, others.map((other) => other.name)), parts }));
   await writeStories(root, project);
 }
 
@@ -122,4 +115,33 @@ export async function removeInstance(project, component, id, { root = ROOT } = {
   await findInstance(root, project, component, id);
   await rm(instancePath(root, project, component, id));
   await writeStories(root, project);
+}
+
+const readJson = async (path) => JSON.parse(await readFile(path, 'utf8').catch(() => '{}'));
+
+/** Apply a patch from changes.mjs to what the project changes now. New instances get their final id here. */
+export async function applyChanges(project, patch, { root = ROOT } = {}) {
+  await checkPlace(root, project, []);
+  const current = { theme: await readJson(resolve(root, PROJECTS, project, 'theme.json')), components: {} };
+  for (const component of (await readLibrary(root)).components.map(pascal)) {
+    current.components[component] = await readJson(resolve(root, PROJECTS, project, component, 'overrides.json'));
+    for (const { id, parts } of await readInstances(root, project, component)) current.components[`${component}/${id}`] = parts;
+  }
+  const ids = new Map();
+  // Removed and renamed first, so their old names are free.
+  for (const [key, name] of Object.entries(patch.instances ?? {}).sort(([, a], [, b]) => (a === null ? 0 : 1) - (b === null ? 0 : 1))) {
+    const [component, id = ''] = key.split('/');
+    if (id.startsWith('new-')) continue;
+    if (name === null) { await removeInstance(project, component, id, { root }); ids.set(key, null); }
+    else await renameInstance(project, component, id, name, { root });
+  }
+  for (const [key, name] of Object.entries(patch.instances ?? {})) {
+    const [component, id = ''] = key.split('/');
+    if (id.startsWith('new-') && name !== null) ids.set(key, `${component}/${await addInstance(project, component, name, { root })}`);
+  }
+  const { theme, components } = mergePatch(current, { theme: patch.theme ?? {}, components: patch.components ?? {} });
+  const named = Object.entries(components).map(([key, parts]) => [ids.has(key) ? ids.get(key) : key, parts]).filter(([key]) => key);
+  // A component whose changes were all taken back is written as empty, which removes its file.
+  for (const key of Object.keys(current.components)) if (!key.includes('/') && !Object.hasOwn(components, key)) named.push([key, {}]);
+  await saveOverrides(project, { theme, components: Object.fromEntries(named) }, { root });
 }

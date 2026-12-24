@@ -1,3 +1,6 @@
+/** The published Storybook has no server that can write files. */
+export const isStatic = (globalThis as { CONFIG_TYPE?: string }).CONFIG_TYPE === 'PRODUCTION';
+
 export const LIST = 'react-library/list';
 export const ADD = 'react-library/add';
 export const SAVE = 'react-library/save';
@@ -14,12 +17,12 @@ export const SELECTED = 'react-library/selected';
 
 export type Changes = Record<string, string>;
 export type Parts = Record<string, Changes>;
-/** components: changed parts by component ('Dialog') or instance ('Dialog/instance-1'). */
-export interface Overrides { theme?: Changes; components?: Record<string, Parts> }
+/** components: changed parts by component ('Dialog') or instance ('Dialog/instance-1'). instances: their names. */
+export interface Overrides { theme?: Changes; components?: Record<string, Parts>; instances?: Changes }
 /** With only a name it adds an instance, with only an id it removes one, and with both it renames one. */
 export interface InstanceRequest { project: string; component: string; id?: string; name?: string }
-/** project: null when nothing is being edited. */
-export interface Edit { project: string | null; overrides?: Overrides; part?: string | null }
+/** project: null when nothing is being edited. view: an instance without a story, shown in place of the open one. */
+export interface Edit { project: string | null; overrides?: Overrides; part?: string | null; view?: string | null }
 export interface ProjectContext {
   project: string;
   saved: Overrides;

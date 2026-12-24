@@ -73,7 +73,7 @@ channel.on(EDIT, (next: Edit) => {
   if (next.project && next.project !== edit.project) channel.emit(CONTEXT, context(next.project));
   edit = next;
   if (!next.part) held = false;
-  if (next.project && next.overrides) setDraft(next.project, next.overrides);
+  if (next.project && next.overrides) setDraft(next.project, next.overrides, next.view ?? null);
   if (!next.project) hovered = null;
   mark();
   // Colors change over a moment, so look when that is done.

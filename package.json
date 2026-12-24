@@ -9,6 +9,15 @@
     "design-data"
   ],
   "exports": {
+    "./react": {
+      "types": "./dist/react/types/examples/react/package/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
+    "./react/styles.css": "./dist/react/styles.css",
+    "./react/*": {
+      "types": "./dist/react/types/examples/react/ui/*.d.ts",
+      "import": "./dist/react/ui/*.js"
+    },
     "./*": {
       "types": "./dist/components/*/index.d.ts",
       "import": "./dist/components/*/index.js"
@@ -21,8 +30,8 @@
     "./design-data/*": "./design-data/*"
   },
   "scripts": {
-    "build": "pnpm run check && vite build --config vite.config.ts && tsc -p tsconfig.json --emitDeclarationOnly",
-    "check": "tsc -p tsconfig.json --noEmit",
+    "build": "pnpm run check && vite build --config vite.config.ts && vite build --config vite.react.config.ts && tsc -p tsconfig.json --emitDeclarationOnly && tsc -p tsconfig.react.json",
+    "check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.react.json --noEmit",
     "preview": "vite --config preview/vite.config.ts",
     "preview:build": "vite build --config preview/vite.config.ts",
     "convert:figma": "node scripts/figma/convert.mjs",
@@ -35,8 +44,18 @@
     "react:add": "node scripts/react-library/add.mjs",
     "examples": "node scripts/figma/examples.mjs"
   },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.96.0",
+    "next-themes": "^0.4.6",
+    "radix-ui": "^1.9.1",
+    "react-day-picker": "^10.0.3",
+    "sonner": "^2.0.8"
+  },
   "peerDependencies": {
-    "react": "^19.0.0"
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@storybook/addon-docs": "^11.0.7",
@@ -46,16 +65,9 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitest/browser-playwright": "^5.1.2",
-    "class-variance-authority": "^0.7.1",
-    "cn": "^0.5.2",
-    "lucide-react": "^1.96.0",
-    "next-themes": "^0.4.6",
     "playwright": "^1.66.1",
-    "radix-ui": "^1.9.1",
     "react": "^19.2.5",
-    "react-day-picker": "^10.0.3",
     "react-dom": "^19.2.7",
-    "sonner": "^2.0.8",
     "storybook": "^11.0.7",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.5.0",
