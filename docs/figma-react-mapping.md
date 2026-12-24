@@ -34,7 +34,7 @@
 
 Figma URL로 변환하면 `<프로젝트>/<파일 키>/<페이지 이름>/`에 TSX·CSS·스토리·`manifest.json`을 만들고, `tokens.css`는 파일 키 폴더에서 함께 쓴다. 다른 페이지에는 같은 컴포넌트 이름을 쓸 수 있다.
 
-- 페이지 이름은 `Actions`처럼 PascalCase 한 단어로 쓴다. 형식이 다르거나 한 파일에서 이름이 겹치면(대소문자만 다른 경우 포함) 페이지 ID를 표시하고 중단한다. Figma에서 이름을 바꾼 뒤 다시 변환한다.
+- 페이지 이름은 영문 대문자로 시작하고 영문·숫자·공백만 쓴다. 폴더·import·CSS에는 공백을 뺀 이름을 쓰고(`Sample 2` → `Sample2`) Storybook에는 Figma 이름을 그대로 표시한다. 형식이 다르거나 한 파일에서 이름이 겹치면(대소문자나 공백만 다른 경우 포함) 페이지 ID를 표시하고 중단한다. Figma에서 이름을 바꾼 뒤 다시 변환한다.
 - Storybook은 `프로젝트/페이지/컴포넌트`로 분류한다. 같은 프로젝트의 다른 파일이 이미 쓰는 페이지 이름이면 중단한다. 프로젝트 이름은 Figma에서 읽고, 바뀌면 파일 전체를 변환할 때 폴더를 옮긴다.
 - CSS 클래스에는 `figma-actions__button-primary`처럼 페이지 이름을 넣는다. 다른 Figma 파일의 같은 페이지·컴포넌트 이름까지 구분하지는 않는다.
 - 인스턴스가 다른 페이지의 원본을 재사용하면 `import { ButtonPrimary as Actions_ButtonPrimary } from '../Actions/ButtonPrimary'`처럼 경로와 별칭을 명시한다.
