@@ -12,7 +12,7 @@ import publishFigmaSync from '../scripts/publish-figma-sync.mjs';
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const fixture = JSON.parse(await read('./fixtures/button-node.json'));
 const FILE = 'o87CApWHofYXTisObUnH6X';
-const tokenSource = await read('../design-data/test/tokens.json');
+const tokenSource = await read('./fixtures/tokens.json');
 const rgb = (hex) => Object.fromEntries(['r', 'g', 'b'].map((key, index) => [key, parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255]));
 const payloadOf = (page) => ({ document: { id: '0:0', name: 'Document', type: 'DOCUMENT', children: [{ ...page, id: '0:1', name: 'Sample', type: 'CANVAS' }] } });
 const primaryOf = (page) => page.children.find((node) => node.id === '2:5');
