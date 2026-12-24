@@ -5,11 +5,9 @@ import { registerReactLibrary } from './react-library/server.ts';
 
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
-  stories: async (_entries, { configType }) => ['../stories/**/*.stories.tsx', '../stories/**/*.mdx', '../examples/**/*.stories.tsx',
+  stories: ['../stories/**/*.stories.tsx', '../stories/**/*.mdx', '../examples/**/*.stories.tsx',
     // Only for tests: every named behavior, made by pnpm examples and hidden from the sidebar.
-    '../generated/examples/**/*.stories.tsx',
-    // Edits files, so it is not published.
-    ...(configType === 'PRODUCTION' ? [] : ['./react-library/*.stories.tsx'])],
+    '../generated/examples/**/*.stories.tsx'],
   addons: ['@storybook/addon-docs', '@storybook/addon-vitest'],
   viteFinal: (vite) => ({ ...vite, plugins: [...(vite.plugins ?? []), tailwindcss()] }),
   experimental_serverChannel: async (channel) => {

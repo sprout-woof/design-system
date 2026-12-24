@@ -1,8 +1,8 @@
 import { addComponents, listComponents } from '../../scripts/react-library/library.mjs';
-import { saveColors } from '../../scripts/react-library/projects.mjs';
+import { saveOverrides } from '../../scripts/react-library/projects.mjs';
 import { publishLibrary } from '../../scripts/react-library/publish.mjs';
 import { REPOSITORY } from '../figma-sync/constants.ts';
-import { ADD, LIST, PUBLISH, REQUEST_STATE, SAVE, STATE, type LibraryState } from './constants.ts';
+import { ADD, LIST, PUBLISH, REQUEST_STATE, SAVE, STATE, type LibraryState, type Overrides } from './constants.ts';
 
 interface Channel {
   on(event: string, listener: (value?: unknown) => void): void;
@@ -36,10 +36,10 @@ export function registerReactLibrary(channel: Channel) {
     update({ status: 'ready', components: await listComponents(), message: `추가했습니다: ${added.join(', ')}` });
   }));
   channel.on(SAVE, (value) => void work(async () => {
-    const { project, colors } = (value ?? {}) as { project?: unknown; colors?: Record<string, string> };
-    if (typeof project !== 'string' || !colors || typeof colors !== 'object') return;
+    const { project, overrides } = (value ?? {}) as { project?: unknown; overrides?: Overrides };
+    if (typeof project !== 'string' || !overrides || typeof overrides !== 'object') return;
     update({ status: 'saving' });
-    await saveColors(project, colors);
+    await saveOverrides(project, overrides);
     update({ status: 'ready', message: '저장했습니다.' });
   }));
   channel.on(PUBLISH, () => void work(async () => {

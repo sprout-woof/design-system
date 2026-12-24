@@ -1,7 +1,7 @@
 import { CogIcon, EditIcon } from '@storybook/icons';
 import React, { type ReactNode, type SyntheticEvent } from 'react';
 import type { API } from 'storybook/manager-api';
-import { COLORS_PAGE, PROJECT_KEY } from './constants';
+import { PANEL } from './constants';
 import { setDialogOpen } from './dialog';
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
@@ -24,8 +24,8 @@ function SidebarButton({ label, onPress, children }: { label: string; onPress: (
   );
 }
 
-/** Adds a button to the original library (add components) and to React in each project (edit its colors). */
-export function renderLabel(item: { type: string; id: string; name: string; importPath?: string }, api: API, context?: { location: string }) {
+/** Adds a button to the original library (add components) and to React in each project (change how it looks). */
+export function renderLabel(item: { type: string; id: string; name: string; importPath?: string; children?: string[] }, api: API, context?: { location: string }) {
   if (context?.location === 'bottom-bar') return item.name;
   if (item.type === 'root' && item.id === 'react') {
     // The dialog belongs to the toolbar, which may be hidden.
@@ -34,6 +34,16 @@ export function renderLabel(item: { type: string; id: string; name: string; impo
   }
   const project = item.type === 'component' && item.importPath?.match(/\/examples\/react\/projects\/([^/]+)\//)?.[1];
   if (!project) return item.name;
-  const edit = () => { localStorage.setItem(PROJECT_KEY, project); api.selectStory(COLORS_PAGE); };
-  return <>{item.name}<SidebarButton label={`${project} React 색상 수정`} onPress={edit}><EditIcon size={14} /></SidebarButton></>;
+  const edit = () => {
+    const current = api.getCurrentStoryData();
+    // The first entry is the Docs page, where dialogs and toasts would open over each other.
+    if (current?.type !== 'story' || current.parameters?.reactProject !== project) {
+      const first = item.children?.find((id) => !id.endsWith('--docs'));
+      if (first) api.selectStory(first);
+    }
+    api.togglePanelPosition('right');
+    api.togglePanel(true);
+    api.setSelectedPanel(PANEL);
+  };
+  return <>{item.name}<SidebarButton label={`${project} React 수정`} onPress={edit}><EditIcon size={14} /></SidebarButton></>;
 }

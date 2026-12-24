@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { linkedToken, originalColors, tokenColors } from './colors.mjs';
 import { LIBRARY, readLibrary, ROOT } from './files.mjs';
+import { cleanOverrides, originalColors, tokenColors } from './overrides.mjs';
 import { projectStories } from './story.mjs';
 
 const FIGMA = 'examples/figma';
@@ -27,28 +27,22 @@ async function writeStories(root, directory) {
   const [{ components }, name] = await Promise.all([readLibrary(root), projectName(root, directory)]);
   const path = resolve(root, PROJECTS, directory, 'React.stories.tsx');
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, projectStories(directory, name, components));
+  const text = projectStories(directory, name, components);
+  // Writing the same text would reload the page that is being edited.
+  if (await readFile(path, 'utf8').catch(() => null) !== text) await writeFile(path, text);
 }
 
-/** Show the current components in every Figma project. A new project starts with the original colors. */
+/** Show the current components in every Figma project. A new project starts with the original look. */
 export async function updateProjects(root) {
   for (const directory of await folders(resolve(root, FIGMA))) await writeStories(root, directory);
 }
 
-/** Store what a project changes, and nothing else. colors: { primary: '{color.primary}', border: '#rrggbb' } */
-export async function saveColors(project, colors, { root = ROOT } = {}) {
+/** Store what a project changes, and nothing else. */
+export async function saveOverrides(project, overrides, { root = ROOT } = {}) {
   if (!(await folders(resolve(root, FIGMA))).includes(project)) throw new Error(`"${project}"은(는) 없는 프로젝트입니다.`);
-  const original = originalColors(await readFile(resolve(root, LIBRARY, 'theme.css'), 'utf8'));
+  const colors = Object.keys(originalColors(await readFile(resolve(root, LIBRARY, 'theme.css'), 'utf8')));
   const tokens = tokenColors(JSON.parse(await readFile(resolve(root, 'design-data', project, 'tokens.json'), 'utf8').catch(() => '{}')));
-  for (const [name, value] of Object.entries(colors)) {
-    if (!Object.hasOwn(original, name)) throw new Error(`"${name}"은(는) 없는 색 이름입니다.`);
-    const token = typeof value === 'string' && linkedToken(value);
-    if (token ? !Object.hasOwn(tokens, token) : !/^#[0-9a-f]{6}$/.test(value)) throw new Error(`${name}: "${value}"은(는) 쓸 수 없는 색입니다.`);
-  }
-  const path = resolve(root, PROJECTS, project, 'colors.json');
-  await mkdir(dirname(path), { recursive: true });
-  // In the order of theme.css, so a change shows up as one line.
-  const sorted = Object.fromEntries(Object.keys(original).filter((name) => Object.hasOwn(colors, name)).map((name) => [name, colors[name]]));
-  await writeFile(path, `${JSON.stringify(sorted, null, 2)}\n`);
+  const text = `${JSON.stringify(cleanOverrides(overrides, colors, tokens), null, 2)}\n`;
   await writeStories(root, project);
+  await writeFile(resolve(root, PROJECTS, project, 'overrides.json'), text);
 }

@@ -4,9 +4,10 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { matchTokens, resolveColors, tokenColors } from '../scripts/react-library/colors.mjs';
 import { addComponents, listComponents } from '../scripts/react-library/library.mjs';
-import { saveColors, updateProjects } from '../scripts/react-library/projects.mjs';
+import { matchTokens, overridesCss, tokenColors } from '../scripts/react-library/overrides.mjs';
+import { partSelector } from '../scripts/react-library/parts.mjs';
+import { saveOverrides, updateProjects } from '../scripts/react-library/projects.mjs';
 import { publishLibrary } from '../scripts/react-library/publish.mjs';
 
 const ui = (name, content, more = {}) => ({ name, files: [{ path: `registry/new-york-v4/ui/${name}.tsx`, content }], ...more });
@@ -77,7 +78,7 @@ test('every component links to its docs, and to an example when the site has one
   ]);
 });
 
-test('a project stores only the colors it changes', async (t) => {
+test('a project stores only what it changes', async (t) => {
   const { root, options, file } = await workspace(t);
   await writeFile(join(root, 'examples/react/theme.css'), ':root {\n  --radius: 1rem;\n  --primary: black;\n  --primary-foreground: white;\n  --border: gray;\n}\n');
   await mkdir(join(root, 'examples/figma/shop/key/Page'), { recursive: true });
@@ -85,27 +86,43 @@ test('a project stores only the colors it changes', async (t) => {
   await mkdir(join(root, 'design-data/shop'), { recursive: true });
   await writeFile(join(root, 'design-data/shop/tokens.json'), JSON.stringify({ color: { primary: { $value: '#2563EB' } } }));
 
-  // A new project shows the original colors, so it stores none.
+  // A new project shows the original look, so it stores none.
   await updateProjects(root);
   assert.match(await file('projects/shop/React.stories.tsx'), /withProject\("shop"\)/);
-  await assert.rejects(file('projects/shop/colors.json'), /ENOENT/);
+  await assert.rejects(file('projects/shop/overrides.json'), /ENOENT/);
 
-  await saveColors('shop', { border: '#00ff00', primary: '{color.primary}' }, { root });
-  assert.equal(await file('projects/shop/colors.json'), '{\n  "primary": "{color.primary}",\n  "border": "#00ff00"\n}\n');
+  await saveOverrides('shop', { theme: { border: '#00ff00', primary: '{color.primary}' }, parts: { 'dialog-title': { size: '20px', text: '#112233' }, 'alert-title': {} } }, { root });
+  assert.equal(await file('projects/shop/overrides.json'), `${JSON.stringify({ theme: { primary: '{color.primary}', border: '#00ff00' }, parts: { 'dialog-title': { text: '#112233', size: '20px' } } }, null, 2)}\n`);
   assert.match(await file('projects/shop/React.stories.tsx'), /title: "shop／kr\/React"/);
   await addComponents(['dialog'], options);
-  assert.match(await file('projects/shop/React.stories.tsx'), /export const Dialog: Story = \{ render: DialogExample\.render \}/);
+  assert.match(await file('projects/shop/React.stories.tsx'), /export const Dialog: Story = \{ render: DialogExample\.render, play: DialogExample\.play \}/);
 
-  await assert.rejects(saveColors('../shop', {}, { root }), /없는 프로젝트/);
-  await assert.rejects(saveColors('shop', { other: '#000000' }, { root }), /없는 색/);
-  await assert.rejects(saveColors('shop', { primary: 'red' }, { root }), /쓸 수 없는/);
-  await assert.rejects(saveColors('shop', { primary: '{color.gone}' }, { root }), /쓸 수 없는/);
+  await assert.rejects(saveOverrides('../shop', {}, { root }), /없는 프로젝트/);
+  for (const [overrides, message] of [
+    [{ theme: { other: '#000000' } }, /없는 색/],
+    [{ theme: { primary: 'red' } }, /쓸 수 없는/],
+    [{ theme: { primary: '{color.gone}' } }, /쓸 수 없는/],
+    [{ theme: { font: 'Inter"; color: red' } }, /쓸 수 없는/],
+    [{ parts: { 'x"] *': { text: '#000000' } } }, /없는 부분/],
+    [{ parts: { button: { size: '1em' } } }, /쓸 수 없는/],
+    [{ parts: { button: { margin: '1px' } } }, /쓸 수 없는/],
+  ]) await assert.rejects(saveOverrides('shop', overrides, { root }), message);
 });
 
 test('linked colors follow their token, and fall back to the original without it', () => {
   const tokens = tokenColors({ color: { primary: { $value: '#2563EB' }, onPrimary: { $value: '#FFFFFF' } } });
   assert.deepEqual(matchTokens(['primary', 'primary-foreground', 'border'], tokens), { primary: '{color.primary}', 'primary-foreground': '{color.onPrimary}' });
-  assert.deepEqual(resolveColors({ primary: '{color.primary}', border: '#00ff00', ring: '{color.gone}' }, tokens), { primary: '#2563eb', border: '#00ff00' });
+  const css = overridesCss({ theme: { primary: '{color.primary}', ring: '{color.gone}', font: 'Inter' }, parts: { 'button:outline': { text: '{color.primary}', border: '{color.gone}', weight: '700' } } }, tokens);
+  assert.match(css, /--primary: #2563eb;/);
+  assert.match(css, /font-family: "Inter", sans-serif/);
+  assert.match(css, /\[data-slot="button"\]\[data-variant="outline"\] \{ color: #2563eb !important; \}/);
+  assert.match(css, /font-weight: 700/);
+  assert.doesNotMatch(css, /ring|border-color|undefined/);
+});
+
+test('a variant that is only a class is a part of its own', () => {
+  assert.match(partSelector('alert-title'), /:not\(.*\.text-destructive \*\)$/);
+  assert.match(partSelector('alert-title:destructive'), /:is\(.*\.text-destructive \*\)\)$/);
 });
 
 test('uploads only the React components and leaves the working copy alone', async (t) => {

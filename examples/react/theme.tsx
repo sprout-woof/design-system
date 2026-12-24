@@ -1,8 +1,8 @@
-import { useInsertionEffect, type ComponentType } from 'react';
-import { resolveColors, tokenColors } from '../../scripts/react-library/colors.mjs';
+import { useInsertionEffect, useSyncExternalStore, type ComponentType } from 'react';
+import { overridesCss, tokenColors } from '../../scripts/react-library/overrides.mjs';
+import { saved, type Overrides } from './saved';
 import css from './theme.css?inline';
 
-const changes = import.meta.glob<Record<string, string>>('./projects/*/colors.json', { eager: true, import: 'default' });
 const tokens = import.meta.glob<object>('../../design-data/*/tokens.json', { eager: true, import: 'default' });
 
 let users = 0;
@@ -27,17 +27,27 @@ export function withTheme(Story: ComponentType) {
   return <Story />;
 }
 
-/** Set colors on the page itself, because dialogs and tooltips are drawn outside the story. */
-export function useColors(colors: Record<string, string>) {
-  useInsertionEffect(() => {
-    const { style } = document.documentElement;
-    for (const [name, value] of Object.entries(colors)) style.setProperty(`--${name}`, value);
-    return () => { for (const name of Object.keys(colors)) style.removeProperty(`--${name}`); };
-  }, [JSON.stringify(colors)]);
+// Changes that are being tried out and are not saved yet, by project.
+const drafts = new Map<string, Overrides>();
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+export function setDraft(directory: string, overrides: Overrides) {
+  drafts.set(directory, overrides);
+  listeners.forEach((listener) => listener());
 }
 
-/** The theme with the colors that one project changes. */
+export const projectTokens = (directory: string): Record<string, string> => tokenColors(tokens[`../../design-data/${directory}/tokens.json`]);
+export const savedOverrides = (directory: string): Overrides => saved[`./projects/${directory}/overrides.json`] ?? {};
+
+/** The theme with what one project changes. The styles are on the page, because dialogs and tooltips are drawn outside the story. */
 export const withProject = (directory: string) => function ProjectTheme(Story: ComponentType) {
-  useColors(resolveColors(changes[`./projects/${directory}/colors.json`] ?? {}, tokenColors(tokens[`../../design-data/${directory}/tokens.json`])));
+  const overrides = useSyncExternalStore(subscribe, () => drafts.get(directory)) ?? savedOverrides(directory);
+  const text = overridesCss(overrides, projectTokens(directory));
+  useInsertionEffect(() => {
+    const style = document.createElement('style');
+    style.textContent = text;
+    document.head.append(style);
+    return () => style.remove();
+  }, [text]);
   return withTheme(Story);
 };
