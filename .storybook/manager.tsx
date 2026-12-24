@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button } from 'storybook/internal/components';
 import { addons, types, useChannel } from 'storybook/manager-api';
 import { AddProject } from './figma-sync/AddProject';
+import { AddComponents } from './react-library/AddComponents';
 import { REQUEST_STATE, START, STATE, WORKFLOW_URL, type SyncState } from './figma-sync/constants';
 
 const isStatic = (globalThis as { CONFIG_TYPE?: string }).CONFIG_TYPE === 'PRODUCTION';
@@ -29,6 +30,7 @@ function FigmaSync() {
         {running ? 'Figma 동기화 중…' : 'Figma 동기화'}
       </Button>
       <AddProject disabled={running} />
+      <AddComponents />
       <span role="status" style={{ alignSelf: 'center', maxWidth: 480, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontSize: 12 }} title={state.message}>
         {state.url && <a href={state.url} target="_blank" rel="noreferrer">{results[state.status]} ↗</a>}
         {state.message && ` ${state.message}`}
