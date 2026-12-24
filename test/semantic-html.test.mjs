@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { convertNode } from '../scripts/figma/react.mjs';
-import { renderKey } from '../scripts/figma/reuse.mjs';
-import { storySource } from '../scripts/figma/source.mjs';
+import { convertNode } from '../scripts/figma/render/react.mjs';
+import { renderKey } from '../scripts/figma/render/reuse.mjs';
+import { storySource } from '../scripts/figma/output/stories.mjs';
 
 const text = (name, characters) => ({ name, characters, type: 'TEXT', id: name });
 const frame = (name, children = []) => ({ name, children, type: 'FRAME', id: name });

@@ -1,5 +1,6 @@
-import { visibleTree } from './nodes.mjs';
-import { styleFor } from './styles.mjs';
+import { visibleTree } from '../../source/nodes.mjs';
+import { styleFor } from '../../render/styles.mjs';
+import { press } from './shared.mjs';
 
 const all = (node) => (node.children ?? []).flatMap((child) => [child, ...all(child)]);
 const px = (value) => `${Number(value.toFixed(2))}px`;
@@ -15,7 +16,7 @@ const STATES = [
 const LOOK = /^(?:color|background-color|border-[a-z]+|box-shadow|opacity|font-[a-z]+|line-height|letter-spacing|text-decoration):/;
 
 /** Find the layers a calendar is built from. */
-export function calendarParts(root) {
+function calendarParts(root) {
   const node = visibleTree(root);
   const layers = all(node);
   const one = (name) => {
@@ -79,7 +80,7 @@ export function calendarRules(parts, className, variables) {
 /** Corner radius belongs to the day itself, not to a state. */
 export const dayRadius = (day, variables) => styleFor(day, { layoutMode: 'HORIZONTAL', absoluteBoundingBox: day.absoluteBoundingBox }, false, variables).filter((line) => line.startsWith('border-radius:'));
 
-export function calendarCode({ weekStart, locale }) {
+function calendarCode({ weekStart, locale }) {
   return {
     about: 'Month calendar for choosing one date. Dates are YYYY-MM-DD texts. Pass value to control it, and name to submit it in a form. Arrow keys, Home, End, Page Up, and Page Down move between dates.',
     element: 'div', values: ['useEffect', 'useId', 'useRef', 'useState'], typeImports: ['KeyboardEvent'],
@@ -148,3 +149,30 @@ const addMonths = (text: string, months: number) => {
 }
 
 export const daysJsx = (gridClass, dayClass) => `<div className="${gridClass}" ref={grid} onKeyDown={keyDown}>{dates.map((date) => <button key={date} className="${dayClass}" type="button" tabIndex={date === focused ? 0 : -1} aria-label={label(date)} aria-pressed={date === selected} aria-current={date === today ? 'date' : undefined} aria-disabled={isDisabled(date) || undefined} data-outside={date.slice(0, 7) !== month || undefined} onClick={() => choose(date)}>{Number(date.slice(8))}</button>)}</div>`;
+
+export default {
+  required: ['Previous', 'Next'],
+  buttons: ['Previous', 'Next'],
+  events: ['onValueChange'],
+  calendar: calendarParts,
+  code: ({ calendar }) => calendarCode(calendar),
+  story({ behavior, names }) {
+    const day = (locale, ...parts) => new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(new Date(...parts));
+    const { locale } = behavior.calendar;
+    return {
+      imports: '', args: "defaultValue: '2026-01-15', onValueChange: fn()", render: '',
+      play: [
+        `    await userEvent.click(${press(day(locale, 2026, 0, 20))});`,
+        "    await expect(args.onValueChange).toHaveBeenLastCalledWith('2026-01-20');",
+        `    await expect(${press(day(locale, 2026, 0, 20))}).toHaveAttribute('aria-pressed', 'true');`,
+        "    await userEvent.keyboard('{PageDown}{ArrowDown}{ArrowDown}');",
+        `    await expect(${press(day(locale, 2026, 2, 6))}).toHaveFocus();`,
+        `    await userEvent.click(${press(names.Previous)});`,
+        `    await userEvent.click(${press(names.Previous)});`,
+        `    await userEvent.click(${press(day(locale, 2026, 0, 15))});`,
+        "    await expect(args.onValueChange).toHaveBeenLastCalledWith('2026-01-15');",
+        '    (document.activeElement as HTMLElement).blur();',
+      ].join('\n'), extra: '',
+    };
+  },
+};

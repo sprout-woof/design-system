@@ -1,5 +1,5 @@
-import { COUNTER_AXIS_ALIGNMENT, FILL_COLOR_PROPERTIES, LAYOUT_DIRECTIONS, PRIMARY_AXIS_ALIGNMENT, SHAPE_TYPES, SPACING_PROPERTIES, TEXT_ALIGNMENT, TEXT_CASE, TEXT_DECORATION, TEXT_STYLE_PROPERTIES } from './mappings.mjs';
-import { fillColor, paintColor, rgba } from './tokens.mjs';
+import { COUNTER_AXIS_ALIGNMENT, FILL_COLOR_PROPERTIES, LAYOUT_DIRECTIONS, PRIMARY_AXIS_ALIGNMENT, SHAPE_TYPES, SPACING_PROPERTIES, TEXT_ALIGNMENT, TEXT_CASE, TEXT_DECORATION, TEXT_STYLE_PROPERTIES } from '../source/mappings.mjs';
+import { fillColor, paintColor, rgba } from '../source/tokens.mjs';
 
 const px = (value) => `${Number(value.toFixed(2))}px`;
 const SIDES = ['top', 'right', 'bottom', 'left'];

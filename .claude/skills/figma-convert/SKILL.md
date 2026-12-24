@@ -15,7 +15,7 @@ description: Figma 노드를 React/CSS로 변환하거나 변환기(scripts/figm
 
 ## 절차
 
-1. 대응 값은 `scripts/figma/mappings.mjs`, 계산과 구조는 `scripts/figma/`의 해당 파일에서 고친다.
+1. 대응 값은 `scripts/figma/source/mappings.mjs`, 컴포넌트별 규칙은 `scripts/figma/components/`의 해당 파일에서 고친다. 폴더별 역할은 README의 같은 절에 있다.
 2. 변환한다. Storybook에서 보려면 `--out`을 `examples/` 아래로 지정한다.
    `pnpm convert:figma --url '<노드 URL>' --out ./examples/<폴더> --strict-design`
 3. `pnpm test`, `pnpm check`, `pnpm validate:design`, `pnpm test:storybook`을 실행한다.

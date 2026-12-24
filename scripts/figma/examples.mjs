@@ -2,10 +2,10 @@
 /** Convert the sample nodes of every named behavior, so the Storybook tests check them without a Figma file. */
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import * as samples from '../test/fixtures/behaviors.mjs';
-import { syncFigma } from './figma-sync.mjs';
+import * as samples from '../../test/fixtures/behaviors.mjs';
+import { syncFigma } from './sync.mjs';
 
-const root = resolve(import.meta.dirname, '../generated');
+const root = resolve(import.meta.dirname, '../../generated');
 await rm(resolve(root, 'examples'), { recursive: true, force: true });
 await mkdir(root, { recursive: true });
 const children = [samples.pageOf([samples.snackbar(), samples.banner(), samples.dialog(), samples.tooltip(), samples.calendar()], '0:1', 'Components')];

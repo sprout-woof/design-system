@@ -2,16 +2,16 @@
 import { readFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { fetchFigmaNode, figmaToken } from './figma/api.mjs';
-import { layoutIssues } from './figma/layout.mjs';
-import { hasNode, parseFigmaUrl, selectNodes } from './figma/nodes.mjs';
-import { convertNode } from './figma/react.mjs';
-import { tokenVariables } from './figma/tokens.mjs';
-import { tokenIssues } from './figma/validation.mjs';
-import { assertUniqueNames, manifestEntry, writePages } from './figma/output.mjs';
-import { findTokens, projectPrefix } from './figma/projects.mjs';
-import { unsupported } from './figma/support.mjs';
-import { ownsFiles, resolveInstances } from './figma/reuse.mjs';
+import { fetchFigmaNode, figmaToken } from './source/api.mjs';
+import { layoutIssues } from './checks/layout.mjs';
+import { hasNode, parseFigmaUrl, selectNodes } from './source/nodes.mjs';
+import { convertNode } from './render/react.mjs';
+import { tokenVariables } from './source/tokens.mjs';
+import { tokenIssues } from './checks/tokens.mjs';
+import { assertUniqueNames, manifestEntry, writePages } from './output/files.mjs';
+import { findTokens, projectPrefix } from './source/projects.mjs';
+import { unsupported } from './checks/support.mjs';
+import { ownsFiles, resolveInstances } from './render/reuse.mjs';
 
 function options(args) {
   const result = {};
@@ -125,7 +125,7 @@ async function main() {
   let tokens = {};
   if (args.tokens) tokens = JSON.parse(await readFile(resolve(args.tokens), 'utf8'));
   else if (metadata?.folder_name) {
-    const { source } = await findTokens(resolve(import.meta.dirname, '..'), metadata.folder_name, [figma.fileKey]);
+    const { source } = await findTokens(resolve(import.meta.dirname, '../..'), metadata.folder_name, [figma.fileKey]);
     if (source) tokens = JSON.parse(source);
   }
   await convertPayload({

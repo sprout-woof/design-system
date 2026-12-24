@@ -1,7 +1,7 @@
 import { globSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { defineConfig } from 'vite';
-import { catalogSource, catalogTypes } from './scripts/figma/catalog.mjs';
+import { catalogSource, catalogTypes } from './scripts/figma/output/catalog.mjs';
 
 // examples/figma/<project>/<file key>/<Page>/index.ts is imported as @sprout-woof/design-system/<project>/<Page>.
 const pages = globSync('examples/figma/*/*/*/index.ts').sort().map((file) => {

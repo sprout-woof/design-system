@@ -1,6 +1,6 @@
 # Figma → React 대응 기준
 
-변환기는 Figma 노드 API 응답을 읽어 TSX와 CSS를 만든다. 대응 값의 원본은 [`scripts/figma/mappings.mjs`](../scripts/figma/mappings.mjs)이며, 계산이 필요한 속성은 `styles.mjs`와 `tokens.mjs`에서 처리한다. Figma 노드의 좌표·색·문자 데이터는 실행 시 읽고, React 컴포넌트별 값을 상수 파일에 복사해 두지 않는다.
+변환기는 Figma 노드 API 응답을 읽어 TSX와 CSS를 만든다. 대응 값의 원본은 [`scripts/figma/source/mappings.mjs`](../scripts/figma/source/mappings.mjs)이며, 계산이 필요한 속성은 `styles.mjs`와 `tokens.mjs`에서 처리한다. Figma 노드의 좌표·색·문자 데이터는 실행 시 읽고, React 컴포넌트별 값을 상수 파일에 복사해 두지 않는다.
 
 | Figma 입력 | 생성 결과 | 기준 |
 | --- | --- | --- |

@@ -1,13 +1,13 @@
-import { reactName } from '../component-names.mjs';
-import { ROOT_NODE_TYPES } from './mappings.mjs';
-import { validateLayout } from './layout.mjs';
+import { reactName } from '../source/names.mjs';
+import { ROOT_NODE_TYPES } from '../source/mappings.mjs';
+import { validateLayout } from '../checks/layout.mjs';
 import { styleFor } from './styles.mjs';
-import { convertSemantic } from './semantic.mjs';
+import { convertSemantic } from '../components/controls/index.mjs';
 import { visibilityInteractions } from './interactions.mjs';
-import { behaviorCode, behaviorOf, ICON_LABELS, iconPaint } from './behaviors.mjs';
-import { calendarRules, dayRadius, daysJsx } from './calendar.mjs';
-import { visibleTree } from './nodes.mjs';
-import { paintColor } from './tokens.mjs';
+import { behaviorCode, behaviorOf, ICON_LABELS, iconPaint } from '../components/behaviors/index.mjs';
+import { calendarRules, dayRadius, daysJsx } from '../components/behaviors/calendar.mjs';
+import { visibleTree } from '../source/nodes.mjs';
+import { paintColor } from '../source/tokens.mjs';
 
 function cssName(name) {
   return `figma-${name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()}`;
@@ -127,7 +127,7 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
     const idAttribute = actions || bound ? ` data-figma-node-id=${JSON.stringify(current.id)}` : '';
     const type = tag === 'button' ? ' type="button"' : '';
     const isMonth = current.id === behavior?.calendar?.title.id;
-    const titleId = isMonth ? ' id={titleId} aria-live="polite"' : behavior?.kind === 'Dialog' && behavior.texts.get(current.id) === 'title' ? ' id={titleId}' : '';
+    const titleId = isMonth ? ' id={titleId} aria-live="polite"' : code?.titled && behavior.texts.get(current.id) === code.titled ? ' id={titleId}' : '';
     // Each date says its weekday.
     const spoken = behavior?.calendar && current.name === 'Weekdays' ? ' aria-hidden="true"' : '';
     const attributes = root

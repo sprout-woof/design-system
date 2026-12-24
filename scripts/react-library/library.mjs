@@ -1,34 +1,15 @@
-#!/usr/bin/env node
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { localImports, readRegistry, STYLE, UNAVAILABLE } from './registry.mjs';
+import { pascal, story } from './story.mjs';
 
 const run = promisify(execFile);
-const ROOT = resolve(import.meta.dirname, '..');
-const REGISTRY = 'https://ui.shadcn.com/r';
-const STYLE = 'new-york-v4';
+const ROOT = resolve(import.meta.dirname, '../..');
 const LIBRARY = 'examples/react/library.json';
 
-// Listed by the registry, but without a component or an example in this style.
-const UNAVAILABLE = new Set(['attachment', 'bubble', 'chart', 'code-block', 'direction', 'form', 'marker', 'message', 'message-scroller', 'questionnaire', 'toast', 'trace']);
-
-// What an example expects its app to provide when it uses the component.
-const PROVIDERS = {
-  // On the page itself, because the preview box in Docs would cut the toast off.
-  sonner: { name: 'Toaster', wrap: (story) => `<>${story}{createPortal(<Toaster />, document.body)}</>`, setup: "import { createPortal } from 'react-dom';\n" },
-  tooltip: { name: 'TooltipProvider', wrap: (story) => `<TooltipProvider>${story}</TooltipProvider>` },
-};
-
-async function readRegistry(path) {
-  const response = await fetch(`${REGISTRY}/${path}.json`, { signal: AbortSignal.timeout(20_000) });
-  if (!response.ok) throw new Error(`shadcn/ui 목록에서 ${path}을(를) 읽지 못했습니다 (HTTP ${response.status}).`);
-  return response.json();
-}
-
 const readLibrary = async (root) => JSON.parse(await readFile(resolve(root, LIBRARY), 'utf8'));
-const pascal = (name) => name.replace(/(?:^|-)([a-z0-9])/g, (_, letter) => letter.toUpperCase());
 
 /** Every component that can be added, and whether it already is. */
 export async function listComponents({ root = ROOT, read = readRegistry } = {}) {
@@ -37,32 +18,9 @@ export async function listComponents({ root = ROOT, read = readRegistry } = {}) 
     .map((name) => ({ name, added: components.includes(name) }));
 }
 
-/** Imports between registry files become relative, so no path alias is needed. */
-function localImports(source) {
-  return source.replace(/(['"])@\/registry\/[^/'"]+\/(ui|hooks|lib)\/([a-z0-9-]+)\1/g, '$1../$2/$3$1');
-}
-
 function packages(source) {
   return [...source.matchAll(/(?:from|import)\s+['"]([^'"]+)['"]/g)].map(([, path]) => path)
     .filter((path) => !path.startsWith('.')).map((path) => path.split('/').slice(0, path.startsWith('@') ? 2 : 1).join('/'));
-}
-
-function story(name, used) {
-  const providers = Object.keys(PROVIDERS).filter((provider) => used.has(provider));
-  const element = providers.reduce((inner, provider) => PROVIDERS[provider].wrap(inner), '<Demo />');
-  return `import type { Meta, StoryObj } from '@storybook/react-vite';
-${providers.map((provider) => PROVIDERS[provider].setup ?? '').join('')}import Demo from './demos/${name}';
-import { withTheme } from './theme';
-${providers.map((provider) => `import { ${PROVIDERS[provider].name} } from './ui/${provider}';\n`).join('')}
-const meta = {
-  title: 'React/${pascal(name)}',
-  decorators: [withTheme],
-  parameters: { docs: { description: { component: 'shadcn/ui: https://ui.shadcn.com/docs/components/${name}' } } },
-} satisfies Meta;
-export default meta;
-
-export const Example: StoryObj<typeof meta> = { render: () => ${element} };
-`;
 }
 
 const installPackages = (root) => (specs) => run('pnpm', ['add', '--save-dev', ...specs], { cwd: root });
@@ -133,12 +91,4 @@ export async function addComponents(names, { root = ROOT, read = readRegistry, i
   library.components = [...library.components, ...wanted].sort();
   await writeFile(resolve(root, LIBRARY), `${JSON.stringify(library, null, 2)}\n`);
   return wanted;
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const names = process.argv.slice(2);
-  const action = names.length
-    ? addComponents(names).then((added) => console.log(added.length ? `추가: ${added.join(', ')}` : '이미 추가된 컴포넌트입니다.'))
-    : listComponents().then((all) => all.forEach(({ name, added }) => console.log(`${added ? '✓' : ' '} ${name}`)));
-  action.catch((error) => { console.error(error.stderr?.trim() || error.message); process.exitCode = 1; });
 }

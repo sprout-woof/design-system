@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { diagnosticsFromOutput, fixtureLine } from '../scripts/ci-diagnostics.mjs';
+import { diagnosticsFromOutput, fixtureLine } from '../scripts/ci/diagnostics.mjs';
 
 test('maps Figma layout findings to the matching fixture node', () => {
   const fixture = '{\n  "id": "2:5",\n  "id": "2:3"\n}';

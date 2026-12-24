@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { catalogSource } from '../scripts/figma/catalog.mjs';
+import { catalogSource } from '../scripts/figma/output/catalog.mjs';
 
 const entry = (rest) => ({ file_key: 'file123', project_name: 'Shop', page_name: 'Page 1', type: 'COMPONENT', name: 'Button/Primary', output: 'ButtonPrimary.tsx', original_id: '2:5', ...rest });
 

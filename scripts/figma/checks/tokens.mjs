@@ -1,4 +1,4 @@
-import { visibleTree } from './nodes.mjs';
+import { visibleTree } from '../source/nodes.mjs';
 
 export function tokenIssues(node, variables) {
   const issues = [];

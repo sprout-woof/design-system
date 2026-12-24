@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { addComponents, listComponents } from '../scripts/react-library.mjs';
+import { addComponents, listComponents } from '../scripts/react-library/library.mjs';
 
 const ui = (name, content, more = {}) => ({ name, files: [{ path: `registry/new-york-v4/ui/${name}.tsx`, content }], ...more });
 const demo = (name, content, more = {}) => ({ name: `${name}-demo`, files: [{ path: `registry/new-york-v4/examples/${name}-demo.tsx`, content }], ...more });

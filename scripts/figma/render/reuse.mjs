@@ -1,5 +1,5 @@
-import { reactName } from '../component-names.mjs';
-import { findComponents } from './nodes.mjs';
+import { reactName } from '../source/names.mjs';
+import { findComponents } from '../source/nodes.mjs';
 import { convertNode } from './react.mjs';
 
 /** What a node renders, without what differs for every node such as its ID. */

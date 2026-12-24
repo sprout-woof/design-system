@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
-import { reactName } from './component-names.mjs';
+import { reactName } from '../figma/source/names.mjs';
 
-const data = JSON.parse(await readFile(new URL('../design-data/components.json', import.meta.url), 'utf8'));
+const data = JSON.parse(await readFile(new URL('../../design-data/components.json', import.meta.url), 'utf8'));
 if (!Array.isArray(data.components)) throw new Error('components must be an array');
 
 const ids = new Set();

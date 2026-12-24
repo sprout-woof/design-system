@@ -1,9 +1,9 @@
 import { access, mkdir, readFile, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { reactName } from '../component-names.mjs';
-import { projectDirectory, projectPrefix } from './projects.mjs';
-import { ownsFiles, resolveInstances } from './reuse.mjs';
-import { componentEvents, pageForNode, storyOutputs, storySource } from './source.mjs';
+import { reactName } from '../source/names.mjs';
+import { projectDirectory, projectPrefix } from '../source/projects.mjs';
+import { ownsFiles, resolveInstances } from '../render/reuse.mjs';
+import { componentEvents, pageForNode, storyOutputs, storySource } from './stories.mjs';
 
 const FULL_FILE = 'convert the full Figma file';
 

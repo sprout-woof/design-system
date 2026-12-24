@@ -1,5 +1,5 @@
-import { visibleTree } from './nodes.mjs';
-import { LAYOUT_DIRECTIONS, SPACING_PROPERTIES } from './mappings.mjs';
+import { visibleTree } from '../source/nodes.mjs';
+import { LAYOUT_DIRECTIONS, SPACING_PROPERTIES } from '../source/mappings.mjs';
 
 export function layoutIssues(node, variables) {
   const issues = [];

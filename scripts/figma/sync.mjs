@@ -3,10 +3,10 @@ import { execFileSync } from 'node:child_process';
 import { appendFile, mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { fetchFigmaNode, figmaToken } from './figma/api.mjs';
-import { findTokens, projectDirectory, projectPrefix } from './figma/projects.mjs';
-import { compareTokens, unboundColors, updateTokenSource } from './figma/tokens.mjs';
-import { convertPayload } from './figma-to-react.mjs';
+import { fetchFigmaNode, figmaToken } from './source/api.mjs';
+import { findTokens, projectDirectory, projectPrefix } from './source/projects.mjs';
+import { compareTokens, unboundColors, updateTokenSource } from './source/tokens.mjs';
+import { convertPayload } from './convert.mjs';
 
 const nodeUrl = (fileKey, id) => `https://www.figma.com/design/${fileKey}/?node-id=${id.replace(':', '-')}`;
 const list = (items, empty) => items.length ? items.map((item) => `- ${item}`).join('\n') : empty;
@@ -159,7 +159,7 @@ async function readFigma(fileKey, token, paths) {
 }
 
 async function main() {
-  const root = resolve(import.meta.dirname, '..');
+  const root = resolve(import.meta.dirname, '../..');
   const configPath = resolve(root, 'figma-sync.config.json');
   const registered = JSON.parse(await readFile(configPath, 'utf8'));
   assertConfig(registered);

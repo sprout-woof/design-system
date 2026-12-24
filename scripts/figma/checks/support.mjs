@@ -1,8 +1,8 @@
-import { behaviorOf } from './behaviors.mjs';
-import { SHAPE_TYPES } from './mappings.mjs';
-import { visibleTree } from './nodes.mjs';
-import { isControl } from './semantic.mjs';
-import { visiblePaints } from './styles.mjs';
+import { behaviorOf } from '../components/behaviors/index.mjs';
+import { SHAPE_TYPES } from '../source/mappings.mjs';
+import { visibleTree } from '../source/nodes.mjs';
+import { isControl } from '../components/controls/index.mjs';
+import { visiblePaints } from '../render/styles.mjs';
 
 const PAINTS = { IMAGE: '이미지 채우기', VIDEO: '동영상 채우기', EMOJI: '이모지 채우기', PATTERN: '패턴 채우기' };
 const paintName = (type) => PAINTS[type] ?? (type.startsWith('GRADIENT') ? '그라데이션' : null);

@@ -25,15 +25,15 @@
     "check": "tsc -p tsconfig.json --noEmit",
     "preview": "vite --config preview/vite.config.ts",
     "preview:build": "vite build --config preview/vite.config.ts",
-    "convert:figma": "node scripts/figma-to-react.mjs",
-    "sync:figma": "node scripts/figma-sync.mjs",
-    "validate:design": "node scripts/validate-components.mjs",
+    "convert:figma": "node scripts/figma/convert.mjs",
+    "sync:figma": "node scripts/figma/sync.mjs",
+    "validate:design": "node scripts/ci/validate-components.mjs",
     "test": "node --test test/*.test.mjs",
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build",
     "test:storybook": "pnpm run examples && vitest run --project storybook",
-    "react:add": "node scripts/react-library.mjs",
-    "examples": "node scripts/named-behavior-examples.mjs"
+    "react:add": "node scripts/react-library/add.mjs",
+    "examples": "node scripts/figma/examples.mjs"
   },
   "peerDependencies": {
     "react": "^19.0.0"

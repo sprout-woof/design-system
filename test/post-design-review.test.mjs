@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import postDesignReview from '../scripts/post-design-review.mjs';
+import postDesignReview from '../scripts/ci/post-review.mjs';
 
 test('posts inline findings once for the same PR commit', async () => {
   const report = { diagnostics: [

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { access, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pageDirectory, writePages } from '../scripts/figma/output.mjs';
-import { findComponents } from '../scripts/figma/nodes.mjs';
-import { convertNode } from '../scripts/figma/react.mjs';
+import { pageDirectory, writePages } from '../scripts/figma/output/files.mjs';
+import { findComponents } from '../scripts/figma/source/nodes.mjs';
+import { convertNode } from '../scripts/figma/render/react.mjs';
 
 const box = { x: 0, y: 0, width: 100, height: 40 };
 const button = (id, name = 'Button/Primary', label = 'Go', rest = {}) => ({

@@ -5,9 +5,9 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSync } from '../.storybook/figma-sync/server.ts';
-import { assertConfig, attention, syncFigma, syncSummary } from '../scripts/figma-sync.mjs';
-import { compareTokens, updateTokenSource } from '../scripts/figma/tokens.mjs';
-import publishFigmaSync from '../scripts/publish-figma-sync.mjs';
+import { assertConfig, attention, syncFigma, syncSummary } from '../scripts/figma/sync.mjs';
+import { compareTokens, updateTokenSource } from '../scripts/figma/source/tokens.mjs';
+import publishFigmaSync from '../scripts/figma/publish-sync.mjs';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const fixture = JSON.parse(await read('./fixtures/button-node.json'));
