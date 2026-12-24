@@ -5,8 +5,8 @@ import './VisibilityExample.css';
 export function VisibilityExample() {
   const [visibility, setVisibility] = useState<Record<string, boolean>>({"VariableID:45:16":true});
   return (
-    <div className="figma-sample__visibility-example"><div className="figma-sample__visibility-example-1"><button className="figma-sample__visibility-example-2" type="button" data-figma-node-id="45:19" onClick={() => setVisibility((current) => ({ ...current, "VariableID:45:16": false }))}><span className="figma-sample__visibility-example-3">{"Hide target"}</span></button>
-    <button className="figma-sample__visibility-example-4" type="button" data-figma-node-id="45:22" onClick={() => setVisibility((current) => ({ ...current, "VariableID:45:16": true }))}><span className="figma-sample__visibility-example-5">{"Show target"}</span></button></div>
-    {visibility["VariableID:45:16"] && <button className="figma-sample__visibility-example-6" type="button" data-figma-node-id="46:19"><span className="figma-sample__visibility-example-7">{"Target disappears"}</span></button>}</div>
+    <div className="figma-test__sample__visibility-example"><div className="figma-test__sample__visibility-example-1"><button className="figma-test__sample__visibility-example-2" type="button" data-figma-node-id="45:19" onClick={() => setVisibility((current) => ({ ...current, "VariableID:45:16": false }))}><span className="figma-test__sample__visibility-example-3">{"Hide target"}</span></button>
+    <button className="figma-test__sample__visibility-example-4" type="button" data-figma-node-id="45:22" onClick={() => setVisibility((current) => ({ ...current, "VariableID:45:16": true }))}><span className="figma-test__sample__visibility-example-5">{"Show target"}</span></button></div>
+    {visibility["VariableID:45:16"] && <button className="figma-test__sample__visibility-example-6" type="button" data-figma-node-id="46:19"><span className="figma-test__sample__visibility-example-7">{"Target disappears"}</span></button>}</div>
   );
 }

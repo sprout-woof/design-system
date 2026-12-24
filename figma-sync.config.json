@@ -1,5 +1,9 @@
 {
-  "fileKey": "o87CApWHofYXTisObUnH6X",
   "out": "examples/figma",
-  "strict": ["Button/Primary", "Button/Secondary", "Visibility/Example"]
+  "files": [
+    {
+      "fileKey": "o87CApWHofYXTisObUnH6X",
+      "strict": ["Button/Primary", "Button/Secondary", "Visibility/Example"]
+    }
+  ]
 }

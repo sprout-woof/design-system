@@ -1,6 +1,7 @@
 import { access, mkdir, readFile, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { reactName } from '../component-names.mjs';
+import { projectDirectory, projectPrefix } from './projects.mjs';
 import { markDuplicates } from './reuse.mjs';
 import { pageForNode, storyOutputs, storySource } from './source.mjs';
 
@@ -15,13 +16,13 @@ export function pageDirectory(page) {
   return directory;
 }
 
-/** Prefix generated classes with the page so equal component names on two pages can share a screen. */
-export function scopeToPage({ name, tsx, css }, directory) {
+/** Prefix generated classes with the project and page so equal component names can share a screen. */
+export function scopeToPage({ name, tsx, css }, project, directory) {
   const page = directory.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   return {
     name,
-    tsx: tsx.replaceAll('className="figma-', `className="figma-${page}__`),
-    css: css.replaceAll('.figma-', `.figma-${page}__`).replace("@import './tokens.css'", "@import '../tokens.css'"),
+    tsx: tsx.replaceAll('className="figma-', `className="figma-${project}__${page}__`),
+    css: css.replaceAll('.figma-', `.figma-${project}__${page}__`).replace("@import './tokens.css'", "@import '../../tokens.css'"),
   };
 }
 
@@ -101,8 +102,8 @@ const removeIfEmpty = (directory) => rmdir(directory).catch((error) => {
 const exists = (path) => access(path).then(() => true, () => false);
 
 /** Find where this file was written before; its Figma project may have been renamed since. */
-async function previousRoot(out, projectDirectory, fileKey) {
-  const root = resolve(out, projectDirectory, fileKey);
+async function previousRoot(out, project, fileKey) {
+  const root = resolve(out, project, fileKey);
   if (await exists(root)) return root;
   const projects = await readdir(out, { withFileTypes: true }).catch(() => []);
   for (const { name } of projects) {
@@ -146,8 +147,18 @@ export function manifestEntry({ node, name }, fileKey, source = {}) {
   };
 }
 
-/** Write <out>/<project>/<file key>/<Page>/ for every page in results and remove files that earlier conversions no longer need. */
-export async function writePages({ out, projectDirectory, payload, results, variables, tokensCss, fileKey, fileName, projectName, completePages }) {
+/** The project's tokens.css goes with its last file. */
+async function removeProjectIfEmpty(project) {
+  const left = await readdir(project);
+  if (left.length === 1 && left[0] === 'tokens.css') await rm(resolve(project, 'tokens.css'));
+  await removeIfEmpty(project);
+}
+
+/**
+ * Write <out>/<project>/<file key>/<Page>/ for every page in results and remove files that earlier conversions no longer need.
+ * All files of a project share <out>/<project>/tokens.css.
+ */
+export async function writePages({ out, payload, results, variables, tokensCss, fileKey, fileName, projectName, completePages }) {
   for (const result of results) {
     result.page = pageForNode(payload, result.node.id);
     result.directory = pageDirectory(result.page);
@@ -170,19 +181,20 @@ export async function writePages({ out, projectDirectory, payload, results, vari
       project_name: projectName, file_key: fileKey, file_name: fileName, page_id: result.page.id, page_name: result.page.name,
     }),
   }));
-  const root = resolve(out, projectDirectory, fileKey);
-  const oldRoot = await previousRoot(out, projectDirectory, fileKey);
+  const project = projectDirectory(projectName);
+  const root = resolve(out, project, fileKey);
+  const oldRoot = await previousRoot(out, project, fileKey);
   if (oldRoot !== root && completePages !== 'all') {
     throw new Error(`The Figma project of this file was renamed to "${projectName}"; ${FULL_FILE}`);
   }
   const { records, obsolete } = planOutput(await readManifests(oldRoot), incoming, completePages,
     results.filter(({ duplicateOf }) => duplicateOf).map(({ node }) => node.id));
   const directories = new Set(records.map((record) => record.directory));
-  await assertPagesFreeInProject(resolve(out, projectDirectory), fileKey, directories);
+  await assertPagesFreeInProject(resolve(out, project), fileKey, directories);
 
-  const files = new Map([['tokens.css', tokensCss]]);
+  const files = new Map([['../tokens.css', tokensCss]]);
   for (const result of generated) {
-    const { name, tsx, css } = scopeToPage(result, result.directory);
+    const { name, tsx, css } = scopeToPage(result, projectPrefix(projectName), result.directory);
     files.set(`${result.directory}/${name}.tsx`, tsx);
     files.set(`${result.directory}/${name}.css`, css);
   }
@@ -197,7 +209,7 @@ export async function writePages({ out, projectDirectory, payload, results, vari
   if (oldRoot !== root) {
     await mkdir(dirname(root), { recursive: true });
     await rename(oldRoot, root);
-    await removeIfEmpty(dirname(oldRoot));
+    await removeProjectIfEmpty(dirname(oldRoot));
   }
   await Promise.all(obsolete.map((file) => rm(resolve(root, file), { force: true })));
   await Promise.all([...new Set(obsolete.map((file) => dirname(file)))].map((directory) =>

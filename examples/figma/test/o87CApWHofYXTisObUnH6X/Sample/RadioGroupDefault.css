@@ -1,6 +1,6 @@
-@import '../tokens.css';
-.figma-sample__radio-group { width: 260px; margin: 0; padding: 0; border: 0; font: 14px Inter, sans-serif; color: #1f2937; }
-.figma-sample__radio-group legend { margin-bottom: 9px; font-weight: 500; }
-.figma-sample__radio-group label { height: 38px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
-.figma-sample__radio-group input { width: 18px; height: 18px; margin: 0; accent-color: #2563eb; }
-.figma-sample__radio-group input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+@import '../../tokens.css';
+.figma-test__sample__radio-group { width: 260px; margin: 0; padding: 0; border: 0; font: 14px Inter, sans-serif; color: #1f2937; }
+.figma-test__sample__radio-group legend { margin-bottom: 9px; font-weight: 500; }
+.figma-test__sample__radio-group label { height: 38px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.figma-test__sample__radio-group input { width: 18px; height: 18px; margin: 0; accent-color: #2563eb; }
+.figma-test__sample__radio-group input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }

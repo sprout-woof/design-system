@@ -9,6 +9,7 @@ import { convertNode } from './figma/react.mjs';
 import { tokenVariables } from './figma/tokens.mjs';
 import { tokenIssues } from './figma/validation.mjs';
 import { assertUniqueNames, manifestEntry, writePages } from './figma/output.mjs';
+import { findTokens, projectPrefix } from './figma/projects.mjs';
 import { markDuplicates } from './figma/reuse.mjs';
 
 function options(args) {
@@ -37,12 +38,6 @@ async function loadPayload(args, figma) {
   return { payload, staleId, metadata: metadata.file };
 }
 
-function directoryName(name) {
-  const value = name.normalize('NFKC').replace(/[/\\]/g, '-').replace(/[^\p{L}\p{N}._ -]/gu, '').trim();
-  if (!value || value === '.' || value === '..') throw new Error('Figma project name cannot be used as a directory');
-  return value;
-}
-
 /**
  * Convert nodes of one Figma payload and write them under out.
  * With metadata the output goes to <project>/<file key>/<page>/; without it, directly to out.
@@ -50,7 +45,9 @@ function directoryName(name) {
 export async function convertPayload({ payload, staleId = false, metadata = null, figma = null, name, out, strictLayout, strictDesign, strictNames = [], tokens }) {
   const sourceFileKey = figma?.fileKey ?? null;
   const nodes = selectNodes(payload, figma?.nodeId, name, staleId);
-  const tokenOutput = tokenVariables(tokens);
+  const projectName = metadata?.folder_name;
+  if (metadata && !projectName) throw new Error('Figma file has no project; move it into a Figma project');
+  const tokenOutput = tokenVariables(tokens, { fileKey: sourceFileKey, ...(projectName ? { prefix: projectPrefix(projectName) } : {}) });
   const missing = strictNames.filter((strictName) => !nodes.some((node) => node.name === strictName));
   if (missing.length) throw new Error(`Strict components were not found in Figma: ${missing.join(', ')}`);
   if (strictLayout || strictDesign || strictNames.length) {
@@ -66,12 +63,9 @@ export async function convertPayload({ payload, staleId = false, metadata = null
   const results = nodes.map((node) => ({ node, ...convertNode(node, tokenOutput.variables, false, sourceFileKey) }));
   let directory = resolve(out);
   if (metadata) {
-    const projectName = metadata.folder_name;
-    if (!projectName) throw new Error('Figma file has no project; move it into a Figma project');
     const isPage = payload.document?.children?.some((page) => page.id === figma.nodeId);
     await writePages({
       out: directory,
-      projectDirectory: directoryName(projectName),
       payload,
       results,
       variables: tokenOutput.variables,
@@ -104,6 +98,12 @@ async function main() {
   const liveSource = Boolean(figma && !args.input);
   const { payload, staleId, metadata } = await loadPayload(args, figma);
   if (liveSource && !metadata?.name) throw new Error('Figma file metadata has no file name');
+  let tokens = {};
+  if (args.tokens) tokens = JSON.parse(await readFile(resolve(args.tokens), 'utf8'));
+  else if (metadata?.folder_name) {
+    const { source } = await findTokens(resolve(import.meta.dirname, '..'), metadata.folder_name, [figma.fileKey]);
+    if (source) tokens = JSON.parse(source);
+  }
   await convertPayload({
     payload,
     staleId,
@@ -113,7 +113,7 @@ async function main() {
     out: args.out,
     strictLayout: args['strict-layout'],
     strictDesign: args['strict-design'],
-    tokens: JSON.parse(await readFile(new URL('../design-data/tokens.json', import.meta.url), 'utf8')),
+    tokens,
   });
 }
 

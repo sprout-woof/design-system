@@ -1,6 +1,6 @@
-@import '../tokens.css';
+@import '../../tokens.css';
 
-.figma-sample__visibility-example {
+.figma-test__sample__visibility-example {
   position: relative;
   width: 416px;
   height: 136px;
@@ -9,19 +9,19 @@
   flex-direction: column;
   justify-content: flex-start;
   align-items: flex-start;
-  gap: var(--sprout-spacing-buttonHorizontal);
+  gap: var(--test__spacing-buttonHorizontal);
 }
 
-.figma-sample__visibility-example-1 {
+.figma-test__sample__visibility-example-1 {
   box-sizing: border-box;
   display: flex;
   flex-direction: row;
   justify-content: flex-start;
   align-items: flex-start;
-  gap: var(--sprout-spacing-buttonHorizontal);
+  gap: var(--test__spacing-buttonHorizontal);
 }
 
-.figma-sample__visibility-example-2 {
+.figma-test__sample__visibility-example-2 {
   width: 200px;
   height: 60px;
   box-sizing: border-box;
@@ -29,19 +29,19 @@
   flex-direction: row;
   justify-content: center;
   align-items: center;
-  gap: var(--sprout-spacing-none);
-  padding-top: var(--sprout-spacing-none);
-  padding-right: var(--sprout-spacing-none);
-  padding-bottom: var(--sprout-spacing-none);
-  padding-left: var(--sprout-spacing-none);
+  gap: var(--test__spacing-none);
+  padding-top: var(--test__spacing-none);
+  padding-right: var(--test__spacing-none);
+  padding-bottom: var(--test__spacing-none);
+  padding-left: var(--test__spacing-none);
   border: 0;
-  background-color: var(--sprout-color-primary);
-  border-radius: var(--sprout-radius-button);
+  background-color: var(--test__color-primary);
+  border-radius: var(--test__radius-button);
 }
 
-.figma-sample__visibility-example-3 {
+.figma-test__sample__visibility-example-3 {
   box-sizing: border-box;
-  color: var(--sprout-color-onPrimary);
+  color: var(--test__color-onPrimary);
   font-family: "Inter", sans-serif;
   font-size: 16px;
   font-weight: 600;
@@ -49,7 +49,7 @@
   white-space: pre-wrap;
 }
 
-.figma-sample__visibility-example-4 {
+.figma-test__sample__visibility-example-4 {
   width: 200px;
   height: 60px;
   box-sizing: border-box;
@@ -57,19 +57,19 @@
   flex-direction: row;
   justify-content: center;
   align-items: center;
-  gap: var(--sprout-spacing-none);
-  padding-top: var(--sprout-spacing-none);
-  padding-right: var(--sprout-spacing-none);
-  padding-bottom: var(--sprout-spacing-none);
-  padding-left: var(--sprout-spacing-none);
+  gap: var(--test__spacing-none);
+  padding-top: var(--test__spacing-none);
+  padding-right: var(--test__spacing-none);
+  padding-bottom: var(--test__spacing-none);
+  padding-left: var(--test__spacing-none);
   border: 0;
-  background-color: var(--sprout-color-primary);
-  border-radius: var(--sprout-radius-button);
+  background-color: var(--test__color-primary);
+  border-radius: var(--test__radius-button);
 }
 
-.figma-sample__visibility-example-5 {
+.figma-test__sample__visibility-example-5 {
   box-sizing: border-box;
-  color: var(--sprout-color-onPrimary);
+  color: var(--test__color-onPrimary);
   font-family: "Inter", sans-serif;
   font-size: 16px;
   font-weight: 600;
@@ -77,7 +77,7 @@
   white-space: pre-wrap;
 }
 
-.figma-sample__visibility-example-6 {
+.figma-test__sample__visibility-example-6 {
   width: 200px;
   height: 60px;
   box-sizing: border-box;
@@ -85,19 +85,19 @@
   flex-direction: row;
   justify-content: center;
   align-items: center;
-  gap: var(--sprout-spacing-none);
-  padding-top: var(--sprout-spacing-none);
-  padding-right: var(--sprout-spacing-none);
-  padding-bottom: var(--sprout-spacing-none);
-  padding-left: var(--sprout-spacing-buttonHorizontal);
+  gap: var(--test__spacing-none);
+  padding-top: var(--test__spacing-none);
+  padding-right: var(--test__spacing-none);
+  padding-bottom: var(--test__spacing-none);
+  padding-left: var(--test__spacing-buttonHorizontal);
   border: 0;
-  background-color: var(--sprout-color-secondary);
-  border-radius: var(--sprout-radius-button);
+  background-color: var(--test__color-secondary);
+  border-radius: var(--test__radius-button);
 }
 
-.figma-sample__visibility-example-7 {
+.figma-test__sample__visibility-example-7 {
   box-sizing: border-box;
-  color: var(--sprout-color-primary);
+  color: var(--test__color-primary);
   font-family: "Inter", sans-serif;
   font-size: 16px;
   font-weight: 600;

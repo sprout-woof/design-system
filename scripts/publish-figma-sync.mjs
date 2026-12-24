@@ -18,7 +18,7 @@ export default async function publishFigmaSync({ github, context, core, exec, pa
   issue ??= (await github.rest.issues.create({
     ...repo,
     title: ISSUE_TITLE,
-    body: '## 목적\nFigma에서 바뀐 토큰과 컴포넌트를 저장소에 반영한다.\n\n## 변경 범위\n- `design-data/tokens.json`과 `figma-sync.config.json`에 등록된 생성 파일\n\n## 완료 조건\n- Figma와 Storybook 미리보기를 비교하고 PR을 병합한다.\n\nStorybook의 Figma 동기화에서 자동으로 만든 이슈다.',
+    body: '## 목적\nFigma에서 바뀐 토큰과 컴포넌트를 저장소에 반영한다.\n\n## 변경 범위\n- `figma-sync.config.json`에 등록된 Figma 파일의 프로젝트별 토큰과 생성 파일\n\n## 완료 조건\n- Figma와 Storybook 미리보기를 비교하고 PR을 병합한다.\n\nStorybook의 Figma 동기화에서 자동으로 만든 이슈다.',
   })).data;
   const branch = `${issue.number}-figma-sync`;
   const title = `feat(figma): sync design changes (#${issue.number})`;

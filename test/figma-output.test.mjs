@@ -26,7 +26,6 @@ async function sandbox(t) {
       .filter(({ id }) => !nodeIds || nodeIds.includes(id));
     return writePages({
       out,
-      projectDirectory: project,
       payload: { document: { type: 'DOCUMENT', children: pages } },
       results: selected.map((node) => ({ node, ...convertNode(node, new Map(), false, 'file123') })),
       variables: new Map(), tokensCss: ':root {}\n', fileKey: 'file123', fileName: 'test', projectName: project,
@@ -46,9 +45,9 @@ test('keeps equal component names on different pages apart', async (t) => {
   assert.match(await read('Actions/ButtonPrimary.tsx'), /\{"A"\}/);
   assert.match(await read('Marketing/ButtonPrimary.tsx'), /\{"B"\}/);
   assert.match(await read('Actions/ButtonPrimary.stories.tsx'), /from '\.\/ButtonPrimary'/);
-  assert.match(await read('Actions/ButtonPrimary.css'), /@import '\.\.\/tokens\.css';\n\n\.figma-actions__button-primary \{/);
-  assert.match(await read('Actions/ButtonPrimary.tsx'), /className="figma-actions__button-primary"/);
-  assert.match(await read('Marketing/ButtonPrimary.css'), /\.figma-marketing__button-primary \{/);
+  assert.match(await read('Actions/ButtonPrimary.css'), /@import '\.\.\/\.\.\/tokens\.css';\n\n\.figma-sample__actions__button-primary \{/);
+  assert.match(await read('Actions/ButtonPrimary.tsx'), /className="figma-sample__actions__button-primary"/);
+  assert.match(await read('Marketing/ButtonPrimary.css'), /\.figma-sample__marketing__button-primary \{/);
   await convert(pages);
   assert.match(await read('Actions/ButtonPrimary.tsx'), /\{"A"\}/);
 });
@@ -62,13 +61,13 @@ test('skips instances that match their component, on the same page and on others
   ];
   const ids = async (name) => JSON.parse(await read(`${name}/manifest.json`)).map((entry) => entry.original_id);
   await convert(pages);
-  assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Campaign', 'tokens.css']);
+  assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Campaign']);
   assert.deepEqual(await ids('Actions'), ['2:5']);
   assert.deepEqual(await ids('Campaign'), ['8:2']);
   assert.doesNotMatch(await read('Actions/ButtonPrimary.stories.tsx'), /Instance/);
   // One page alone still finds the component on another page.
   await convert(pages, ['5:1']);
-  assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Campaign', 'tokens.css']);
+  assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Campaign']);
 });
 
 test('generates equal overrides once in the file, whichever part is converted', async (t) => {
@@ -79,7 +78,7 @@ test('generates equal overrides once in the file, whichever part is converted', 
     page('7:1', 'Campaign', [instance('8:1', '2:5', 'Changed')]),
   ];
   await convert(pages);
-  assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Marketing', 'tokens.css']);
+  assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Marketing']);
   assert.deepEqual(JSON.parse(await read('Marketing/manifest.json')).map((entry) => entry.original_id), ['6:1']);
   assert.deepEqual(JSON.parse(await read('Actions/manifest.json')).map((entry) => entry.original_id), ['2:5', '2:10']);
   await convert(pages, ['7:1']);
@@ -135,9 +134,9 @@ test('rejects unusable and duplicate page names before writing', async (t) => {
 test('drops spaces from the page directory but keeps the Figma name in Storybook', async (t) => {
   const { convert, read, root } = await sandbox(t);
   await convert([page('0:1', 'Sample', [button('2:5')]), page('5:1', ' Sample 2 ', [button('6:1')])]);
-  assert.deepEqual((await readdir(root)).sort(), ['Sample', 'Sample2', 'tokens.css']);
+  assert.deepEqual((await readdir(root)).sort(), ['Sample', 'Sample2']);
   assert.match(await read('Sample2/ButtonPrimary.stories.tsx'), /Sample\/Sample 2\/Button\/Primary/);
-  assert.match(await read('Sample2/ButtonPrimary.css'), /\.figma-sample2__button-primary \{/);
+  assert.match(await read('Sample2/ButtonPrimary.css'), /\.figma-sample__sample2__button-primary \{/);
   await assert.rejects(convert([page('5:1', 'Sample 2', [button('6:1')]), page('7:1', 'Sample2', [button('8:1')])]), /used by pages 5:1 and 7:1/);
 });
 

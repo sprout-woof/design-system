@@ -27,11 +27,11 @@ export function SelectDropdown() {
     }
     if ((event.key === 'Enter' || event.key === ' ') && open) { event.preventDefault(); setSelected(active); setOpen(false); }
   }
-  return <div ref={root} className="figma-sample__select-dropdown" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
-    <span id={id + '-label'} className="figma-sample__select-dropdown-label">{"크기"}</span>
-    <button type="button" role="combobox" aria-labelledby={id + '-label'} aria-expanded={open} aria-controls={id + '-options'} aria-activedescendant={open ? id + '-option-' + active : undefined} className="figma-sample__select-dropdown-trigger" onClick={() => { setActive(selected < 0 ? 0 : selected); setOpen(!open); }} onKeyDown={keyDown}>
+  return <div ref={root} className="figma-test__sample__select-dropdown" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+    <span id={id + '-label'} className="figma-test__sample__select-dropdown-label">{"크기"}</span>
+    <button type="button" role="combobox" aria-labelledby={id + '-label'} aria-expanded={open} aria-controls={id + '-options'} aria-activedescendant={open ? id + '-option-' + active : undefined} className="figma-test__sample__select-dropdown-trigger" onClick={() => { setActive(selected < 0 ? 0 : selected); setOpen(!open); }} onKeyDown={keyDown}>
       <span>{selected < 0 ? "크기를 선택하세요" : options[selected]}</span><span aria-hidden="true">⌄</span>
     </button>
-    {open && <div id={id + '-options'} role="listbox" aria-labelledby={id + '-label'} className="figma-sample__select-dropdown-options">{options.map((option, index) => <div key={option} id={id + '-option-' + index} role="option" aria-selected={selected === index} className={active === index ? 'active' : ''} onMouseEnter={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => { setSelected(index); setOpen(false); }}>{option}</div>)}</div>}
+    {open && <div id={id + '-options'} role="listbox" aria-labelledby={id + '-label'} className="figma-test__sample__select-dropdown-options">{options.map((option, index) => <div key={option} id={id + '-option-' + index} role="option" aria-selected={selected === index} className={active === index ? 'active' : ''} onMouseEnter={() => setActive(index)} onMouseDown={(event) => event.preventDefault()} onClick={() => { setSelected(index); setOpen(false); }}>{option}</div>)}</div>}
   </div>;
 }

@@ -44,12 +44,12 @@ export FIGMA_ACCESS_TOKEN=...
 pnpm convert:figma --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test' --out ./examples/figma
 ```
 
-노드 ID가 없는 파일 URL은 파일 전체를 변환합니다. `node-id`나 `--name 'Button/Primary'`를 지정하면 일부만 변환합니다. 프로젝트·파일·페이지 이름은 Figma에서 읽으며 따로 지정하지 않습니다. 결과는 `--out/<프로젝트>/<파일 키>/<페이지>/`에 저장하고 페이지별 manifest에 출처를 기록합니다. Figma에서 프로젝트나 페이지 이름을 바꾸면 파일 전체를 변환할 때 폴더와 Storybook 분류도 바뀝니다. Figma 토큰에는 파일 내용과 파일 메타데이터 조회 권한이 필요합니다.
+노드 ID가 없는 파일 URL은 파일 전체를 변환합니다. `node-id`나 `--name 'Button/Primary'`를 지정하면 일부만 변환합니다. 프로젝트·파일·페이지 이름은 Figma에서 읽으며 따로 지정하지 않습니다. 결과는 `--out/<프로젝트>/<파일 키>/<페이지>/`에 저장하고 페이지별 manifest에 출처를 기록합니다. 디자인 토큰은 `design-data/<프로젝트>/tokens.json`에서 읽습니다. Figma에서 프로젝트나 페이지 이름을 바꾸면 파일 전체를 변환할 때 폴더와 Storybook 분류도 바뀝니다. Figma 토큰에는 파일 내용과 파일 메타데이터 조회 권한이 필요합니다.
 
 토큰 없이 변환 로직을 확인할 때는 Figma 노드 API 응답 JSON을 입력할 수 있습니다.
 
 ```bash
-pnpm convert:figma --input test/fixtures/button-node.json --out ./generated
+pnpm convert:figma --input test/fixtures/button-node.json --tokens design-data/test/tokens.json --out ./generated
 pnpm test
 ```
 
@@ -86,10 +86,37 @@ Storybook 상단의 **Figma 동기화** 버튼은 GitHub Actions의 [`Figma sync
 
 Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저장소 쓰기 권한이 없습니다. PR을 만드는 작업에는 Figma 토큰이 없습니다.
 
-[`figma-sync.config.json`](./figma-sync.config.json)에 적은 Figma 파일의 모든 페이지와 컴포넌트를 동기화합니다. 새 컴포넌트는 추가되고 Figma에서 지운 컴포넌트는 제거됩니다. `strict`에 적은 컴포넌트는 색·간격·반경이 등록된 Variable에 연결되지 않으면 중단합니다. 로컬에서 PR 없이 결과만 보려면 `pnpm sync:figma`를 실행합니다. `src/`의 수동 작성 컴포넌트와 CSS는 대상이 아닙니다.
+[`figma-sync.config.json`](./figma-sync.config.json)의 `files`에 적은 Figma 파일마다 모든 페이지와 컴포넌트를 동기화하고, 변경을 PR 하나로 올립니다. 새 컴포넌트는 추가되고 Figma에서 지운 컴포넌트는 제거됩니다. `strict`에 적은 컴포넌트는 색·간격·반경이 등록된 Variable에 연결되지 않으면 중단합니다. 로컬에서 PR 없이 결과만 보려면 `pnpm sync:figma`를 실행합니다. `src/`의 수동 작성 컴포넌트와 CSS는 대상이 아닙니다.
+
+### 프로젝트 추가
+
+1. `figma-sync.config.json`의 `files`에 Figma 파일 키를 추가합니다. 파일 키는 파일 주소에서 `figma.com/design/` 바로 뒤에 있는 값입니다. `FIGMA_ACCESS_TOKEN`의 계정이 그 파일을 볼 수 있어야 합니다.
+
+   ```json
+   {
+     "out": "examples/figma",
+     "files": [
+       { "fileKey": "o87CApWHofYXTisObUnH6X", "strict": ["Button/Primary"] },
+       { "fileKey": "새_파일_키" }
+     ]
+   }
+   ```
+
+2. `main`에 병합한 뒤 **Figma 동기화**를 누릅니다. 프로젝트 이름은 Figma에서 읽어 폴더·Storybook·CSS 이름에 사용합니다.
+3. 색과 간격을 토큰으로 쓰려면 `design-data/<프로젝트>/tokens.json`을 만들고, 동기화 PR의 **등록되지 않은 Variable** 목록을 보고 이름을 붙입니다. 토큰 하나는 한 줄로 적습니다. 등록하기 전에는 `#2563EB` 같은 값이 그대로 들어갑니다.
+
+   ```json
+   {
+     "color": {
+       "primary": { "$type": "color", "$value": "#2563EB", "$extensions": { "figma": { "fileKey": "새_파일_키", "variableId": "VariableID:4:3" } } }
+     }
+   }
+   ```
+
+토큰과 CSS 이름은 프로젝트마다 따로 관리하므로 이름이나 Variable ID가 같아도 섞이지 않습니다. 같은 프로젝트의 파일들은 토큰 파일을 함께 씁니다. `files`에서 파일을 빼도 이미 생성된 폴더는 지우지 않으므로 필요 없으면 직접 삭제합니다.
 
 ## Variable 연결 샘플
 
-[Figma `Button/Primary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)와 [Figma `Button/Secondary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2)의 배경·텍스트 색, 간격·패딩, 반경을 `Core` 컬렉션의 Variable에 연결했습니다. [토큰 정의](./design-data/tokens.json)는 각 Variable ID와 값을 기록합니다. 실제 Figma API 응답을 변환한 [Primary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.tsx), [Secondary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonSecondary.tsx), [토큰 CSS](./examples/figma/test/o87CApWHofYXTisObUnH6X/tokens.css)를 함께 볼 수 있습니다.
+[Figma `Button/Primary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)와 [Figma `Button/Secondary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2)의 배경·텍스트 색, 간격·패딩, 반경을 `Core` 컬렉션의 Variable에 연결했습니다. [토큰 정의](./design-data/test/tokens.json)는 각 Variable ID와 값을 기록합니다. 실제 Figma API 응답을 변환한 [Primary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.tsx), [Secondary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonSecondary.tsx), [토큰 CSS](./examples/figma/test/tokens.css)를 함께 볼 수 있습니다.
 
-변환기는 노드의 `boundVariables` ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. Variables API 전체 조회는 Figma 요금제에 따라 제한되므로, 동기화는 레이어에 연결된 Variable ID와 실제 값을 읽어 이미 등록된 토큰의 값만 갱신합니다. 새 Variable은 이름을 알 수 없어 PR 본문에 알리고, 토큰 이름은 `design-data/tokens.json`에 직접 등록합니다.
+변환기는 노드의 `boundVariables` ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. Variables API 전체 조회는 Figma 요금제에 따라 제한되므로, 동기화는 레이어에 연결된 Variable ID와 실제 값을 읽어 이미 등록된 토큰의 값만 갱신합니다. 새 Variable은 이름을 알 수 없어 PR 본문에 알리고, 토큰 이름은 `design-data/<프로젝트>/tokens.json`에 직접 등록합니다.

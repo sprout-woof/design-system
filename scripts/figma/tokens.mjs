@@ -15,7 +15,11 @@ export function fillColor(node, variables) {
   return (id && variables.get(id)) || solidColor(fill);
 }
 
-export function tokenVariables(tokens) {
+/**
+ * CSS declarations of a project's tokens, and the CSS variable for each Figma Variable of one file.
+ * Variable IDs are only unique inside a file, so tokens of the project's other files are not matched.
+ */
+export function tokenVariables(tokens, { prefix = 'sprout', fileKey = null } = {}) {
   const variables = new Map();
   const declarations = [];
   function walk(value, path = []) {
@@ -23,10 +27,10 @@ export function tokenVariables(tokens) {
       if (key.startsWith('$')) continue;
       const next = [...path, key];
       if (entry.$type && entry.$value) {
-        const cssName = `--sprout-${next.join('-')}`;
+        const cssName = `--${prefix}__${next.join('-')}`;
         declarations.push(`  ${cssName}: ${entry.$value};`);
-        const id = entry.$extensions?.figma?.variableId;
-        if (id) variables.set(id, `var(${cssName})`);
+        const figma = entry.$extensions?.figma;
+        if (figma?.variableId && (!fileKey || figma.fileKey === fileKey)) variables.set(figma.variableId, `var(${cssName})`);
       } else if (entry && typeof entry === 'object') walk(entry, next);
     }
   }
@@ -35,12 +39,15 @@ export function tokenVariables(tokens) {
 }
 
 /** List tokens that name a Figma Variable. */
-function linkedTokens(tokens, path = []) {
+export function linkedTokens(tokens, path = []) {
   return Object.entries(tokens).flatMap(([key, entry]) => {
     if (key.startsWith('$') || !entry || typeof entry !== 'object') return [];
     if (!entry.$type) return linkedTokens(entry, [...path, key]);
-    const variableId = entry.$extensions?.figma?.variableId;
-    return variableId ? [{ name: [...path, key].join('.'), variableId, type: entry.$type, value: entry.$value }] : [];
+    const { variableId, fileKey } = entry.$extensions?.figma ?? {};
+    if (!variableId) return [];
+    const name = [...path, key].join('.');
+    if (!fileKey) throw new Error(`Token ${name} (${variableId}) needs figma.fileKey, because Variable IDs are only unique inside one file`);
+    return [{ name, variableId, fileKey, type: entry.$type, value: entry.$value }];
   });
 }
 
@@ -75,10 +82,10 @@ function observedVariables(root) {
   return observed;
 }
 
-/** Compare tokens with the values that Figma layers currently resolve to. */
-export function compareTokens(tokens, root) {
+/** Compare the tokens of one Figma file with the values that its layers currently resolve to. */
+export function compareTokens(tokens, root, fileKey) {
   const observed = observedVariables(root);
-  const linked = linkedTokens(tokens);
+  const linked = linkedTokens(tokens).filter((token) => token.fileKey === fileKey);
   const changes = [];
   const unused = [];
   for (const token of linked) {
@@ -98,9 +105,9 @@ export function compareTokens(tokens, root) {
 /** Replace values in the token file's text so its formatting and order stay as written. */
 export function updateTokenSource(source, changes) {
   let next = source;
-  for (const { name, variableId, value, next: replacement } of changes) {
+  for (const { name, fileKey, variableId, value, next: replacement } of changes) {
     const lines = next.split('\n');
-    const matches = lines.flatMap((line, index) => line.includes(`"${variableId}"`) && line.includes(`"$value": "${value}"`) ? [index] : []);
+    const matches = lines.flatMap((line, index) => line.includes(`"${variableId}"`) && line.includes(`"${fileKey}"`) && line.includes(`"$value": "${value}"`) ? [index] : []);
     if (matches.length !== 1) throw new Error(`Cannot locate token ${name} on one line of tokens.json`);
     lines[matches[0]] = lines[matches[0]].replace(`"$value": "${value}"`, `"$value": "${replacement}"`);
     next = lines.join('\n');
