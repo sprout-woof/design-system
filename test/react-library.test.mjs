@@ -63,3 +63,12 @@ test('writes and installs nothing when a component cannot be used', async (t) =>
   assert.deepEqual(installed, []);
   await assert.rejects(file('ui/link.tsx'), /ENOENT/);
 });
+
+test('every component links to its docs, and to an example when the site has one', async (t) => {
+  const { options } = await workspace(t);
+  const list = await listComponents({ ...options, read: async () => [{ name: 'dialog' }, { name: 'sidebar' }] });
+  assert.deepEqual(list.map(({ docs, preview }) => [docs, preview]), [
+    ['https://ui.shadcn.com/docs/components/radix/dialog', 'https://ui.shadcn.com/view/new-york-v4/dialog-demo'],
+    ['https://ui.shadcn.com/docs/components/radix/sidebar', null],
+  ]);
+});

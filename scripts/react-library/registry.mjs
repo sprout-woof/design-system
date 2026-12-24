@@ -1,8 +1,16 @@
-const REGISTRY = 'https://ui.shadcn.com/r';
+const SITE = 'https://ui.shadcn.com';
+const REGISTRY = `${SITE}/r`;
 export const STYLE = 'new-york-v4';
 
 // Listed by the registry, but without a component or an example in this style.
 export const UNAVAILABLE = new Set(['attachment', 'bubble', 'chart', 'code-block', 'direction', 'form', 'marker', 'message', 'message-scroller', 'questionnaire', 'toast', 'trace']);
+
+// Its example can be added, but the site has no page that shows only the example.
+const NO_PREVIEW = new Set(['sidebar']);
+
+export const docsUrl = (name) => `${SITE}/docs/components/radix/${name}`;
+/** A page with only the example, in the style that is added. null when there is none. */
+export const previewUrl = (name) => NO_PREVIEW.has(name) ? null : `${SITE}/view/${STYLE}/${name}-demo`;
 
 /** Read one JSON file of the shadcn/ui registry. */
 export async function readRegistry(path) {
