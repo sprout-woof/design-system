@@ -16,7 +16,8 @@ const UNAVAILABLE = new Set(['attachment', 'bubble', 'chart', 'code-block', 'dir
 
 // What an example expects its app to provide when it uses the component.
 const PROVIDERS = {
-  sonner: { name: 'Toaster', wrap: (story) => `<>${story}<Toaster /></>` },
+  // On the page itself, because the preview box in Docs would cut the toast off.
+  sonner: { name: 'Toaster', wrap: (story) => `<>${story}{createPortal(<Toaster />, document.body)}</>`, setup: "import { createPortal } from 'react-dom';\n" },
   tooltip: { name: 'TooltipProvider', wrap: (story) => `<TooltipProvider>${story}</TooltipProvider>` },
 };
 
@@ -50,7 +51,7 @@ function story(name, used) {
   const providers = Object.keys(PROVIDERS).filter((provider) => used.has(provider));
   const element = providers.reduce((inner, provider) => PROVIDERS[provider].wrap(inner), '<Demo />');
   return `import type { Meta, StoryObj } from '@storybook/react-vite';
-import Demo from './demos/${name}';
+${providers.map((provider) => PROVIDERS[provider].setup ?? '').join('')}import Demo from './demos/${name}';
 import { withTheme } from './theme';
 ${providers.map((provider) => `import { ${PROVIDERS[provider].name} } from './ui/${provider}';\n`).join('')}
 const meta = {
