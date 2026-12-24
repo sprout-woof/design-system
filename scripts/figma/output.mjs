@@ -6,11 +6,13 @@ import { pageForNode, storyOutputs, storySource } from './source.mjs';
 
 const FULL_FILE = 'convert the full Figma file';
 
+/** Figma names a duplicated page "Sample 2", so drop spaces: Sample2. */
 export function pageDirectory(page) {
-  if (!/^[A-Z][A-Za-z0-9]*$/.test(page.name)) {
-    throw new Error(`Invalid Figma page name "${page.name}" (${page.id}). Rename the page in Figma to one PascalCase word such as Actions.`);
+  const directory = page.name.replace(/\s+/g, '');
+  if (!/^[A-Z][A-Za-z0-9]*$/.test(directory)) {
+    throw new Error(`Invalid Figma page name "${page.name}" (${page.id}). Rename the page in Figma to start with a capital letter and use only letters, digits, and spaces, such as Actions.`);
   }
-  return page.name;
+  return directory;
 }
 
 /** Prefix generated classes with the page so equal component names on two pages can share a screen. */

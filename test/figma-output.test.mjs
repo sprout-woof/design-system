@@ -65,7 +65,8 @@ test('imports a component reused from another page even when this page has the s
 });
 
 test('rejects unusable and duplicate page names before writing', async (t) => {
-  assert.throws(() => pageDirectory({ id: '0:1', name: 'Page 1' }), /"Page 1" \(0:1\)/);
+  assert.throws(() => pageDirectory({ id: '0:1', name: 'page 1' }), /"page 1" \(0:1\)/);
+  assert.throws(() => pageDirectory({ id: '0:1', name: ' ' }), /Invalid Figma page name/);
   assert.throws(() => pageDirectory({ id: '0:1', name: '../Actions' }), /Invalid Figma page name/);
   const { convert, root, read } = await sandbox(t);
   const pages = [page('0:1', 'Actions', [button('2:5', 'Button/Primary', 'A')]), page('5:1', 'Actions', [button('6:1', 'Button/Primary', 'B')])];
@@ -74,6 +75,15 @@ test('rejects unusable and duplicate page names before writing', async (t) => {
   await convert(pages, ['0:1']);
   await assert.rejects(convert(pages, ['5:1']), /used by pages 0:1 and 5:1/);
   assert.match(await read('Actions/ButtonPrimary.tsx'), /\{"A"\}/);
+});
+
+test('drops spaces from the page directory but keeps the Figma name in Storybook', async (t) => {
+  const { convert, read, root } = await sandbox(t);
+  await convert([page('0:1', 'Sample', [button('2:5')]), page('5:1', ' Sample 2 ', [button('6:1')])]);
+  assert.deepEqual((await readdir(root)).sort(), ['Sample', 'Sample2', 'tokens.css']);
+  assert.match(await read('Sample2/ButtonPrimary.stories.tsx'), /Sample\/Sample 2\/Button\/Primary/);
+  assert.match(await read('Sample2/ButtonPrimary.css'), /\.figma-sample2__button-primary \{/);
+  await assert.rejects(convert([page('5:1', 'Sample 2', [button('6:1')]), page('7:1', 'Sample2', [button('8:1')])]), /used by pages 5:1 and 7:1/);
 });
 
 test('moves output when a page is renamed and keeps files it did not generate', async (t) => {
