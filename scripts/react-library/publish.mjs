@@ -31,7 +31,7 @@ export async function publishLibrary({ repository, root = ROOT, gh = runGh }) {
     if (!patch) return null;
     const manifest = async (revision) => JSON.parse(await git('show', `${revision}:package.json`));
     const [before, after] = await Promise.all([manifest(base), manifest('')]);
-    const rest = ({ devDependencies, ...others }) => JSON.stringify(others);
+    const rest = ({ dependencies, ...others }) => JSON.stringify(others);
     if (rest(before) !== rest(after)) throw new Error('package.json에 React 컴포넌트와 관계없는 변경이 있습니다. 따로 올리거나 되돌린 뒤 다시 시도하세요.');
 
     await git('read-tree', main);

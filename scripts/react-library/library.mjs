@@ -20,7 +20,7 @@ function packages(source) {
     .filter((path) => !path.startsWith('.')).map((path) => path.split('/').slice(0, path.startsWith('@') ? 2 : 1).join('/'));
 }
 
-const installPackages = (root) => (specs) => run('pnpm', ['add', '--save-dev', ...specs], { cwd: root });
+const installPackages = (root) => (specs) => run('pnpm', ['add', ...specs], { cwd: root });
 
 /**
  * Copy components, what they use, and their examples into examples/react, and install the npm packages they import.
