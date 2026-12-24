@@ -19,10 +19,10 @@ jobs:
     outputs:
       changed: ${{ steps.sync.outputs.changed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       # The converter only uses Node built-ins, so no packages are installed next to the token.
@@ -37,7 +37,7 @@ jobs:
           git add --all -- design-data examples
           git diff --cached --binary > "$RUNNER_TEMP/figma-sync/changes.patch"
       - if: ${{ steps.sync.outputs.changed == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: figma-sync
           path: ${{ runner.temp }}/figma-sync
@@ -54,15 +54,15 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: figma-sync
           path: ${{ runner.temp }}/figma-sync
       - run: git apply --index --include='design-data/*' --include='examples/*' "$RUNNER_TEMP/figma-sync/changes.patch"
-      - uses: actions/github-script@v8
+      - uses: actions/github-script@v9
         with:
           script: |
             const { pathToFileURL } = require('node:url');
