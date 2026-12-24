@@ -2,7 +2,6 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { VisibilityExample } from './VisibilityExample';
-import { VisibilityExampleInstance4919 } from './VisibilityExampleInstance4919';
 
 const meta = {
   title: "test/Sample/Visibility/Example",
@@ -23,10 +22,4 @@ export const Original: Story = {
     await userEvent.click(button1);
     await expect(canvasElement.querySelector("[data-figma-node-id=\"46:19\"]")).not.toBeNull();
   },
-};
-
-export const Instance4919: Story = {
-  name: "Instance 49-19",
-  render: () => <VisibilityExampleInstance4919 />,
-  parameters: { docs: { description: { story: "Figma instance: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=49-19. Source component: 45:17. Overridden fields: none." } } },
 };

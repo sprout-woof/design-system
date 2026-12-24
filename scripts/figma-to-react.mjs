@@ -8,7 +8,8 @@ import { hasNode, parseFigmaUrl, selectNodes } from './figma/nodes.mjs';
 import { convertNode } from './figma/react.mjs';
 import { tokenVariables } from './figma/tokens.mjs';
 import { tokenIssues } from './figma/validation.mjs';
-import { assertUniqueNames, manifestEntry, markReused, writePages } from './figma/output.mjs';
+import { assertUniqueNames, manifestEntry, writePages } from './figma/output.mjs';
+import { markDuplicates } from './figma/reuse.mjs';
 
 function options(args) {
   const result = {};
@@ -29,15 +30,9 @@ function options(args) {
 async function loadPayload(args, figma) {
   if (args.input) return { payload: JSON.parse(await readFile(resolve(args.input), 'utf8')), staleId: false };
   const token = figmaToken();
-  const endpoint = figma.nodeId
-    ? `https://api.figma.com/v1/files/${figma.fileKey}?ids=${encodeURIComponent(figma.nodeId)}`
-    : `https://api.figma.com/v1/files/${figma.fileKey}`;
-  let payload = await fetchFigmaNode(endpoint, token);
-  let staleId = false;
-  if (figma.nodeId && !hasNode(payload, figma.nodeId)) {
-    staleId = true;
-    payload = await fetchFigmaNode(`https://api.figma.com/v1/files/${figma.fileKey}`, token);
-  }
+  // Read the whole file even for one node, because an instance may come from a component on another page.
+  const payload = await fetchFigmaNode(`https://api.figma.com/v1/files/${figma.fileKey}`, token);
+  const staleId = Boolean(figma.nodeId && !hasNode(payload, figma.nodeId));
   const metadata = await fetchFigmaNode(`https://api.figma.com/v1/files/${figma.fileKey}/meta`, token);
   return { payload, staleId, metadata: metadata.file };
 }
@@ -88,19 +83,19 @@ export async function convertPayload({ payload, staleId = false, metadata = null
     });
   } else {
     assertUniqueNames(results);
-    markReused(results, tokenOutput.variables, sourceFileKey);
+    markDuplicates(results, payload, tokenOutput.variables, sourceFileKey);
     await mkdir(directory, { recursive: true });
-    await Promise.all(results.flatMap(({ name, reuseName, tsx, css }) => [[`${name}.tsx`, tsx], [`${name}.css`, css]]
-      .map(([file, content]) => reuseName ? rm(resolve(directory, file), { force: true }) : writeFile(resolve(directory, file), content))));
+    await Promise.all(results.flatMap(({ name, duplicateOf, tsx, css }) => [[`${name}.tsx`, tsx], [`${name}.css`, css]]
+      .map(([file, content]) => duplicateOf ? rm(resolve(directory, file), { force: true }) : writeFile(resolve(directory, file), content))));
     await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
-    await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.map((result) => manifestEntry(result, sourceFileKey)), null, 2) + '\n');
+    await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.filter(({ duplicateOf }) => !duplicateOf).map((result) => manifestEntry(result, sourceFileKey)), null, 2) + '\n');
   }
-  for (const { node, name, reuseName, directory: page } of results) {
-    console.log(reuseName
-      ? `Reused ${reuseName} for ${node.type} ${node.id}`
+  for (const { node, name, duplicateOf, directory: page } of results) {
+    console.log(duplicateOf
+      ? `Skipped ${node.name} ${node.id}: same as ${duplicateOf}`
       : `Generated ${page ?? basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
   }
-  return nodes;
+  return results.filter(({ duplicateOf }) => !duplicateOf).map(({ node }) => node);
 }
 
 async function main() {

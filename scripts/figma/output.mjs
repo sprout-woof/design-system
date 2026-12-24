@@ -1,7 +1,7 @@
 import { access, mkdir, readFile, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
-import { dirname, posix, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { reactName } from '../component-names.mjs';
-import { canReuseComponent } from './reuse.mjs';
+import { markDuplicates } from './reuse.mjs';
 import { pageForNode, storyOutputs, storySource } from './source.mjs';
 
 const FULL_FILE = 'convert the full Figma file';
@@ -35,19 +35,16 @@ function assertUniquePages(pages) {
   }
 }
 
-const componentFile = ({ directory, entry }) => posix.join(directory, entry.output);
 const storyFile = ({ directory, entry }) => `${directory}/${reactName(entry.name)}.stories.tsx`;
-const ownsComponent = ({ entry }) => !entry.reused_component_id;
 
 function generatedFiles(records) {
   const files = new Set();
   for (const record of records) {
     files.add(storyFile(record));
     files.add(`${record.directory}/manifest.json`);
-    if (!ownsComponent(record)) continue;
     if (!/^[A-Za-z0-9]+\.tsx$/.test(record.entry.output)) throw new Error(`Unexpected output "${record.entry.output}" in ${record.directory}/manifest.json`);
-    files.add(componentFile(record));
-    files.add(componentFile(record).replace(/\.tsx$/, '.css'));
+    files.add(`${record.directory}/${record.entry.output}`);
+    files.add(`${record.directory}/${record.entry.output.replace(/\.tsx$/, '.css')}`);
   }
   return files;
 }
@@ -55,9 +52,10 @@ function generatedFiles(records) {
 /**
  * Combine this conversion with earlier page manifests. Records are { directory, entry }.
  * completePages is 'all' for a full file, or the IDs of pages converted in full.
+ * skipped holds the IDs of converted instances that need no output.
  */
-export function planOutput(previous, incoming, completePages) {
-  const selected = new Set(incoming.map(({ entry }) => entry.original_id));
+export function planOutput(previous, incoming, completePages, skipped = []) {
+  const selected = new Set([...incoming.map(({ entry }) => entry.original_id), ...skipped]);
   const retained = completePages === 'all' ? [] : previous.filter(({ entry }) =>
     !selected.has(entry.original_id) && !completePages.has(entry.page_id));
   const directories = new Map(incoming.map(({ directory, entry }) => [entry.page_id, directory]));
@@ -70,14 +68,10 @@ export function planOutput(previous, incoming, completePages) {
   const records = [...retained, ...incoming];
   assertUniquePages(records.map(({ directory, entry }) => ({ id: entry.page_id, directory })));
 
-  const incomingStories = new Set(incoming.map(storyFile));
-  if (retained.some((record) => incomingStories.has(storyFile(record)))) {
+  const kept = new Set(retained);
+  const changedStories = new Set([...incoming, ...previous.filter((record) => !kept.has(record))].map(storyFile));
+  if (retained.some((record) => changedStories.has(storyFile(record)))) {
     throw new Error('Partial conversion would overwrite another preview in the same story; convert the full Figma page or file');
-  }
-  const owned = new Set(records.filter(ownsComponent).map(componentFile));
-  const dangling = retained.find((record) => !owned.has(componentFile(record)));
-  if (dangling) {
-    throw new Error(`${dangling.directory}/${dangling.entry.name} (${dangling.entry.original_id}) still imports ${componentFile(dangling)}, which this conversion moves or removes; ${FULL_FILE}`);
   }
   const files = generatedFiles(records);
   return { records, obsolete: [...generatedFiles(previous)].filter((file) => !files.has(file)) };
@@ -130,18 +124,6 @@ async function assertPagesFreeInProject(project, fileKey, directories) {
   }
 }
 
-/** Mark instances that render the same as their source component. */
-export function markReused(results, variables, fileKey) {
-  const components = new Map(results.filter(({ node }) => node.type === 'COMPONENT').map((result) => [result.node.id, result]));
-  for (const result of results) {
-    const component = components.get(result.node.componentId);
-    if (component && canReuseComponent(result.node, component.node, variables, fileKey)) {
-      result.reuseName = component.name;
-      result.reuseDirectory = component.directory;
-    }
-  }
-}
-
 export function assertUniqueNames(results) {
   const names = results.map(({ directory = '', name }) => `${directory}/${name}`);
   if (new Set(names).size !== names.length) {
@@ -149,20 +131,18 @@ export function assertUniqueNames(results) {
   }
 }
 
-export function manifestEntry({ node, name, reuseName, directory, reuseDirectory }, fileKey, source = {}) {
-  const output = `${reuseName ?? name}.tsx`;
+export function manifestEntry({ node, name }, fileKey, source = {}) {
   return {
     original_id: node.id,
     ...(node.type === 'INSTANCE' ? {
       component_original_id: node.componentId,
       overridden_fields: [...new Set((node.overrides ?? []).flatMap((override) => override.overriddenFields ?? []))],
-      ...(reuseName ? { reused_component_id: node.componentId } : {}),
     } : {}),
     ...source,
     ...(fileKey ? { source_url: `https://www.figma.com/design/${fileKey}/?node-id=${node.id.replace(':', '-')}` } : {}),
     type: node.type,
     name: node.name,
-    output: reuseName && reuseDirectory !== directory ? `../${reuseDirectory}/${output}` : output,
+    output: `${name}.tsx`,
   };
 }
 
@@ -174,16 +154,17 @@ export async function writePages({ out, projectDirectory, payload, results, vari
   }
   assertUniquePages(results.map(({ page, directory }) => ({ id: page.id, directory })));
   assertUniqueNames(results);
-  markReused(results, variables, fileKey);
+  markDuplicates(results, payload, variables, fileKey);
+  const generated = results.filter(({ duplicateOf }) => !duplicateOf);
 
   const groups = new Map();
-  for (const result of results) {
+  for (const result of generated) {
     const key = `${result.page.id}/${result.node.name}`;
     if (!groups.has(key)) groups.set(key, { page: result.page, directory: result.directory, entries: [] });
     groups.get(key).entries.push(result);
   }
   const stories = storyOutputs([...groups.values()]);
-  const incoming = results.map((result) => ({
+  const incoming = generated.map((result) => ({
     directory: result.directory,
     entry: manifestEntry(result, fileKey, {
       project_name: projectName, file_key: fileKey, file_name: fileName, page_id: result.page.id, page_name: result.page.name,
@@ -194,12 +175,13 @@ export async function writePages({ out, projectDirectory, payload, results, vari
   if (oldRoot !== root && completePages !== 'all') {
     throw new Error(`The Figma project of this file was renamed to "${projectName}"; ${FULL_FILE}`);
   }
-  const { records, obsolete } = planOutput(await readManifests(oldRoot), incoming, completePages);
+  const { records, obsolete } = planOutput(await readManifests(oldRoot), incoming, completePages,
+    results.filter(({ duplicateOf }) => duplicateOf).map(({ node }) => node.id));
   const directories = new Set(records.map((record) => record.directory));
   await assertPagesFreeInProject(resolve(out, projectDirectory), fileKey, directories);
 
   const files = new Map([['tokens.css', tokensCss]]);
-  for (const result of results.filter(({ reuseName }) => !reuseName)) {
+  for (const result of generated) {
     const { name, tsx, css } = scopeToPage(result, result.directory);
     files.set(`${result.directory}/${name}.tsx`, tsx);
     files.set(`${result.directory}/${name}.css`, css);

@@ -20,9 +20,3 @@ export const Original: Story = {
     input.blur();
   },
 };
-
-export const Instance183: Story = {
-  name: "Instance 18-3",
-  render: () => <TextInputDefault />,
-  parameters: { docs: { description: { story: "Figma instance: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=18-3. Source component: 17:2. Overridden fields: none. Reuses the source React component." } } },
-};

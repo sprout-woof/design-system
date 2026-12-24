@@ -20,9 +20,3 @@ export const Original: Story = {
     select.blur();
   },
 };
-
-export const Instance1810: Story = {
-  name: "Instance 18-10",
-  render: () => <SelectNative />,
-  parameters: { docs: { description: { story: "Figma instance: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=18-10. Source component: 17:9. Overridden fields: none. Reuses the source React component." } } },
-};

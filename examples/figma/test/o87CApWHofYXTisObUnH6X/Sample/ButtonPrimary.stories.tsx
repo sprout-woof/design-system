@@ -18,18 +18,6 @@ export const Original: Story = {
   },
 };
 
-export const Instance1918: Story = {
-  name: "Instance 19-18",
-  render: () => <ButtonPrimary />,
-  parameters: { docs: { description: { story: "Figma instance: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=19-18. Source component: 2:5. Overridden fields: none. Reuses the source React component." } } },
-};
-
-export const Instance2915: Story = {
-  name: "Instance 29-15",
-  render: () => <ButtonPrimary />,
-  parameters: { docs: { description: { story: "Figma instance: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=29-15. Source component: 2:5. Overridden fields: none. Reuses the source React component." } } },
-};
-
 export const Instance2917: Story = {
   name: "Instance 29-17",
   render: () => <ButtonPrimaryInstance2917 />,

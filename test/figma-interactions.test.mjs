@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convertNode } from '../scripts/figma/react.mjs';
+import { renderKey } from '../scripts/figma/reuse.mjs';
 import { storySource } from '../scripts/figma/source.mjs';
 
 function sample() {
@@ -39,6 +40,16 @@ test('converts Figma click actions and visibility binding into working React sta
   assert.match(story, /await userEvent\.click\(button0\)/);
   assert.match(story, /\.toBeNull\(\)/);
   assert.match(story, /\.not\.toBeNull\(\)/);
+});
+
+test('an unchanged interactive instance matches its component despite its own layer IDs', () => {
+  const component = sample();
+  const instance = { ...structuredClone(component), id: '49:19', type: 'INSTANCE', componentId: component.id };
+  const prefix = (node) => { for (const child of node.children ?? []) { child.id = `I49:19;${child.id}`; prefix(child); } };
+  prefix(instance);
+  assert.equal(renderKey(instance, new Map(), 'file123'), renderKey(component, new Map(), 'file123'));
+  instance.children[0].interactions[0].actions[0].variableValue.value = true;
+  assert.notEqual(renderKey(instance, new Map(), 'file123'), renderKey(component, new Map(), 'file123'));
 });
 
 test('rejects interactions that cannot be translated to visibility state', () => {
