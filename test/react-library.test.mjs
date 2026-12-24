@@ -265,11 +265,14 @@ test('only people who can write to the repository get a pull request from an iss
   const calls = [];
   const exec = { getExecOutput: async (_, args) => { calls.push(args.join(' ')); return { stdout: args.includes('--name-only') ? 'examples/react/projects/shop/theme.json\n' : '' }; } };
   const comments = [];
+  const started = [];
   const github = { rest: {
+    actions: { createWorkflowDispatch: async ({ workflow_id, ref }) => started.push(`${workflow_id} ${ref}`) },
     issues: { createComment: async ({ body }) => comments.push(body) },
     pulls: { list: async () => ({ data: [] }), create: async (pull) => { assert.match(pull.body, /Closes #7/); assert.equal(pull.head, '7-react-changes'); return { data: { number: 8, html_url: 'pull' } }; } },
   } };
   assert.equal(await publishRequest({ github, context, exec }), 'pull');
   assert.ok(calls.includes('push --force origin HEAD:refs/heads/7-react-changes'));
+  assert.deepEqual(started, ['validate.yml 7-react-changes']);
   assert.match(comments[0], /#8/);
 });

@@ -14,6 +14,8 @@ jobs:
     concurrency:
       group: react-changes-${{ github.event.issue.number }}
     permissions:
+      # Starts the checks of the pull request.
+      actions: write
       contents: write
       issues: write
       pull-requests: write

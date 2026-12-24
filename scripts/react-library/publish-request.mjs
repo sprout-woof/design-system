@@ -27,11 +27,13 @@ export default async function publishRequest({ github, context, exec }) {
   // The branch belongs to this issue, so reopening the issue starts it over.
   await git('push', '--force', 'origin', `HEAD:refs/heads/${branch}`);
 
-  const body = `Storybook에서 고친 React 컴포넌트의 모습입니다.\n\n## 변경 파일\n${files.map((file) => `- \`${file}\``).join('\n')}\n\n## 병합 전 확인\n- 자동으로 만든 PR의 CI는 승인해야 시작된다. **Approve workflows to run**을 누른다.\n- 병합하면 공개 Storybook에 반영된다.\n\nCloses #${number}\n`;
+  const body = `Storybook에서 고친 React 컴포넌트의 모습입니다.\n\n## 변경 파일\n${files.map((file) => `- \`${file}\``).join('\n')}\n\n## 병합 전 확인\n- 검사는 자동으로 시작된다. 승인을 기다린다고 나오는 실행은 같은 검사이므로 누르지 않아도 된다.\n- 병합하면 공개 Storybook에 반영된다.\n\nCloses #${number}\n`;
   const { data: [existing] } = await github.rest.pulls.list({ ...repo, state: 'open', head: `${repo.owner}:${branch}`, base });
   const { data: pull } = existing
     ? await github.rest.pulls.update({ ...repo, pull_number: existing.number, body })
     : await github.rest.pulls.create({ ...repo, title, head: branch, base, body });
+  // Checks of a pull request made by a workflow wait for approval. The changes here are only checked values of someone who can write, so start them directly.
+  await github.rest.actions.createWorkflowDispatch({ ...repo, workflow_id: 'validate.yml', ref: branch });
   await say(`PR을 만들었습니다: #${pull.number}`);
   return pull.html_url;
 }

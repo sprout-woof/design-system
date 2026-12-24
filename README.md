@@ -40,7 +40,7 @@ pnpm react:add accordion tabs  # 추가
 - 수정 패널의 `인스턴스 추가`로 `Original` 옆에 이름 붙은 인스턴스를 만듭니다. `Original`과 다른 값만 `<컴포넌트>/instances/<번호>.json`에 저장하므로, 나머지는 `Original`을 바꾸면 함께 바뀝니다.
 - 글꼴은 이름만 저장합니다. 보는 컴퓨터에 없는 글꼴은 기본 글꼴로 보입니다.
 
-배포된 Storybook에서도 같은 방법으로 고칩니다. 바꾼 내용은 그 브라우저에만 남아 있다가, `GitHub에 저장`을 누르면 내용이 채워진 GitHub 이슈 화면이 열립니다. 제출하면 [`React changes`](./.github/workflows/react-changes.yml)가 PR을 만들고, 병합하면 사이트에 반영됩니다. 사이트에는 토큰이 없고, 저장소 쓰기 권한이 있는 사람의 이슈만 처리합니다. 컴포넌트 추가는 로컬에서만 됩니다.
+배포된 Storybook에서도 같은 방법으로 고칩니다. 바꾼 내용은 그 브라우저에만 남아 있다가, `GitHub에 저장`을 누르면 내용이 채워진 GitHub 이슈 화면이 열립니다. 제출하면 [`React changes`](./.github/workflows/react-changes.yml)가 PR을 만들고 검사를 시작하며, 병합하면 사이트에 반영됩니다. 사이트에는 토큰이 없고, 저장소 쓰기 권한이 있는 사람의 이슈만 처리합니다. 컴포넌트 추가는 로컬에서만 됩니다.
 
 로컬 Storybook의 `공개 저장소에 PR 올리기`는 `examples/react`와 필요한 패키지 변경만 PR로 만들고, 지금 브랜치와 작업 파일은 그대로 둡니다. 로컬 `gh` 로그인을 사용합니다. `main`에서 작업하다 올렸다면 병합 후 아래처럼 받습니다.
 
