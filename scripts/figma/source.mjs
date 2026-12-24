@@ -65,7 +65,7 @@ function semanticPlay(node) {
 }
 
 /** The callback that a control reports changes through, checked in its story. */
-function callback(node) {
+export function callback(node) {
   if (['RadioGroup/Default', 'Select/Dropdown'].includes(node.name)) return 'onValueChange';
   if (['TextInput/Default', 'Checkbox/Default', 'Select/Native'].includes(node.name)) return 'onChange';
   return /^Button(?:$|\/)/.test(node.name) ? 'onClick' : null;

@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { reactName } from '../component-names.mjs';
 import { projectDirectory, projectPrefix } from './projects.mjs';
 import { ownsFiles, resolveInstances } from './reuse.mjs';
-import { pageForNode, storyOutputs, storySource } from './source.mjs';
+import { callback, pageForNode, storyOutputs, storySource } from './source.mjs';
 
 const FULL_FILE = 'convert the full Figma file';
 
@@ -136,7 +136,7 @@ export function assertUniqueNames(results) {
 
 export const overriddenFields = (node) => [...new Set((node.overrides ?? []).flatMap((override) => override.overriddenFields ?? []))];
 
-export function manifestEntry({ node, name, instances = [] }, fileKey, source = {}) {
+export function manifestEntry({ node, name, props = {}, instances = [] }, fileKey, source = {}) {
   return {
     original_id: node.id,
     ...(node.type === 'INSTANCE' ? { component_original_id: node.componentId, overridden_fields: overriddenFields(node) } : {}),
@@ -145,6 +145,8 @@ export function manifestEntry({ node, name, instances = [] }, fileKey, source = 
     type: node.type,
     name: node.name,
     output: `${name}.tsx`,
+    ...(Object.keys(props).length ? { props } : {}),
+    ...(callback(node) ? { event: callback(node) } : {}),
     ...(instances.length ? { instances: instances.map((instance) => ({ original_id: instance.node.id, overridden_fields: overriddenFields(instance.node), props: instance.props })) } : {}),
   };
 }

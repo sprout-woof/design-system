@@ -13,6 +13,10 @@
       "types": "./dist/components/*/index.d.ts",
       "import": "./dist/components/*/index.js"
     },
+    "./catalog": {
+      "types": "./dist/catalog.d.ts",
+      "import": "./dist/catalog.js"
+    },
     "./styles.css": "./dist/styles.css",
     "./design-data/*": "./design-data/*"
   },

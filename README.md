@@ -36,6 +36,18 @@ import '@sprout-woof/design-system/styles.css';
 <RadioGroupDefault label="결제 방법" options={['카드', '계좌이체']} onValueChange={(value) => console.log(value)} />
 ```
 
+저장해 둔 ID로 컴포넌트를 찾아 그릴 때는 전체 목록인 `catalog`를 사용합니다. 항목마다 Figma ID, 이름, 컴포넌트, 받을 수 있는 글자와 기본값(`props`), 주요 이벤트 이름(`event`), 인스턴스별로 바뀐 값(`instances`)이 있습니다.
+
+```tsx
+import { catalog } from '@sprout-woof/design-system/catalog';
+
+const saved = { id: 'o87CApWHofYXTisObUnH6X/2:5', props: { children: '저장', style: { borderRadius: 4 } } };
+const entry = catalog.find(({ id }) => id === saved.id);
+const Component = entry?.component;
+
+{Component && <Component {...saved.props} />}
+```
+
 값을 넘기지 않으면 Figma의 글자와 모양이 그대로 나옵니다. 받을 수 있는 값은 [변환 매핑 문서](./docs/figma-react-mapping.md#컴포넌트가-받는-값)에 정리했습니다. 패키지는 아직 배포하지 않으므로 `pnpm build`로 만든 결과를 `pnpm pack`으로 묶어 확인합니다.
 
 `pnpm preview`는 [변환 스크립트](#figma--react-변환-스크립트)로 `generated/`에 만든 버튼을 렌더링합니다. 패키지와 CSS는 Vite 8의 library mode로 빌드하고 TypeScript 선언 파일은 `tsc`로 생성합니다.
