@@ -1,4 +1,4 @@
-import { addComponents, listComponents } from '../../scripts/react-library.mjs';
+import { addComponents, listComponents } from '../../scripts/react-library/library.mjs';
 import { ADD, LIST, STATE, type LibraryState } from './constants.ts';
 
 interface Channel {
