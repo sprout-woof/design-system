@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { componentEvents, storySource } from '../scripts/figma/source.mjs';
 import { convertNode } from '../scripts/figma/react.mjs';
 import { unsupported } from '../scripts/figma/support.mjs';
-import { banner, dialog, frame, snackbar, solid, text, tooltip } from './fixtures/behaviors.mjs';
+import { banner, calendar, dialog, frame, snackbar, solid, text, tooltip } from './fixtures/behaviors.mjs';
 
 const without = (node, name) => ({ ...node, children: node.children.filter((child) => child.name !== name) });
 
@@ -42,6 +42,32 @@ test('a banner needs a close button and a tooltip needs its text', () => {
   assert.match(convertNode(tooltip()).tsx, /role="tooltip" id=\{id\}/);
   assert.deepEqual(componentEvents(tooltip()), []);
   assert.throws(() => convertNode(without(tooltip(), 'Text')), /text layer named Text is required/);
+});
+
+test('a calendar takes its look from Figma and calculates the dates', () => {
+  const { tsx, css, props } = convertNode(calendar());
+  assert.deepEqual(props, { previousLabel: '이전 달', nextLabel: '다음 달' });
+  assert.match(tsx, /locale = 'ko-KR'/);
+  assert.match(tsx, /first\.getDay\(\) - 0 \+ 7/);
+  assert.doesNotMatch(tsx, /2026년 1월/);
+  assert.match(css, /grid-template-columns: repeat\(7, 36px\);\n  grid-auto-rows: 36px;\n  gap: 4px 4px;/);
+  assert.match(css, /-day\[aria-pressed="true"\] \{\n  background-color: #2463EB;\n  color: #FFFFFF;\n\}/);
+  assert.doesNotMatch(css.slice(0, css.indexOf('}')), /height: 340px/);
+  assert.deepEqual(componentEvents(calendar()), ['onValueChange']);
+  assert.deepEqual(unsupported(calendar()), []);
+});
+
+test('a calendar can start on Monday and rejects missing parts', () => {
+  const monday = calendar();
+  const weekdays = monday.children[1].children;
+  weekdays.push(weekdays.shift());
+  assert.match(convertNode(monday).tsx, /first\.getDay\(\) - 1 \+ 7/);
+  weekdays.pop();
+  assert.throws(() => convertNode(monday), /Weekdays must contain 7 text layers/);
+  const empty = calendar();
+  empty.children[2].children = [];
+  assert.throws(() => convertNode(empty), /Days must contain a Day layer/);
+  assert.throws(() => convertNode(without(calendar(), 'Header')), /a Previous layer is required/);
 });
 
 test('prototype links on a named behavior are ignored', () => {

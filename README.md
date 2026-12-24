@@ -20,6 +20,8 @@ pnpm test:storybook
 pnpm storybook:build
 ```
 
+`pnpm storybook`은 [이름으로 동작하는 컴포넌트](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)의 예제를 `Example/Behaviors`에 함께 보여 줍니다. 예제는 `generated/`에 만들고 커밋하지 않으므로 배포한 Storybook에는 나오지 않습니다.
+
 컴포넌트 스토리는 모두 Figma에서 자동 생성하며, 사이드바는 Figma 이름 그대로 `프로젝트 → 페이지 → 컴포넌트` 순입니다(예: `test/Sample/Button/Primary`). 직접 작성한 컴포넌트 스토리는 두지 않습니다. Docs에는 Figma 원본 링크와 Original·Instance 미리보기를 표시합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
 
 [Button/Primary 스토리](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)에서 원본과 인스턴스를 비교할 수 있습니다. `Instance 29-17`은 원본 `ButtonPrimary`에 인스턴스에서 바꾼 색을 `style`로 넘겨 렌더링합니다. 변환 결과가 원본이나 앞선 인스턴스와 같은 인스턴스는 어느 페이지에 있든 코드와 스토리를 만들지 않습니다. [manifest](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. 컴포넌트 이름과 HTML 의미의 대응은 [변환 매핑 문서](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)를 참고하세요.
@@ -74,7 +76,7 @@ pnpm convert:figma --input test/fixtures/button-node.json --tokens test/fixtures
 pnpm test
 ```
 
-현재 지원 범위는 단색 채우기, 테두리, 그림자, 투명도, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. 스낵바·배너·대화상자·툴팁은 [이름으로 동작](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)을 정합니다. 인스턴스 노드의 현재 렌더링 속성과 `componentId`·변경 필드는 읽지만, Variables 별칭, variant, 모든 override 유형의 의미 변환, 이미지와 SVG는 아직 지원하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답이고 `test/fixtures/tokens.json`은 그때의 토큰입니다. 둘 다 검증용 스냅샷이라 동기화로 바뀌지 않습니다.
+현재 지원 범위는 단색 채우기, 테두리, 그림자, 투명도, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. 스낵바·배너·대화상자·툴팁·달력은 [이름으로 동작](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)을 정합니다. 인스턴스 노드의 현재 렌더링 속성과 `componentId`·변경 필드는 읽지만, Variables 별칭, variant, 모든 override 유형의 의미 변환, 이미지와 SVG는 아직 지원하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답이고 `test/fixtures/tokens.json`은 그때의 토큰입니다. 둘 다 검증용 스냅샷이라 동기화로 바뀌지 않습니다.
 
 Auto Layout의 가로·세로 흐름은 CSS flex로 변환할 수 있습니다. `--strict-layout`을 지정하면 자식이 있는 노드에 Auto Layout을 요구하고, 절대 위치 자식과 Variable에 연결되지 않은 0이 아닌 gap·padding을 오류로 처리합니다. 정렬 방향과 시작·중앙·끝 위치는 Figma Auto Layout 속성에서 읽습니다. 이 값은 Variable이 아니라 레이아웃 구조의 속성입니다.
 

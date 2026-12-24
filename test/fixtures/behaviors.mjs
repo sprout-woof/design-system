@@ -21,7 +21,22 @@ export const banner = () => component('81:1', 'Banner/Default', [text('81:2', 'T
 export const dialog = () => component('82:1', 'Dialog/Default', [
   text('82:2', 'Title', '삭제할까요?', { fills: [solid(0, 0, 0)] }),
   text('82:3', 'Body', '되돌릴 수 없습니다.', { fills: [solid(0, 0, 0)] }),
-  frame('82:4', 'Actions', [button('82:5', 'Cancel', '취소'), button('82:6', 'Confirm', '삭제')], { layoutSizingHorizontal: 'FILL', primaryAxisAlignItems: 'MAX' }),
+  frame('82:4', 'Actions', [{ ...button('82:5', 'Cancel', '취소'), fills: [solid(0.45, 0.45, 0.45)] }, button('82:6', 'Confirm', '삭제')], { layoutSizingHorizontal: 'FILL', primaryAxisAlignItems: 'MAX' }),
 ], { ...box(0, 0, 360, 160), layoutMode: 'VERTICAL', counterAxisAlignItems: 'MIN', layoutSizingHorizontal: 'FIXED', fills: [solid(1, 1, 1)] });
 export const tooltip = () => component('83:1', 'Tooltip/Default', [text('83:2', 'Text', '배송비가 포함된 가격입니다')]);
+const cell = (id, name, label, column, row, rest = {}, color = solid(0.1, 0.1, 0.1)) => frame(id, name, [text(`${id}1`, 'Label', label, { fills: [color] })], {
+  ...box(16 + column * 40, 96 + row * 40, 36, 36), layoutSizingHorizontal: 'FIXED', layoutSizingVertical: 'FIXED', primaryAxisAlignItems: 'CENTER', cornerRadius: 18, paddingLeft: 0, paddingRight: 0, ...rest,
+});
+const arrow = (id, name, sign) => frame(id, name, [text(`${id}1`, 'Label', sign, { fills: [solid(0.1, 0.1, 0.1)] })], { ...box(0, 0, 32, 32), layoutSizingHorizontal: 'FIXED', layoutSizingVertical: 'FIXED' });
+/** Drawn like a designer would: a header, seven weekdays, and one week that shows each state. */
+export const calendar = () => component('85:1', 'Calendar/Default', [
+  frame('85:2', 'Header', [arrow('85:3', 'Previous', '<'), text('85:4', 'Title', '2026년 1월', { fills: [solid(0.1, 0.1, 0.1)] }), arrow('85:5', 'Next', '>')], { primaryAxisAlignItems: 'SPACE_BETWEEN', layoutSizingHorizontal: 'FILL', paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 }),
+  frame('85:6', 'Weekdays', ['일', '월', '화', '수', '목', '금', '토'].map((day, index) => text(`85:7${index}`, day, day, { ...box(16 + index * 40, 60, 36, 20), layoutSizingHorizontal: 'FIXED', fills: [index ? solid(0.4, 0.4, 0.4) : solid(0.86, 0.15, 0.15)], style: { fontFamily: 'Inter', fontSize: 12, textAlignHorizontal: 'CENTER' } })), { itemSpacing: 4, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 }),
+  frame('85:8', 'Days', [
+    cell('85:10', 'Day/Outside', '28', 0, 0, {}, solid(0.7, 0.7, 0.7)), cell('85:11', 'Day/Default', '29', 1, 0), cell('85:12', 'Day/Default', '30', 2, 0),
+    cell('85:13', 'Day/Today', '31', 3, 0, { strokes: [solid(0.14, 0.39, 0.92)], strokeWeight: 1, strokeAlign: 'INSIDE' }),
+    cell('85:14', 'Day/Selected', '1', 4, 0, { fills: [solid(0.14, 0.39, 0.92)] }, solid(1, 1, 1)), cell('85:15', 'Day/Default', '2', 5, 0), cell('85:16', 'Day/Default', '3', 6, 0),
+    cell('85:17', 'Day/Default', '4', 0, 1),
+  ], { itemSpacing: 4, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 }),
+], { ...box(0, 0, 308, 340), layoutMode: 'VERTICAL', layoutSizingHorizontal: 'FIXED', layoutSizingVertical: 'FIXED', paddingTop: 16, paddingBottom: 16, fills: [solid(1, 1, 1)], strokes: [solid(0.85, 0.85, 0.85)], strokeWeight: 1, strokeAlign: 'INSIDE' });
 export const pageOf = (children, id = '0:1', name = 'Feedback') => ({ id, name, type: 'CANVAS', children });

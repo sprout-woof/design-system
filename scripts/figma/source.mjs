@@ -83,7 +83,7 @@ function behaviorStory(node, component) {
   if (!behavior) return null;
   const shown = visibleTree(node);
   const find = (current, id) => current.id === id ? current : (current.children ?? []).map((child) => find(child, id)).find(Boolean);
-  const names = Object.fromEntries([...behavior.buttons.values()].map(({ role, icon, label }) => [role, icon ? '닫기' : find(shown, label).characters.trim()]));
+  const names = Object.fromEntries([...behavior.buttons.values()].map(({ role, icon, label }) => [role, icon ? icon.label : find(shown, label).characters.trim()]));
   const closing = behavior.closes.map((role) => names[role])[0];
   const others = ['Action', 'Confirm'].filter((role) => names[role]);
   const callOthers = others.flatMap((role) => [`    await userEvent.click(${press(names[role])});`, `    await expect(args.on${role}).toHaveBeenCalled();`]);
@@ -106,6 +106,25 @@ function behaviorStory(node, component) {
       '    trigger.blur();',
     ].join('\n'), extra: '',
   };
+  if (behavior.kind === 'Calendar') {
+    const day = (locale, ...parts) => new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(new Date(...parts));
+    const { locale } = behavior.calendar;
+    return {
+      imports: '', args: "defaultValue: '2026-01-15', onValueChange: fn()", render: '',
+      play: [
+        `    await userEvent.click(${press(day(locale, 2026, 0, 20))});`,
+        "    await expect(args.onValueChange).toHaveBeenLastCalledWith('2026-01-20');",
+        `    await expect(${press(day(locale, 2026, 0, 20))}).toHaveAttribute('aria-pressed', 'true');`,
+        "    await userEvent.keyboard('{PageDown}{ArrowDown}{ArrowDown}');",
+        `    await expect(${press(day(locale, 2026, 2, 6))}).toHaveFocus();`,
+        `    await userEvent.click(${press(names.Previous)});`,
+        `    await userEvent.click(${press(names.Previous)});`,
+        `    await userEvent.click(${press(day(locale, 2026, 0, 15))});`,
+        "    await expect(args.onValueChange).toHaveBeenLastCalledWith('2026-01-15');",
+        '    (document.activeElement as HTMLElement).blur();',
+      ].join('\n'), extra: '',
+    };
+  }
   if (behavior.kind === 'Dialog') return {
     imports: "import { useState } from 'react';\n",
     args: behavior.events.map((event) => `${event}: fn()`).join(', '),

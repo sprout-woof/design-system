@@ -13,8 +13,8 @@ function layerWarnings(node, root, behavior) {
   const fills = visiblePaints(node.fills);
   const strokes = visiblePaints(node.strokes);
   const shape = SHAPE_TYPES.includes(node.type);
-  // A close button without text is drawn as ×, so its icon needs no warning.
-  if (shape) return behavior?.drawsClose(node) ? [] : ['아이콘·벡터는 아직 변환하지 않아 비어 보입니다'];
+  // An icon button is drawn as a sign such as ×, so its icon needs no warning.
+  if (shape) return behavior?.drawsIcon(node) ? [] : ['아이콘·벡터는 아직 변환하지 않아 비어 보입니다'];
   for (const { type } of [...fills, ...strokes]) if (paintName(type)) found.push(`${paintName(type)}은(는) 아직 변환하지 않습니다`);
   if (fills.length > 1) found.push('채우기가 여러 겹이면 맨 위의 단색만 사용합니다');
   if (strokes.length && node.type === 'TEXT') found.push('글자 테두리는 변환하지 않습니다');
@@ -47,6 +47,8 @@ export function unsupported(node) {
   const behavior = behaviorOf(node);
   const found = [];
   function visit(current, root) {
+    // Only the first day of each kind is a template; the dates are calculated.
+    if (behavior?.calendar?.cells.includes(current) && !behavior.calendar.templates.has(current.id)) return;
     for (const message of new Set(layerWarnings(current, root, behavior))) found.push({ node: `${current.name} (${current.id})`, message });
     for (const child of current.children ?? []) visit(child, false);
   }

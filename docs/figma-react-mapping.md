@@ -13,7 +13,7 @@
 | `Details/Default` | `<details>/<summary>` | `Summary`와 `Content` 텍스트를 읽는다. |
 | `Select/Dropdown` | 선택 전용 combobox + listbox | `Trigger`와 `Options`를 정확히 한 개씩 둔다. `Trigger`에는 `SelectedValue`와 `Chevron`, `Options`에는 한 개 이상의 `Option/Label`을 둔다. |
 | `RadioGroup/Default` | `<fieldset>` + 라디오 입력 | `Legend`와 한 개 이상의 `RadioOption`을 둔다. 각 항목에는 `Radio`와 `Label`을 정확히 한 개씩 둔다. |
-| `Snackbar/…`·`Banner/…`·`Dialog/…`·`Tooltip/…` | 모양은 Figma, 동작은 이름으로 결정 | [이름으로 동작하는 컴포넌트](#이름으로-동작하는-컴포넌트)를 따른다. |
+| `Snackbar/…`·`Banner/…`·`Dialog/…`·`Tooltip/…`·`Calendar/…` | 모양은 Figma, 동작은 이름으로 결정 | [이름으로 동작하는 컴포넌트](#이름으로-동작하는-컴포넌트)를 따른다. |
 | 숨긴 레이어(`visible: false`) | 만들지 않음 | Boolean Variable로 다시 켤 수 있는 레이어와 `Select/Native`의 `Options`는 읽는다. 숨긴 컴포넌트도 만들지 않는다. |
 | `interactions: ON_CLICK → SET_VARIABLE(BOOLEAN)` + 대상의 `boundVariables.visible` | React 클릭 이벤트와 표시 상태, Storybook 클릭 검사 | 클릭 동작과 표시 대상이 같은 컴포넌트 트리 안에 있어야 한다. 여러 버튼이 같은 변수를 설정할 수 있다. |
 | `layoutMode: HORIZONTAL`·`VERTICAL` | `display: flex`, `flex-direction: row`·`column` | 자식이 들어가는 방향을 보존한다. |
@@ -68,6 +68,7 @@ Figma의 글자를 기본값으로 쓰고, 넘긴 값만 바뀐다. `className`�
 | `Banner/…` | 글자 레이어 이름, `actionText` | `onClose`, `onAction` |
 | `Dialog/…` | `title`, 글자 레이어 이름, `confirmText`, `cancelText` | `open`, `onClose`, `onConfirm` |
 | `Tooltip/…` | `text` | `children`(설명을 붙일 요소 하나), `placement`(`top`·`bottom`) |
+| `Calendar/…` | 없음(달과 날짜는 계산) | `value`, `defaultValue`, `onValueChange`, `min`, `max`, `isDateDisabled`, `name`, `locale` |
 | 그 밖의 컴포넌트 | 글자 레이어 이름(`Sub Title` → `subTitle`) | `<div>`의 모든 속성 |
 
 - `options`에는 글자(`'카드'`)나 값과 글자(`{ value: 'card', label: '카드' }`)를 넣는다.
@@ -84,8 +85,11 @@ Figma의 글자를 기본값으로 쓰고, 넘긴 값만 바뀐다. `className`�
 | `Banner/…` | `Close` | `Action` | `Close`를 누르면 닫힌다. |
 | `Dialog/…` | 글자 `Title` | `Close`, `Cancel`, `Confirm` | `open`이 `true`일 때 뒤 화면을 막고 나타난다. `Close`·`Cancel`, 바깥 클릭, Esc가 `onClose`를 부른다. |
 | `Tooltip/…` | 글자 `Text` | 없음 | `children`에 마우스를 올리거나 키보드로 이동하면 나타나고 Esc로 닫힌다. |
+| `Calendar/…` | `Previous`, 글자 `Title`, `Next`, `Weekdays`(글자 7개), `Days`(안에 `Day`) | `Days` 안의 `DaySelected`, `DayToday`, `DayOutside`, `DayDisabled` | 한 달 달력에서 날짜 하나를 고른다. 방향키, Home·End, Page Up·Page Down으로 이동한다. |
 
 - `Close`, `Cancel`, `Confirm`, `Action` 레이어는 글자, 프레임, 버튼 인스턴스 중 무엇이든 버튼이 된다. `Close`에 글자가 없거나 `×` 같은 기호만 있으면 `×`로 그리고, 화면 낭독기에는 `closeLabel`(기본값 `닫기`)을 읽어 준다.
+- 달력은 `Days` 안의 상태별 첫 레이어에서 모양만 읽고 날짜는 직접 계산하므로 한 주만 그려도 된다. `Day/Selected`처럼 컴포넌트 이름 그대로인 인스턴스도 인식한다. 그리지 않은 상태는 굵기, 테두리, 투명도로 구분한다.
+- 달력의 날짜 값은 `2026-01-15` 형식의 글자다. 한 주의 시작은 `Weekdays`의 첫 글자가 `월`이나 `Mon`이면 월요일, 아니면 일요일이다.
 - `onConfirm`과 `onAction`은 호출만 하고 닫지 않는다. 처리가 끝난 뒤 앱에서 닫는다.
 - 닫힌 스낵바와 배너를 다시 띄우려면 컴포넌트를 다시 렌더링한다. 예: `{saved && <SnackbarDefault onClose={() => setSaved(false)}>저장했습니다</SnackbarDefault>}`
 

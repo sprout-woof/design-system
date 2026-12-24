@@ -1,3 +1,4 @@
+import { calendarCode, calendarParts } from './calendar.mjs';
 import { visibleTree } from './nodes.mjs';
 
 /**
@@ -9,9 +10,16 @@ const KINDS = {
   Banner: { required: ['Close'], buttons: ['Close', 'Action'] },
   Dialog: { text: ['Title', 'title'], buttons: ['Close', 'Cancel', 'Confirm'] },
   Tooltip: { text: ['Text', 'text'], buttons: [] },
+  Calendar: { required: ['Previous', 'Next'], buttons: ['Previous', 'Next'] },
 };
 const CLOSING = ['Close', 'Cancel'];
-const CLOSE_SIGNS = ['x', 'X', '×', '✕', '✖'];
+// Buttons that may be an icon: the sign drawn for it, the texts that count as an icon, and its spoken name.
+const ICONS = {
+  Close: { sign: '×', texts: ['x', 'X', '×', '✕', '✖'], prop: 'closeLabel', label: '닫기' },
+  Previous: { sign: '‹', texts: ['<', '‹', '←', '◀', '〈'], prop: 'previousLabel', label: '이전 달' },
+  Next: { sign: '›', texts: ['>', '›', '→', '▶', '〉'], prop: 'nextLabel', label: '다음 달' },
+};
+export const ICON_LABELS = Object.values(ICONS).map(({ prop }) => prop);
 
 const all = (node) => (node.children ?? []).flatMap((child) => [child, ...all(child)]);
 const textsIn = (node) => [node, ...all(node)].filter(({ type }) => type === 'TEXT');
@@ -40,9 +48,9 @@ export function behaviorOf(node) {
     const layer = named(role);
     if (!layer) continue;
     const labels = textsIn(layer);
-    const icon = !labels.length || (labels.length === 1 && CLOSE_SIGNS.includes(labels[0].characters?.trim()));
-    if (icon && role !== 'Close') throw new Error(`${node.name} (${node.id}): the ${role} layer needs a text layer`);
-    buttons.set(layer.id, { role, icon, prop: icon ? 'closeLabel' : labels.length === 1 ? `${role.toLowerCase()}Text` : null, label: icon ? null : labels[0].id });
+    const icon = !labels.length || (labels.length === 1 && ICONS[role]?.texts.includes(labels[0].characters?.trim()));
+    if (icon && !ICONS[role]) throw new Error(`${node.name} (${node.id}): the ${role} layer needs a text layer`);
+    buttons.set(layer.id, { role, icon: icon ? ICONS[role] : null, label: icon ? null : labels[0].id });
     if (!icon && labels.length === 1) texts.set(labels[0].id, `${role.toLowerCase()}Text`);
   }
   for (const [id] of buttons) {
@@ -50,21 +58,21 @@ export function behaviorOf(node) {
     if (inside) throw new Error(`${node.name} (${node.id}): ${inside.name} must not be inside another button`);
   }
   const roles = [...buttons.values()].map(({ role }) => role);
-  const closeIcon = [...buttons].find(([, { icon }]) => icon)?.[0];
-  const closeLayer = closeIcon && layers.find((layer) => layer.id === closeIcon);
-  const closeParts = new Set(closeLayer ? [closeLayer, ...all(closeLayer)].map(({ id }) => id) : []);
+  const drawn = new Set(layers.filter(({ id }) => buttons.get(id)?.icon).flatMap((layer) => [layer, ...all(layer)]).map(({ id }) => id));
+  const calendar = kind === 'Calendar' ? calendarParts(node) : null;
   return {
     kind,
     texts,
     buttons,
     buttonNames: spec.buttons,
     closes: roles.filter((role) => CLOSING.includes(role)),
-    drawsClose: ({ id }) => closeParts.has(id),
-    events: [...(kind === 'Tooltip' ? [] : ['onClose']), ...roles.filter((role) => !CLOSING.includes(role)).map((role) => `on${role}`)],
+    calendar,
+    drawsIcon: ({ id }) => drawn.has(id),
+    events: calendar ? ['onValueChange'] : [...(kind === 'Tooltip' ? [] : ['onClose']), ...roles.filter((role) => !CLOSING.includes(role)).map((role) => `on${role}`)],
   };
 }
 
-/** The color of a close icon, which is drawn as × in place of its paths. */
+/** The color of an icon button, which is drawn as a sign in place of its paths. */
 export function iconPaint(node) {
   for (const layer of [...all(node), node]) {
     const paint = [...(layer.strokes ?? []), ...(layer.type === 'FRAME' || layer.type === 'INSTANCE' ? [] : layer.fills ?? [])]
@@ -79,7 +87,8 @@ const CLOSE_STATE = `  const [open, setOpen] = useState(true);
 `;
 
 /** Code around the drawn layers of each kind. root is the generated class of the outermost element. */
-export function behaviorCode({ kind, events }, root) {
+export function behaviorCode({ kind, events, calendar }, root) {
+  if (calendar) return calendarCode(calendar);
   const callbacks = events.map((event) => `${event}?: () => void`);
   switch (kind) {
     case 'Snackbar':
