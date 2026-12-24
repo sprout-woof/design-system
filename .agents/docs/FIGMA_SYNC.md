@@ -26,7 +26,7 @@ React로 변환할 컴포넌트의 자식 배치는 가로·세로 Auto Layout�
 - 버튼의 클릭 영역, 입력창의 내부 padding, 옵션 행 높이처럼 컴포넌트 자체의 크기를 정하는 공간은 컴포넌트 안에 둔다. 포커스 테두리와 펼쳐지는 목록은 프레임 경계에서 잘리지 않도록 상태별로 확인한다.
 - Figma와 Storybook을 시각 비교할 때는 같은 상태·배율·배경·상위 여백으로 맞춘다. 바깥 여백 차이를 컴포넌트 스타일 차이로 판단하지 않는다.
 
-Figma API 필드와 생성된 React/CSS의 현재 대응 기준은 [`docs/figma-react-mapping.md`](../../docs/figma-react-mapping.md)에 기록한다. 대응 값은 `scripts/figma/mappings.mjs`에서 관리하고, 지원하지 않는 필드는 문서에 명시한다.
+Figma API 필드와 생성된 React/CSS의 현재 대응 기준은 [`docs/figma-react-mapping.md`](../../docs/figma-react-mapping.md)에 기록한다. 대응 값은 `scripts/figma/source/mappings.mjs`에서 관리하고, 지원하지 않는 필드는 문서에 명시한다.
 
 컴포넌트 이름은 `Button/Primary`처럼 PascalCase 구간을 `/`로 구분한다. 각 구간은 영문 대문자로 시작하고 영문·숫자만 쓴다. 생성된 React 이름은 구간을 이어 붙인 `ButtonPrimary`다. 서로 다른 Figma 이름이 같은 React 이름으로 합쳐지면 변환을 중단한다. 원본 노드 ID는 추적용으로 남기고, 공개 API 이름은 릴리스 버전으로 관리한다.
 

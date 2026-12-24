@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { componentEvents, storySource } from '../scripts/figma/source.mjs';
-import { convertNode } from '../scripts/figma/react.mjs';
-import { unsupported } from '../scripts/figma/support.mjs';
+import { componentEvents, storySource } from '../scripts/figma/output/stories.mjs';
+import { convertNode } from '../scripts/figma/render/react.mjs';
+import { unsupported } from '../scripts/figma/checks/support.mjs';
 import { banner, calendar, dialog, frame, snackbar, solid, text, tooltip } from './fixtures/behaviors.mjs';
 
 const without = (node, name) => ({ ...node, children: node.children.filter((child) => child.name !== name) });

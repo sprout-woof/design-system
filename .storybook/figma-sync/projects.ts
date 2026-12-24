@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { fetchFigmaNode, figmaToken } from '../../scripts/figma/api.mjs';
+import { fetchFigmaNode, figmaToken } from '../../scripts/figma/source/api.mjs';
 import type { FigmaFile, FileList } from './constants.ts';
 
 export type ReadFigma = (path: string) => Promise<any>;

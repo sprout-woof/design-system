@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { layoutIssues } from '../scripts/figma/layout.mjs';
-import { hasNode, parseFigmaUrl, selectNodes } from '../scripts/figma/nodes.mjs';
-import { convertNode } from '../scripts/figma/react.mjs';
-import { renderKey } from '../scripts/figma/reuse.mjs';
-import { tokenVariables } from '../scripts/figma/tokens.mjs';
-import { tokenIssues } from '../scripts/figma/validation.mjs';
-import { reactName } from '../scripts/component-names.mjs';
+import { layoutIssues } from '../scripts/figma/checks/layout.mjs';
+import { hasNode, parseFigmaUrl, selectNodes } from '../scripts/figma/source/nodes.mjs';
+import { convertNode } from '../scripts/figma/render/react.mjs';
+import { renderKey } from '../scripts/figma/render/reuse.mjs';
+import { tokenVariables } from '../scripts/figma/source/tokens.mjs';
+import { tokenIssues } from '../scripts/figma/checks/tokens.mjs';
+import { reactName } from '../scripts/figma/source/names.mjs';
 
 test('parses a Figma design link', () => {
   assert.deepEqual(parseFigmaUrl('https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-4'), {

@@ -29,7 +29,7 @@ jobs:
       - run: pnpm storybook:build
       - id: diagnostics
         if: ${{ always() }}
-        run: node scripts/ci-diagnostics.mjs
+        run: node scripts/ci/diagnostics.mjs
         env:
           CI_DIAGNOSTICS_PATH: ${{ runner.temp }}/design-review.json
 
@@ -51,7 +51,7 @@ jobs:
           script: |
             const { pathToFileURL } = require('node:url');
             const { join } = require('node:path');
-            const { default: postDesignReview } = await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE, 'scripts/post-design-review.mjs')).href);
+            const { default: postDesignReview } = await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE, 'scripts/ci/post-review.mjs')).href);
             if (!process.env.DIAGNOSTICS_REPORT) throw new Error('Missing design diagnostics output');
             const report = JSON.parse(Buffer.from(process.env.DIAGNOSTICS_REPORT, 'base64').toString('utf8'));
             await postDesignReview({ github, context, report });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { pageForNode, storyOutputs, storySource } from '../scripts/figma/source.mjs';
+import { pageForNode, storyOutputs, storySource } from '../scripts/figma/output/stories.mjs';
 
 const fixture = JSON.parse(await readFile(new URL('./fixtures/semantic-node.json', import.meta.url), 'utf8'));
 

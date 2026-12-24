@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { convertNode } from '../scripts/figma/react.mjs';
-import { selectNodes } from '../scripts/figma/nodes.mjs';
+import { convertNode } from '../scripts/figma/render/react.mjs';
+import { selectNodes } from '../scripts/figma/source/nodes.mjs';
 
 const fixture = JSON.parse(await readFile(new URL('./fixtures/semantic-node.json', import.meta.url), 'utf8'));
 const fileKey = 'o87CApWHofYXTisObUnH6X';

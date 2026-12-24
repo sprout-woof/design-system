@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events';
 import { ADD, FILES, LIST, STATE } from '../.storybook/figma-sync/constants.ts';
 import { listFiles, parseAddress } from '../.storybook/figma-sync/projects.ts';
 import { registerFigmaSync } from '../.storybook/figma-sync/server.ts';
-import { addFile } from '../scripts/figma-sync.mjs';
+import { addFile } from '../scripts/figma/sync.mjs';
 
 const registered = async () => ['known'];
 const TEAM = 'https://www.figma.com/files/181/team/1535/My-Team';

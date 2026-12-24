@@ -20,7 +20,18 @@ pnpm test:storybook
 pnpm storybook:build
 ```
 
-사이드바의 `React` 프로젝트에는 Figma에 아직 그리지 않은 [이름으로 동작하는 컴포넌트](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)를 모아 둡니다. Storybook을 실행하거나 빌드할 때 `pnpm examples`가 `generated/`에 만들며, Storybook에만 나오고 패키지로는 내보내지 않습니다.
+### React 컴포넌트 추가
+
+Figma에 그리지 않은 컴포넌트는 [shadcn/ui](https://ui.shadcn.com)에서 가져와 사이드바의 `React` 프로젝트에 둡니다. 로컬 Storybook 사이드바에서 `React` 오른쪽의 설정(톱니바퀴) 버튼을 눌러 고르면 코드와 예제를 `examples/react/`에 복사하고 필요한 npm 패키지를 설치합니다. 추가된 파일은 직접 커밋합니다. 터미널에서도 할 수 있습니다.
+
+```bash
+pnpm react:add                 # 전체 목록
+pnpm react:add accordion tabs  # 추가
+```
+
+색과 둥근 정도는 [`theme.css`](./examples/react/theme.css)에서 바꾸고, 이미 있는 파일은 덮어쓰지 않습니다. Storybook에만 나오며 패키지로는 내보내지 않습니다.
+
+### Figma 컴포넌트
 
 나머지 컴포넌트 스토리는 모두 Figma에서 자동 생성하며, 사이드바는 Figma 이름 그대로 `프로젝트 → 페이지 → 컴포넌트` 순입니다(예: `test/Sample/Button/Primary`). 직접 작성한 컴포넌트 스토리는 두지 않습니다. Docs에는 Figma 원본 링크와 Original·Instance 미리보기를 표시합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
 
@@ -58,7 +69,20 @@ const Component = entry?.component;
 
 Figma 개인 액세스 토큰을 설정한 뒤 컴포넌트 노드 URL을 입력하면 TSX와 CSS를 생성합니다.
 
-Figma 속성과 React/CSS의 대응 기준은 [변환 매핑 문서](./docs/figma-react-mapping.md)에 정리했습니다. 실제 매핑 상수는 [`scripts/figma/mappings.mjs`](./scripts/figma/mappings.mjs)에 있습니다. API 조회, 노드 선택, 토큰, 레이아웃 검사, CSS, TSX 생성은 `scripts/figma/`의 각 파일로 나뉩니다.
+Figma 속성과 React/CSS의 대응 기준은 [변환 매핑 문서](./docs/figma-react-mapping.md)에 정리했습니다. 실제 매핑 상수는 [`scripts/figma/source/mappings.mjs`](./scripts/figma/source/mappings.mjs)에 있습니다. 코드는 역할별로 나눕니다.
+
+| 위치 | 역할 |
+| --- | --- |
+| `scripts/figma/*.mjs` | 명령: 변환(`convert`), 동기화(`sync`), 동기화 PR 게시(`publish-sync`), 테스트 예제(`examples`) |
+| `scripts/figma/source/` | Figma 읽기: API, 노드, 토큰, 이름, 매핑 상수 |
+| `scripts/figma/components/` | 컴포넌트별 규칙. `controls/`는 입력 요소, `behaviors/`는 이름으로 동작하는 컴포넌트 |
+| `scripts/figma/render/` | TSX·CSS 생성, 인스턴스 비교 |
+| `scripts/figma/checks/` | 토큰·레이아웃·지원 범위 검사 |
+| `scripts/figma/output/` | 파일·스토리·목록 쓰기 |
+| `scripts/react-library/` | shadcn/ui 컴포넌트 추가 |
+| `scripts/ci/` | PR 검사와 리뷰 |
+
+지원할 컴포넌트를 늘릴 때는 `components/`에 파일 하나를 만들고 같은 폴더의 `index.mjs` 목록에 등록합니다. 코드, 이벤트, 스토리 검사를 그 파일에 함께 둡니다.
 
 macOS에서는 Keychain에 토큰을 저장할 수 있습니다. 터미널에서 `security add-generic-password -a "$USER" -s sprout-figma-token -U -w`를 실행하고, 프롬프트가 나타나면 토큰을 입력합니다. 스크립트는 환경변수가 없을 때 Keychain에서 읽습니다. `-w` 뒤에 토큰을 명령 인자로 쓰지 않습니다.
 
@@ -88,7 +112,7 @@ pnpm convert:figma --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/te
 
 PR CI는 이름 검사, 테스트, 라이브러리 빌드, 엄격 변환, 미리보기 빌드의 경고·실패를 수집해 GitHub Actions 계정으로 PR 리뷰를 작성합니다. 변경된 파일의 줄에 연결되는 디자인 오류는 인라인 리뷰에도 표시하고, 연결할 줄이 없는 오류는 리뷰 본문에 표시합니다. 같은 커밋과 같은 검사 결과를 재실행해도 리뷰를 중복 작성하지 않습니다. 검사 작업에는 읽기 권한만 주고 리뷰 게시 작업에만 `pull-requests: write`를 부여합니다.
 
-검사 결과는 `validate` 작업에서 JSON으로 만들고, 작업 출력값으로 `review` 작업에 전달합니다. `review`는 [`scripts/post-design-review.mjs`](./scripts/post-design-review.mjs)로 PR 리뷰를 게시합니다. 로컬에서 실행하면 `generated/ci-diagnostics.json`에 저장합니다.
+검사 결과는 `validate` 작업에서 JSON으로 만들고, 작업 출력값으로 `review` 작업에 전달합니다. `review`는 [`scripts/ci/post-review.mjs`](./scripts/ci/post-review.mjs)로 PR 리뷰를 게시합니다. 로컬에서 실행하면 `generated/ci-diagnostics.json`에 저장합니다.
 
 페이지 URL을 입력하면 그 페이지 아래의 컴포넌트를 모두 찾아 변환하고, 페이지별 출력 디렉터리의 `manifest.json`에 각 컴포넌트의 출처와 타입을 기록합니다. 지정한 노드 ID가 사라졌을 때 후보가 하나면 자동으로 찾고, 여러 개면 후보 목록을 보여줍니다. 이때 `--name 'Button/Primary'`로 대상을 지정할 수 있습니다. Figma API의 `type`을 매번 읽으므로 프레임과 컴포넌트의 구분을 별도로 수작업 등록할 필요는 없습니다.
 

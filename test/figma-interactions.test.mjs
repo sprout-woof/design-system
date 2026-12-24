@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { convertNode } from '../scripts/figma/react.mjs';
-import { renderKey } from '../scripts/figma/reuse.mjs';
-import { storySource } from '../scripts/figma/source.mjs';
+import { convertNode } from '../scripts/figma/render/react.mjs';
+import { renderKey } from '../scripts/figma/render/reuse.mjs';
+import { storySource } from '../scripts/figma/output/stories.mjs';
 
 function sample() {
   const variableId = 'VariableID:45:16';

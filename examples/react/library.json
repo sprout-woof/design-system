@@ -1,0 +1,10 @@
+{
+  "source": "https://ui.shadcn.com",
+  "components": [
+    "alert",
+    "calendar",
+    "dialog",
+    "sonner",
+    "tooltip"
+  ]
+}
