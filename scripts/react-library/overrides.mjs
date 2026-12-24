@@ -1,5 +1,6 @@
 // What a project changes about the React components. Used by the server and in the browser, so it must not import Node modules.
 // { theme: { primary: '{color.primary}', font: 'Inter' }, components: { Dialog: { 'dialog-title': { text: '#112233', size: '20px' } } } }
+// An instance, such as 'Dialog/instance-1' in components, has only what differs from its component.
 // A color is '#rrggbb', or a design token such as '{color.primary}', which it then follows.
 import { isPart, partSelector } from './parts.mjs';
 
@@ -61,9 +62,20 @@ export function cleanParts(parts, tokens) {
   return Object.fromEntries(Object.keys(parts).sort().map((part) => [part, pick(parts[part], Object.keys(PROPERTIES))]).filter(([, changes]) => Object.keys(changes).length));
 }
 
-/** The changes to one component as CSS that wins over its own styles. */
-export function overridesCss({ theme = {}, components = {} }, component, tokens = {}) {
-  const parts = components[component] ?? {};
+/** The parts of a component, or of an instance, which follows its component wherever it has no value of its own. */
+export function mergedParts(components, component) {
+  const own = components[component] ?? {};
+  const [original, instance] = component.split('/');
+  const base = instance ? components[original] ?? {} : {};
+  return Object.fromEntries([...new Set([...Object.keys(base), ...Object.keys(own)])].map((part) => [part, { ...base[part], ...own[part] }]));
+}
+
+/** Only inside one story. Dialogs and toasts are drawn next to it on the page, which names the story in use. */
+const within = (story, selector) => `:is([data-react-story="${story}"], body[data-react-story="${story}"] > :not(#storybook-root, #storybook-docs)) ${selector}, body[data-react-story="${story}"] > ${selector}`;
+
+/** The changes to one component or instance as CSS that wins over its own styles. story: the id of the only story to change. */
+export function overridesCss({ theme = {}, components = {} }, component, tokens = {}, story = 'story') {
+  const parts = mergedParts(components, component);
   const { font, ...colors } = theme;
   const rules = Object.entries(colors).map(([name, value]) => [name, resolveColor(value, tokens)]).filter(([, value]) => value)
     .map(([name, value]) => `:root:root { --${name}: ${value}; }`);
@@ -74,11 +86,11 @@ export function overridesCss({ theme = {}, components = {} }, component, tokens 
       const { css, value: toCss } = PROPERTIES[name];
       const value = toCss(change, tokens);
       if (!value) continue;
-      rules.push(`${selector} { ${css}: ${value} !important; }`);
+      rules.push(`${within(story, selector)} { ${css}: ${value} !important; }`);
       if (name !== 'background') continue;
       // Keep the response to the pointer, and the arrow of a tooltip in the color of its box.
-      rules.push(`${selector}:is(button, a):hover { background-color: color-mix(in oklab, ${value} 90%, transparent) !important; }`);
-      rules.push(`${selector} > span > svg:has(> polygon) { background-color: ${value} !important; fill: ${value} !important; }`);
+      rules.push(`${within(story, `${selector}:is(button, a):hover`)} { background-color: color-mix(in oklab, ${value} 90%, transparent) !important; }`);
+      rules.push(`${within(story, `${selector} > span > svg:has(> polygon)`)} { background-color: ${value} !important; fill: ${value} !important; }`);
     }
   }
   return rules.join('\n');

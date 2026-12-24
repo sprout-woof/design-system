@@ -1,4 +1,4 @@
-// Made by scripts/react-library. The changes are in overrides.json here and in ../theme.json.
+// Made by scripts/react-library. The changes are in overrides.json and instances/ here, and in ../theme.json.
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Example } from '../../../Alert.stories';
 import { withProject } from '../../../theme';

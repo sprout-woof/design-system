@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { addComponents, listComponents } from '../scripts/react-library/library.mjs';
-import { matchTokens, overridesCss, tokenColors } from '../scripts/react-library/overrides.mjs';
+import { matchTokens, mergedParts, overridesCss, tokenColors } from '../scripts/react-library/overrides.mjs';
 import { partSelector } from '../scripts/react-library/parts.mjs';
-import { saveOverrides, updateProjects } from '../scripts/react-library/projects.mjs';
+import { addInstance, removeInstance, renameInstance, saveOverrides, updateProjects } from '../scripts/react-library/projects.mjs';
 import { publishLibrary } from '../scripts/react-library/publish.mjs';
 
 const ui = (name, content, more = {}) => ({ name, files: [{ path: `registry/new-york-v4/ui/${name}.tsx`, content }], ...more });
@@ -123,6 +123,40 @@ test('linked colors follow their token, and fall back to the original without it
   assert.match(css, /\[data-slot="button"\]\[data-variant="outline"\] \{ color: #2563eb !important; \}/);
   assert.match(css, /font-weight: 700/);
   assert.doesNotMatch(css, /ring|border-color|undefined|99px/);
+});
+
+test('an instance stores only what differs from its component', async (t) => {
+  const { root, options, file } = await workspace(t);
+  await writeFile(join(root, 'examples/react/theme.css'), ':root {\n  --primary: black;\n}\n');
+  await mkdir(join(root, 'examples/figma/shop'), { recursive: true });
+  await addComponents(['dialog'], options);
+  const stories = () => file('projects/shop/Dialog/Dialog.stories.tsx');
+
+  assert.equal(await addInstance('shop', 'Dialog', '  삭제  확인 ', { root }), 'instance-1');
+  assert.equal(await addInstance('shop', 'Dialog', '"quoted"', { root }), 'instance-2');
+  assert.match(await stories(), /Instance1: StoryObj = \{ name: "삭제 확인",.*reactInstance: 'instance-1'/);
+  assert.match(await stories(), /name: "\\"quoted\\""/);
+
+  await saveOverrides('shop', { components: { 'Dialog/instance-1': { 'dialog-title': { text: '#dc2626' } } } }, { root });
+  await renameInstance('shop', 'Dialog', 'instance-1', '삭제', { root });
+  assert.deepEqual(JSON.parse(await file('projects/shop/Dialog/instances/instance-1.json')), { name: '삭제', parts: { 'dialog-title': { text: '#dc2626' } } });
+  // Without changes the instance itself stays.
+  await saveOverrides('shop', { components: { 'Dialog/instance-1': {} } }, { root });
+  assert.deepEqual(JSON.parse(await file('projects/shop/Dialog/instances/instance-1.json')), { name: '삭제', parts: {} });
+
+  for (const name of ['', 'original', '삭제', 'x'.repeat(41)]) await assert.rejects(addInstance('shop', 'Dialog', name, { root }), /이름/);
+  await assert.rejects(removeInstance('shop', 'Dialog', '../overrides', { root }), /없습니다/);
+  await assert.rejects(saveOverrides('shop', { components: { 'Dialog/instance-9': {} } }, { root }), /없습니다/);
+  await removeInstance('shop', 'Dialog', 'instance-1', { root });
+  assert.doesNotMatch(await stories(), /Instance1/);
+  await assert.rejects(file('projects/shop/Dialog/instances/instance-1.json'), /ENOENT/);
+});
+
+test('an instance follows its component where it has no value of its own', () => {
+  const components = { Dialog: { title: { text: '#111111', size: '20px' }, close: { text: '#222222' } }, 'Dialog/instance-1': { title: { text: '#333333' } } };
+  assert.deepEqual(mergedParts(components, 'Dialog/instance-1'), { title: { text: '#333333', size: '20px' }, close: { text: '#222222' } });
+  assert.deepEqual(mergedParts(components, 'Dialog'), components.Dialog);
+  assert.match(overridesCss({ components }, 'Dialog/instance-1', {}, 'shop--instance-1'), /\[data-react-story="shop--instance-1"\]/);
 });
 
 test('a variant that is only a class is a part of its own', () => {
