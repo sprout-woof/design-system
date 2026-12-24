@@ -38,13 +38,14 @@ async function syncFile({ root, out, fileKey, strict = [], payload, metadata, pr
   const { path, source, previousPath } = await findTokens(root, metadata.folder_name, projectFiles);
   const comparison = compareTokens(JSON.parse(source ?? '{}'), payload.document, fileKey);
   const nextSource = source && updateTokenSource(source, comparison.changes);
-  const nodes = await convertPayload({
+  const { nodes, failures, warnings, changes: breaking } = await convertPayload({
     payload,
     metadata,
     figma: { fileKey },
     out: resolve(root, out),
     strictNames: strict,
     tokens: JSON.parse(nextSource ?? '{}'),
+    skipFailures: true,
   });
   if (nextSource !== null && (previousPath || nextSource !== source)) {
     await mkdir(dirname(path), { recursive: true });
@@ -56,7 +57,7 @@ async function syncFile({ root, out, fileKey, strict = [], payload, metadata, pr
   }
   const colors = new Map(nodes.flatMap(unboundColors).map((item) => [item.node, item]));
   return {
-    ...comparison, nodes, unbound: [...colors.values()], fileKey,
+    ...comparison, nodes, failures, warnings, breaking, unbound: [...colors.values()], fileKey,
     projectName: metadata.folder_name, fileName: metadata.name,
     tokenFile: `design-data/${projectDirectory(metadata.folder_name)}/tokens.json`,
   };
@@ -82,8 +83,22 @@ export async function syncFigma({ root, out, sources, others = [] }) {
   return results;
 }
 
-function fileSummary({ projectName, fileName, fileKey, tokenFile, changes, unused, unregistered, nodes, unbound }) {
+function fileSummary({ projectName, fileName, fileKey, tokenFile, changes, unused, unregistered, nodes, unbound, failures, warnings, breaking }) {
   return `## ${projectName} / ${fileName}
+
+### 변환하지 못한 컴포넌트
+
+나머지는 정상적으로 동기화했다. 이미 있던 컴포넌트는 이전 결과를 유지하고, 새 컴포넌트는 만들지 않는다. Figma에서 고친 뒤 다시 동기화한다.
+
+${list(failures.map(({ node, message }) => `[${node.name} \`${node.id}\`](${nodeUrl(fileKey, node.id)}): ${message.replaceAll('\n', ' ')}`), '없음')}
+
+### 이미 사용 중인 앱에 영향을 주는 변경
+
+${list(breaking.map(({ component, message }) => `${component}: ${message}`), '없음')}
+
+### Figma와 다르게 나오는 부분
+
+${list(warnings.map(({ component, node, message }) => `${component}${node === component ? '' : ` → ${node}`}: ${message}`), '없음')}
 
 ### 토큰 변경
 
@@ -115,6 +130,14 @@ export function syncSummary(results, files) {
 ${list(files.map((file) => `\`${file}\``), '없음')}
 
 ${results.map(fileSummary).join('\n')}`;
+}
+
+/** One line for the run page and the Storybook button, or null when nothing needs attention. */
+export function attention(results) {
+  const count = (key) => results.reduce((sum, result) => sum + result[key].length, 0);
+  const parts = [['변환하지 못한 컴포넌트', 'failures'], ['앱에 영향을 주는 변경', 'breaking'], ['Figma와 다르게 나오는 부분', 'warnings']]
+    .filter(([, key]) => count(key)).map(([label, key]) => `${label} ${count(key)}개`);
+  return parts.length ? parts.join(', ') : null;
 }
 
 const configText = (config) => `${JSON.stringify(config, null, 2)}\n`;
@@ -170,6 +193,8 @@ async function main() {
   }
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${files.length > 0}\n`);
   console.log(`\n${summary}`);
+  const notice = attention(results);
+  if (notice && process.env.GITHUB_ACTIONS) console.log(`::warning title=Figma sync::${notice}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

@@ -245,8 +245,10 @@ export type RadioGroupDefaultProps = Omit<ComponentProps<'fieldset'>, 'children'
   },
 };
 
+export const isControl = (name) => Object.hasOwn(controls, name);
+
 export function convertSemantic(node, fileKey) {
-  if (!Object.hasOwn(controls, node.name)) return null;
+  if (!isControl(node.name)) return null;
   const { name, about, props, style, imports, types, code, css } = controls[node.name](node);
   const source = fileKey ? ` Source: https://www.figma.com/design/${fileKey}/?node-id=${node.id.replace(':', '-')}.` : '';
   return {

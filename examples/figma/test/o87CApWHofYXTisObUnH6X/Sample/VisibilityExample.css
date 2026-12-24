@@ -2,8 +2,7 @@
 
 .figma-test__sample__visibility-example {
   position: relative;
-  width: 416px;
-  height: 136px;
+  width: fit-content;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -35,6 +34,7 @@
   padding-bottom: var(--test__spacing-none);
   padding-left: var(--test__spacing-none);
   border: 0;
+  cursor: pointer;
   background-color: var(--test__color-primary);
   border-radius: var(--test__radius-button);
 }
@@ -63,6 +63,7 @@
   padding-bottom: var(--test__spacing-none);
   padding-left: var(--test__spacing-none);
   border: 0;
+  cursor: pointer;
   background-color: var(--test__color-primary);
   border-radius: var(--test__radius-button);
 }
@@ -91,6 +92,7 @@
   padding-bottom: var(--test__spacing-none);
   padding-left: var(--test__spacing-buttonHorizontal);
   border: 0;
+  cursor: pointer;
   background-color: var(--test__color-secondary);
   border-radius: var(--test__radius-button);
 }

@@ -9,8 +9,16 @@ export function parseFigmaUrl(url) {
   return { fileKey: match[1], nodeId };
 }
 
+/** A layer that is off in Figma and that no Variable can turn on. */
+const isHidden = (node) => node.visible === false && !node.boundVariables?.visible;
+
+/** The layers that Figma shows. Hidden ones may hold notes, so they must not reach the public output. */
+export function visibleTree(node) {
+  return node.children ? { ...node, children: node.children.filter((child) => !isHidden(child)).map(visibleTree) } : node;
+}
+
 export function findComponents(node) {
-  if (!node) return [];
+  if (!node || isHidden(node)) return [];
   if (node.type === 'COMPONENT' || node.type === 'INSTANCE') return [node];
   return (node.children ?? []).flatMap(findComponents);
 }

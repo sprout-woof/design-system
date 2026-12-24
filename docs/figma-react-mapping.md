@@ -13,6 +13,8 @@
 | `Details/Default` | `<details>/<summary>` | `Summary`와 `Content` 텍스트를 읽는다. |
 | `Select/Dropdown` | 선택 전용 combobox + listbox | `Trigger`와 `Options`를 정확히 한 개씩 둔다. `Trigger`에는 `SelectedValue`와 `Chevron`, `Options`에는 한 개 이상의 `Option/Label`을 둔다. |
 | `RadioGroup/Default` | `<fieldset>` + 라디오 입력 | `Legend`와 한 개 이상의 `RadioOption`을 둔다. 각 항목에는 `Radio`와 `Label`을 정확히 한 개씩 둔다. |
+| `Snackbar/…`·`Banner/…`·`Dialog/…`·`Tooltip/…`·`Calendar/…` | 모양은 Figma, 동작은 이름으로 결정 | [이름으로 동작하는 컴포넌트](#이름으로-동작하는-컴포넌트)를 따른다. |
+| 숨긴 레이어(`visible: false`) | 만들지 않음 | Boolean Variable로 다시 켤 수 있는 레이어와 `Select/Native`의 `Options`는 읽는다. 숨긴 컴포넌트도 만들지 않는다. |
 | `interactions: ON_CLICK → SET_VARIABLE(BOOLEAN)` + 대상의 `boundVariables.visible` | React 클릭 이벤트와 표시 상태, Storybook 클릭 검사 | 클릭 동작과 표시 대상이 같은 컴포넌트 트리 안에 있어야 한다. 여러 버튼이 같은 변수를 설정할 수 있다. |
 | `layoutMode: HORIZONTAL`·`VERTICAL` | `display: flex`, `flex-direction: row`·`column` | 자식이 들어가는 방향을 보존한다. |
 | `primaryAxisAlignItems` | `justify-content` | 주축의 `MIN`·`CENTER`·`MAX`·간격 분배 값을 대응한다. |
@@ -20,15 +22,18 @@
 | `itemSpacing`, `padding*` | `gap`, `padding-*` | 바인딩된 Variable ID가 토큰에 있으면 CSS `var(...)`를 사용한다. 없으면 Figma 숫자를 px로 쓴다. |
 | `boundVariables`의 채우기 색 ID | CSS `var(--<프로젝트>__...)` | `design-data/<프로젝트>/tokens.json`의 `$extensions.figma.fileKey`·`variableId`와 일치해야 한다. |
 | 단색 `fills` | `color` 또는 `background-color` | 텍스트는 `color`, 다른 노드는 `background-color`다. 매칭되는 Variable이 없으면 단색 RGB 값을 쓴다. |
-| `cornerRadius`, `boundVariables.rectangleCornerRadii` | `border-radius` | 네 모서리가 같은 등록된 Variable에 연결되면 CSS `var(...)`를 사용하고, 그 외에는 숫자를 px로 쓴다. |
-| `style.fontFamily`·`fontSize`·`fontWeight`·`lineHeightPx` | 대응 CSS 글꼴 속성 | 값이 있는 텍스트 노드에만 출력한다. |
+| `cornerRadius`, `rectangleCornerRadii` | `border-radius` | 모서리마다 등록된 Variable이 있으면 CSS `var(...)`를 쓰고, 없으면 숫자를 px로 쓴다. |
+| `strokes`, `individualStrokeWeights` | `border-*` 또는 `box-shadow` | 테두리가 레이아웃 자리를 차지하면 `border`, 아니면 크기가 변하지 않도록 `box-shadow`로 그린다. |
+| 그림자 `effects`, `opacity` | `box-shadow`(글자는 `text-shadow`), `opacity` | 보이는 그림자만 옮긴다. |
+| `layoutSizing*: HUG`·`FILL` | `width: fit-content`, `flex: 1 1 0`·`align-self: stretch` | 내용이나 부모에 맞춰 크기가 바뀐다. |
+| `style.fontFamily`·`fontSize`·`fontWeight`·`lineHeightPx`·`letterSpacing`·정렬·대소문자·밑줄 | 대응 CSS 글꼴 속성 | 값이 있는 텍스트 노드에만 출력한다. |
 | `absoluteBoundingBox` | `width`·`height`; 기존 절대 배치의 `left`·`top` | Figma의 절대 좌표에서 부모와의 차이를 계산한다. Auto Layout의 자식은 좌표를 쓰지 않는다. |
 
 `--strict-layout`은 자식이 있는 노드에 가로·세로 Auto Layout을 요구하고, 절대 배치 자식과 Variable에 연결되지 않은 0이 아닌 간격·패딩을 보고한다. 일반 변환은 기존 절대 배치 샘플을 비교하기 위해 계속 허용한다.
 
 `--strict-design`은 이 레이아웃 검사와 함께 단색 채우기 및 0이 아닌 모서리 반경이 등록된 Figma Variable에 연결됐는지 검사한다. 값만 토큰과 같아도 Variable 연결이 없으면 오류로 보고한다.
 
-현재 `GRID`, Auto Layout 줄바꿈, 이미지·SVG, variant, Variable 별칭·모드 추출은 대응하지 않는다. 프로토타입은 한 노드의 `ON_CLICK`과 Boolean `SET_VARIABLE`로 같은 컴포넌트 안의 레이어 표시 여부를 바꾸는 경우만 변환한다. 그 외 트리거·액션, 표시 대상이 없는 변수 변경, 표시 여부 변수에 묶인 클릭 노드, 중첩 인터랙티브 컨트롤, 중첩된 표시 여부 변수 연결은 변환 오류로 처리한다. 인스턴스는 Figma가 반환한 현재 노드의 지원 속성을 원본과 비교하며, 모든 override 유형의 의미 변환을 보장하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
+현재 `GRID`, 이미지·그라데이션·SVG, variant, Variable 별칭·모드 추출은 대응하지 않는다. 프로토타입은 한 노드의 `ON_CLICK`과 Boolean `SET_VARIABLE`로 같은 컴포넌트 안의 레이어 표시 여부를 바꾸는 경우만 변환한다. 그 외 트리거·액션, 표시 대상이 없는 변수 변경, 표시 여부 변수에 묶인 클릭 노드, 중첩 인터랙티브 컨트롤, 중첩된 표시 여부 변수 연결은 변환 오류로 처리한다. 변환 오류가 난 컴포넌트는 동기화에서 건너뛰고 이전 결과를 유지하며, 그리지 못한 속성과 함께 PR 본문에 적는다. 인스턴스는 Figma가 반환한 현재 노드의 지원 속성을 원본과 비교하며, 모든 override 유형의 의미 변환을 보장하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
 
 ## 페이지별 출력
 
@@ -59,11 +64,34 @@ Figma의 글자를 기본값으로 쓰고, 넘긴 값만 바뀐다. `className`�
 | `Select/Dropdown` | `label`, `placeholder`, `options` | `value`, `defaultValue`, `onValueChange`, `name`, `disabled` |
 | `RadioGroup/Default` | `label`, `options` | `value`, `defaultValue`, `onValueChange`, `name`, `required`, `<fieldset>`의 속성 |
 | `Details/Default` | `summary`, `children` | `<details>`의 모든 속성 |
+| `Snackbar/…` | `children`, `actionText` | `duration`(밀리초, 기본 4000, 0이면 유지), `onClose`, `onAction` |
+| `Banner/…` | 글자 레이어 이름, `actionText` | `onClose`, `onAction` |
+| `Dialog/…` | `title`, 글자 레이어 이름, `confirmText`, `cancelText` | `open`, `onClose`, `onConfirm` |
+| `Tooltip/…` | `text` | `children`(설명을 붙일 요소 하나), `placement`(`top`·`bottom`) |
+| `Calendar/…` | 없음(달과 날짜는 계산) | `value`, `defaultValue`, `onValueChange`, `min`, `max`, `isDateDisabled`, `name`, `locale` |
 | 그 밖의 컴포넌트 | 글자 레이어 이름(`Sub Title` → `subTitle`) | `<div>`의 모든 속성 |
 
 - `options`에는 글자(`'카드'`)나 값과 글자(`{ value: 'card', label: '카드' }`)를 넣는다.
 - `RadioGroup/Default`를 폼으로 제출하려면 `name`을 넘긴다.
 - 글자 레이어 이름이 글자 내용과 같거나, 영문으로 시작하지 않거나, 겹치거나, React·HTML에서 이미 쓰는 이름이면 props로 만들지 않고 글자를 고정한다. 바꿔 써야 하는 글자 레이어에는 Figma에서 `Title`처럼 이름을 붙인다. 레이어 이름을 바꾸면 props 이름도 바뀐다.
+
+## 이름으로 동작하는 컴포넌트
+
+모양은 Figma에 그린 그대로 쓰고, 이름의 첫 구간으로 동작을 정한다. `Snackbar/Error`처럼 뒤 구간은 자유롭게 붙인다. 프로토타입 연결은 필요 없으며, 있어도 무시한다. 아래 레이어 이름은 Figma에서 똑같이 적는다.
+
+| 이름 | 필요한 레이어 | 선택 레이어 | 동작 |
+| --- | --- | --- | --- |
+| `Snackbar/…` | 글자 `Message` | `Close`, `Action` | 화면 아래 가운데에 나타나 `duration` 뒤에 사라진다. 마우스를 올리거나 포커스가 있으면 멈춘다. |
+| `Banner/…` | `Close` | `Action` | `Close`를 누르면 닫힌다. |
+| `Dialog/…` | 글자 `Title` | `Close`, `Cancel`, `Confirm` | `open`이 `true`일 때 뒤 화면을 막고 나타난다. `Close`·`Cancel`, 바깥 클릭, Esc가 `onClose`를 부른다. |
+| `Tooltip/…` | 글자 `Text` | 없음 | `children`에 마우스를 올리거나 키보드로 이동하면 나타나고 Esc로 닫힌다. |
+| `Calendar/…` | `Previous`, 글자 `Title`, `Next`, `Weekdays`(글자 7개), `Days`(안에 `Day`) | `Days` 안의 `DaySelected`, `DayToday`, `DayOutside`, `DayDisabled` | 한 달 달력에서 날짜 하나를 고른다. 방향키, Home·End, Page Up·Page Down으로 이동한다. |
+
+- `Close`, `Cancel`, `Confirm`, `Action` 레이어는 글자, 프레임, 버튼 인스턴스 중 무엇이든 버튼이 된다. `Close`에 글자가 없거나 `×` 같은 기호만 있으면 `×`로 그리고, 화면 낭독기에는 `closeLabel`(기본값 `닫기`)을 읽어 준다.
+- 달력은 `Days` 안의 상태별 첫 레이어에서 모양만 읽고 날짜는 직접 계산하므로 한 주만 그려도 된다. `Day/Selected`처럼 컴포넌트 이름 그대로인 인스턴스도 인식한다. 그리지 않은 상태는 굵기, 테두리, 투명도로 구분한다.
+- 달력의 날짜 값은 `2026-01-15` 형식의 글자다. 한 주의 시작은 `Weekdays`의 첫 글자가 `월`이나 `Mon`이면 월요일, 아니면 일요일이다.
+- `onConfirm`과 `onAction`은 호출만 하고 닫지 않는다. 처리가 끝난 뒤 앱에서 닫는다.
+- 닫힌 스낵바와 배너를 다시 띄우려면 컴포넌트를 다시 렌더링한다. 예: `{saved && <SnackbarDefault onClose={() => setSaved(false)}>저장했습니다</SnackbarDefault>}`
 
 ## 컴포넌트 이름과 HTML 의미
 

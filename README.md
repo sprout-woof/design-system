@@ -20,7 +20,9 @@ pnpm test:storybook
 pnpm storybook:build
 ```
 
-컴포넌트 스토리는 모두 Figma에서 자동 생성하며, 사이드바는 Figma 이름 그대로 `프로젝트 → 페이지 → 컴포넌트` 순입니다(예: `test/Sample/Button/Primary`). 직접 작성한 컴포넌트 스토리는 두지 않습니다. Docs에는 Figma 원본 링크와 Original·Instance 미리보기를 표시합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
+사이드바의 `React` 프로젝트에는 Figma에 아직 그리지 않은 [이름으로 동작하는 컴포넌트](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)를 모아 둡니다. Storybook을 실행하거나 빌드할 때 `pnpm examples`가 `generated/`에 만들며, Storybook에만 나오고 패키지로는 내보내지 않습니다.
+
+나머지 컴포넌트 스토리는 모두 Figma에서 자동 생성하며, 사이드바는 Figma 이름 그대로 `프로젝트 → 페이지 → 컴포넌트` 순입니다(예: `test/Sample/Button/Primary`). 직접 작성한 컴포넌트 스토리는 두지 않습니다. Docs에는 Figma 원본 링크와 Original·Instance 미리보기를 표시합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
 
 [Button/Primary 스토리](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)에서 원본과 인스턴스를 비교할 수 있습니다. `Instance 29-17`은 원본 `ButtonPrimary`에 인스턴스에서 바꾼 색을 `style`로 넘겨 렌더링합니다. 변환 결과가 원본이나 앞선 인스턴스와 같은 인스턴스는 어느 페이지에 있든 코드와 스토리를 만들지 않습니다. [manifest](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. 컴포넌트 이름과 HTML 의미의 대응은 [변환 매핑 문서](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)를 참고하세요.
 
@@ -36,7 +38,7 @@ import '@sprout-woof/design-system/styles.css';
 <RadioGroupDefault label="결제 방법" options={['카드', '계좌이체']} onValueChange={(value) => console.log(value)} />
 ```
 
-저장해 둔 ID로 컴포넌트를 찾아 그릴 때는 전체 목록인 `catalog`를 사용합니다. 항목마다 Figma ID, 이름, 컴포넌트, 받을 수 있는 글자와 기본값(`props`), 주요 이벤트 이름(`event`), 인스턴스별로 바뀐 값(`instances`)이 있습니다.
+저장해 둔 ID로 컴포넌트를 찾아 그릴 때는 전체 목록인 `catalog`를 사용합니다. 항목마다 Figma ID, 이름, 컴포넌트, 받을 수 있는 글자와 기본값(`props`), 이벤트 이름(`events`), 인스턴스별로 바뀐 값(`instances`)이 있습니다.
 
 ```tsx
 import { catalog } from '@sprout-woof/design-system/catalog';
@@ -74,7 +76,7 @@ pnpm convert:figma --input test/fixtures/button-node.json --tokens test/fixtures
 pnpm test
 ```
 
-현재 지원 범위는 단색 채우기, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. 인스턴스 노드의 현재 렌더링 속성과 `componentId`·변경 필드는 읽지만, Variables 별칭, variant, 모든 override 유형의 의미 변환, 이미지와 SVG는 아직 지원하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답이고 `test/fixtures/tokens.json`은 그때의 토큰입니다. 둘 다 검증용 스냅샷이라 동기화로 바뀌지 않습니다.
+현재 지원 범위는 단색 채우기, 테두리, 그림자, 투명도, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. 스낵바·배너·대화상자·툴팁·달력은 [이름으로 동작](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)을 정합니다. 인스턴스 노드의 현재 렌더링 속성과 `componentId`·변경 필드는 읽지만, Variables 별칭, variant, 모든 override 유형의 의미 변환, 이미지와 SVG는 아직 지원하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답이고 `test/fixtures/tokens.json`은 그때의 토큰입니다. 둘 다 검증용 스냅샷이라 동기화로 바뀌지 않습니다.
 
 Auto Layout의 가로·세로 흐름은 CSS flex로 변환할 수 있습니다. `--strict-layout`을 지정하면 자식이 있는 노드에 Auto Layout을 요구하고, 절대 위치 자식과 Variable에 연결되지 않은 0이 아닌 gap·padding을 오류로 처리합니다. 정렬 방향과 시작·중앙·끝 위치는 Figma Auto Layout 속성에서 읽습니다. 이 값은 Variable이 아니라 레이아웃 구조의 속성입니다.
 
@@ -107,7 +109,7 @@ Storybook 상단의 **Figma 동기화** 버튼은 GitHub Actions의 [`Figma sync
 
 Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저장소 쓰기 권한이 없습니다. PR을 만드는 작업에는 Figma 토큰이 없습니다.
 
-[`figma-sync.config.json`](./figma-sync.config.json)의 `files`에 적은 Figma 파일마다 모든 페이지와 컴포넌트를 동기화하고, 변경을 PR 하나로 올립니다. 새 컴포넌트는 추가되고 Figma에서 지운 컴포넌트는 제거됩니다. `strict`에 적은 컴포넌트는 색·간격·반경이 등록된 Variable에 연결되지 않으면 중단합니다. 로컬에서 PR 없이 결과만 보려면 `pnpm sync:figma`를 실행합니다. `src/`의 수동 작성 컴포넌트와 CSS는 대상이 아닙니다.
+[`figma-sync.config.json`](./figma-sync.config.json)의 `files`에 적은 Figma 파일마다 모든 페이지와 컴포넌트를 동기화하고, 변경을 PR 하나로 올립니다. 새 컴포넌트는 추가되고 Figma에서 지운 컴포넌트는 제거됩니다. 변환할 수 없는 컴포넌트는 건너뛰어 이전 결과를 유지하고 나머지를 동기화합니다. PR 본문에 건너뛴 컴포넌트, 삭제·이름 변경처럼 앱에 영향을 주는 변경, Figma와 다르게 나오는 부분을 적습니다. `strict`에 적은 컴포넌트는 색·간격·반경이 등록된 Variable에 연결되지 않으면 중단합니다. 로컬에서 PR 없이 결과만 보려면 `pnpm sync:figma`를 실행합니다.
 
 ### 프로젝트 추가
 

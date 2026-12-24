@@ -3,7 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { reactName } from '../component-names.mjs';
 import { projectDirectory, projectPrefix } from './projects.mjs';
 import { ownsFiles, resolveInstances } from './reuse.mjs';
-import { callback, pageForNode, storyOutputs, storySource } from './source.mjs';
+import { componentEvents, pageForNode, storyOutputs, storySource } from './source.mjs';
 
 const FULL_FILE = 'convert the full Figma file';
 
@@ -56,16 +56,17 @@ function generatedFiles(records) {
  * Combine this conversion with earlier page manifests. Records are { directory, entry }.
  * completePages is 'all' for a full file, or the IDs of pages converted in full.
  * skipped holds the IDs of converted instances that need no output.
+ * failed holds the IDs of components that could not be converted; they keep their earlier output.
  */
-export function planOutput(previous, incoming, completePages, skipped = []) {
+export function planOutput(previous, incoming, completePages, skipped = [], failed = new Set()) {
   const selected = new Set([...incoming.map(({ entry }) => entry.original_id), ...skipped]);
-  const retained = completePages === 'all' ? [] : previous.filter(({ entry }) =>
-    !selected.has(entry.original_id) && !completePages.has(entry.page_id));
+  const retained = previous.filter(({ entry }) => failed.has(entry.component_original_id ?? entry.original_id)
+    || (completePages !== 'all' && !selected.has(entry.original_id) && !completePages.has(entry.page_id)));
   const directories = new Map(incoming.map(({ directory, entry }) => [entry.page_id, directory]));
   for (const { directory, entry } of retained) {
     const current = directories.get(entry.page_id);
     if (current && current !== directory) {
-      throw new Error(`Figma page ${entry.page_id} was renamed from "${directory}" to "${current}"; convert the full page or file`);
+      throw new Error(`Figma page ${entry.page_id} was renamed from "${directory}" to "${current}"; ${failed.size ? `fix ${entry.name} (${entry.original_id}) first, because its earlier output cannot be renamed` : 'convert the full page or file'}`);
     }
   }
   const records = [...retained, ...incoming];
@@ -136,6 +137,42 @@ export function assertUniqueNames(results) {
 
 export const overriddenFields = (node) => [...new Set((node.overrides ?? []).flatMap((override) => override.overriddenFields ?? []))];
 
+/** What an app that already uses the components must react to: removed or renamed components and props. */
+export function breakingChanges(previous, records) {
+  const current = new Map(records.filter(isComponent).map((record) => [record.entry.original_id, record]));
+  return previous.filter(isComponent).flatMap(({ directory, entry }) => {
+    const next = current.get(entry.original_id);
+    const component = `${entry.name} (${entry.original_id})`;
+    if (!next) return [{ component, message: '컴포넌트가 삭제됩니다' }];
+    const changes = [];
+    const path = (page, output) => `${page}/${output.replace(/\.tsx$/, '')}`;
+    if (path(directory, entry.output) !== path(next.directory, next.entry.output)) {
+      changes.push(`import 이름이 ${path(directory, entry.output)}에서 ${path(next.directory, next.entry.output)}(으)로 바뀝니다`);
+    }
+    const lost = Object.keys(entry.props ?? {}).filter((prop) => !(prop in (next.entry.props ?? {})));
+    if (lost.length) changes.push(`받던 값이 없어집니다: ${lost.join(', ')}`);
+    const silent = (entry.events ?? []).filter((event) => !(next.entry.events ?? []).includes(event));
+    if (silent.length) changes.push(`이벤트가 없어집니다: ${silent.join(', ')}`);
+    return changes.map((message) => ({ component, message }));
+  });
+}
+
+/** Keep one component per generated name: the one already exported, otherwise the first. */
+function rejectDuplicateNames(results, previous) {
+  const exported = new Set(previous.map(({ entry }) => entry.original_id));
+  const owners = new Map();
+  for (const result of [...results].sort((a, b) => exported.has(b.node.id) - exported.has(a.node.id))) {
+    const key = `${result.directory}/${result.name}`;
+    if (!owners.has(key)) owners.set(key, result);
+  }
+  return results.filter((result) => {
+    const owner = owners.get(`${result.directory}/${result.name}`);
+    if (owner === result) return false;
+    result.duplicateName = `The name is already used by ${owner.node.name} (${owner.node.id}) on the same page. Rename one of them in Figma.`;
+    return true;
+  });
+}
+
 export function manifestEntry({ node, name, props = {}, instances = [] }, fileKey, source = {}) {
   return {
     original_id: node.id,
@@ -146,7 +183,7 @@ export function manifestEntry({ node, name, props = {}, instances = [] }, fileKe
     name: node.name,
     output: `${name}.tsx`,
     ...(Object.keys(props).length ? { props } : {}),
-    ...(callback(node) ? { event: callback(node) } : {}),
+    ...(componentEvents(node).length ? { events: componentEvents(node) } : {}),
     ...(instances.length ? { instances: instances.map((instance) => ({ original_id: instance.node.id, overridden_fields: overriddenFields(instance.node), props: instance.props })) } : {}),
   };
 }
@@ -161,14 +198,33 @@ async function removeProjectIfEmpty(project) {
 /**
  * Write <out>/<project>/<file key>/<Page>/ for every page in results and remove files that earlier conversions no longer need.
  * All files of a project share <out>/<project>/tokens.css.
+ * With failures, a list of { node, message } for components that cannot be converted, problems of one component
+ * are added there and its earlier output stays. Without it they throw. Returns the changes that affect apps.
  */
-export async function writePages({ out, payload, results, variables, tokensCss, fileKey, fileName, projectName, completePages }) {
-  resolveInstances(results, payload, variables, fileKey);
-  const generated = results.filter(ownsFiles);
-  for (const result of generated) {
+export async function writePages({ failures = null, out, payload, results, variables, tokensCss, fileKey, fileName, projectName, completePages }) {
+  const project = projectDirectory(projectName);
+  const root = resolve(out, project, fileKey);
+  const oldRoot = await previousRoot(out, project, fileKey);
+  const previous = await readManifests(oldRoot);
+  const failed = new Set((failures ?? []).map(({ node }) => node.id));
+  const fail = (result, message) => {
+    if (!failures) throw new Error(message);
+    failures.push({ node: result.node, message });
+    failed.add(result.node.id);
+  };
+  // An instance of a component that failed has nothing to be compared with, so it keeps its earlier output too.
+  const usable = () => results.filter(({ node }) => !failed.has(node.id) && !failed.has(node.componentId));
+  resolveInstances(usable(), payload, variables, fileKey);
+  for (const result of usable().filter(ownsFiles)) {
     result.page = pageForNode(payload, result.node.id);
-    result.directory = pageDirectory(result.page);
+    try {
+      result.directory = pageDirectory(result.page);
+    } catch (error) {
+      fail(result, error.message);
+    }
   }
+  if (failures) for (const result of rejectDuplicateNames(usable().filter(ownsFiles), previous)) fail(result, result.duplicateName);
+  const generated = usable().filter(ownsFiles);
   assertUniquePages(generated.map(({ page, directory }) => ({ id: page.id, directory })));
   assertUniqueNames(generated);
 
@@ -185,14 +241,13 @@ export async function writePages({ out, payload, results, variables, tokensCss, 
       project_name: projectName, file_key: fileKey, file_name: fileName, page_id: result.page.id, page_name: result.page.name,
     }),
   }));
-  const project = projectDirectory(projectName);
-  const root = resolve(out, project, fileKey);
-  const oldRoot = await previousRoot(out, project, fileKey);
   if (oldRoot !== root && completePages !== 'all') {
     throw new Error(`The Figma project of this file was renamed to "${projectName}"; ${FULL_FILE}`);
   }
-  const { records, obsolete } = planOutput(await readManifests(oldRoot), incoming, completePages,
-    results.filter((result) => !ownsFiles(result)).map(({ node }) => node.id));
+  const { records, obsolete } = planOutput(previous, incoming, completePages,
+    results.filter((result) => !ownsFiles(result)).map(({ node }) => node.id), failed);
+  const kept = records.find(({ entry }) => failed.has(entry.component_original_id ?? entry.original_id));
+  if (oldRoot !== root && kept) throw new Error(`The Figma project was renamed to "${projectName}"; fix ${kept.entry.name} (${kept.entry.original_id}) first, because its earlier output cannot be renamed`);
   const directories = new Set(records.map((record) => record.directory));
   await assertPagesFreeInProject(resolve(out, project), fileKey, directories);
 
@@ -224,4 +279,5 @@ export async function writePages({ out, payload, results, variables, tokensCss, 
   await Promise.all([...new Set([...files.keys()].map((file) => dirname(file)))].map((directory) =>
     mkdir(resolve(root, directory), { recursive: true })));
   await Promise.all([...files].map(([file, content]) => writeFile(resolve(root, file), content)));
+  return breakingChanges(previous, records);
 }

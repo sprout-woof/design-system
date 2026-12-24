@@ -1,5 +1,7 @@
 import { reactName } from '../component-names.mjs';
+import { behaviorOf } from './behaviors.mjs';
 import { visibilityInteractions } from './interactions.mjs';
+import { visibleTree } from './nodes.mjs';
 
 function containsNode(node, id) {
   return node?.id === id || (node?.children ?? []).some((child) => containsNode(child, id));
@@ -64,11 +66,114 @@ function semanticPlay(node) {
   }
 }
 
-/** The callback that a control reports changes through, checked in its story. */
-export function callback(node) {
-  if (['RadioGroup/Default', 'Select/Dropdown'].includes(node.name)) return 'onValueChange';
-  if (['TextInput/Default', 'Checkbox/Default', 'Select/Native'].includes(node.name)) return 'onChange';
-  return /^Button(?:$|\/)/.test(node.name) ? 'onClick' : null;
+/** The callbacks through which a component reports what the user does. */
+export function componentEvents(node) {
+  const behavior = behaviorOf(node);
+  if (behavior) return behavior.events;
+  if (['RadioGroup/Default', 'Select/Dropdown'].includes(node.name)) return ['onValueChange'];
+  if (['TextInput/Default', 'Checkbox/Default', 'Select/Native'].includes(node.name)) return ['onChange'];
+  return /^Button(?:$|\/)/.test(node.name) ? ['onClick'] : [];
+}
+
+const press = (label) => `within(document.body).getByRole('button', { name: ${JSON.stringify(label)} })`;
+
+/** How the stories of a named behavior open, close, and check it. Each keeps a way to show it again. */
+function behaviorStory(node, component) {
+  const behavior = behaviorOf(node);
+  if (!behavior) return null;
+  const shown = visibleTree(node);
+  const find = (current, id) => current.id === id ? current : (current.children ?? []).map((child) => find(child, id)).find(Boolean);
+  const names = Object.fromEntries([...behavior.buttons.values()].map(({ role, icon, label }) => [role, icon ? icon.label : find(shown, label).characters.trim()]));
+  const closing = behavior.closes.map((role) => names[role])[0];
+  const others = ['Action', 'Confirm'].filter((role) => names[role]);
+  const callOthers = others.flatMap((role) => [`    await userEvent.click(${press(names[role])});`, `    await expect(args.on${role}).toHaveBeenCalled();`]);
+  const frame = (content) => `    <div style={{ position: 'relative', transform: 'translateZ(0)', minWidth: 480, minHeight: 120 }}>${content}</div>`;
+  if (behavior.kind === 'Tooltip') return {
+    imports: '', args: 'children: <button type="button">도움말</button>',
+    // Room for the bubble, which is drawn outside its trigger.
+    render: `  decorators: [(Story) => <div style={{ padding: '64px 160px' }}><Story /></div>],\n`,
+    play: [
+      "    const trigger = within(canvasElement).getByRole('button', { name: '도움말' });",
+      '    await userEvent.hover(trigger);',
+      "    await expect(within(canvasElement).getByRole('tooltip')).toBeVisible();",
+      "    await expect(trigger).toHaveAttribute('aria-describedby', within(canvasElement).getByRole('tooltip').id);",
+      '    await userEvent.unhover(trigger);',
+      "    await expect(within(canvasElement).queryByRole('tooltip')).toBeNull();",
+      '    trigger.focus();',
+      "    await expect(await within(canvasElement).findByRole('tooltip')).toBeVisible();",
+      "    await userEvent.keyboard('{Escape}');",
+      "    await expect(within(canvasElement).queryByRole('tooltip')).toBeNull();",
+      '    trigger.blur();',
+    ].join('\n'), extra: '',
+  };
+  if (behavior.kind === 'Calendar') {
+    const day = (locale, ...parts) => new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(new Date(...parts));
+    const { locale } = behavior.calendar;
+    return {
+      imports: '', args: "defaultValue: '2026-01-15', onValueChange: fn()", render: '',
+      play: [
+        `    await userEvent.click(${press(day(locale, 2026, 0, 20))});`,
+        "    await expect(args.onValueChange).toHaveBeenLastCalledWith('2026-01-20');",
+        `    await expect(${press(day(locale, 2026, 0, 20))}).toHaveAttribute('aria-pressed', 'true');`,
+        "    await userEvent.keyboard('{PageDown}{ArrowDown}{ArrowDown}');",
+        `    await expect(${press(day(locale, 2026, 2, 6))}).toHaveFocus();`,
+        `    await userEvent.click(${press(names.Previous)});`,
+        `    await userEvent.click(${press(names.Previous)});`,
+        `    await userEvent.click(${press(day(locale, 2026, 0, 15))});`,
+        "    await expect(args.onValueChange).toHaveBeenLastCalledWith('2026-01-15');",
+        '    (document.activeElement as HTMLElement).blur();',
+      ].join('\n'), extra: '',
+    };
+  }
+  if (behavior.kind === 'Dialog') return {
+    imports: "import { useState } from 'react';\n",
+    args: behavior.events.map((event) => `${event}: fn()`).join(', '),
+    render: `  render: function Render(args) {
+    const [open, setOpen] = useState(false);
+    return <><button type="button" onClick={() => setOpen(true)}>열어 보기</button><${component} {...args} open={open} onClose={() => { args.onClose?.(); setOpen(false); }} /></>;
+  },
+`,
+    play: [
+      `    await userEvent.click(${press('열어 보기')});`,
+      "    const dialog = within(canvasElement).getByRole<HTMLDialogElement>('dialog');",
+      '    await expect(dialog).toBeVisible();',
+      ...callOthers,
+      closing ? `    await userEvent.click(${press(closing)});` : "    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));",
+      '    await waitFor(() => expect(dialog.open).toBe(false));',
+      '    await expect(args.onClose).toHaveBeenCalledTimes(1);',
+    ].join('\n'), extra: '',
+  };
+  const snackbar = behavior.kind === 'Snackbar';
+  const element = `{shown ? <${component} {...args} onClose={() => { args.onClose?.(); setShown(false); }} /> : <button type="button" onClick={() => setShown(true)}>다시 보기</button>}`;
+  return {
+    imports: "import { useState } from 'react';\n",
+    // The preview stays open; AutoClose shows the timer.
+    args: [...(snackbar ? ['duration: 0'] : []), ...behavior.events.map((event) => `${event}: fn()`)].join(', '),
+    render: `  render: function Render(args) {
+    const [shown, setShown] = useState(true);
+    return (
+  ${snackbar ? frame(element) : `    <>${element}</>`}
+    );
+  },
+`,
+    play: [
+      ...callOthers,
+      ...(closing ? [`    await userEvent.click(${press(closing)});`, '    await expect(args.onClose).toHaveBeenCalledTimes(1);', `    await userEvent.click(${press('다시 보기')});`] : []),
+      snackbar ? "    await expect(within(canvasElement).getByRole('status')).toBeVisible();" : `    await expect(${press(closing)}).toBeVisible();`,
+    ].join('\n'),
+    extra: snackbar ? `
+
+export const AutoClose: Story = {
+  args: { duration: 300 },
+  play: async ({ args, canvasElement }) => {
+    await userEvent.hover(within(canvasElement).getByRole('status'));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await expect(args.onClose).not.toHaveBeenCalled();
+    await userEvent.unhover(within(canvasElement).getByRole('status'));
+    await waitFor(() => expect(args.onClose).toHaveBeenCalledTimes(1));
+  },
+};` : '',
+  };
 }
 
 export function storyOutputs(groups) {
@@ -92,6 +197,7 @@ export function storySource({ entries, page, projectName, fileKey }) {
   ].join('/');
   const original = entries.find((entry) => entry.node.type !== 'INSTANCE');
   const component = (original ?? entries[0]).name;
+  const behavior = original && behaviorStory(original.node, component);
   const sourceUrl = original ? `https://www.figma.com/design/${fileKey}/?node-id=${original.node.id.replace(':', '-')}` : null;
   const imports = entries.map(({ name }) => `import { ${name} } from './${name}';`).join('\n');
   const targets = new Map();
@@ -100,9 +206,9 @@ export function storySource({ entries, page, projectName, fileKey }) {
     if (variableId) targets.set(variableId, [...(targets.get(variableId) ?? []), current.id]);
     for (const child of current.children ?? []) collectTargets(child);
   }
-  if (original) collectTargets(original.node);
-  const clicks = original && !['Select/Dropdown', 'RadioGroup/Default'].includes(original.node.name)
-    ? visibilityInteractions(original.node).clicks : new Map();
+  if (original) collectTargets(visibleTree(original.node));
+  const clicks = original && !behavior && !['Select/Dropdown', 'RadioGroup/Default'].includes(original.node.name)
+    ? visibilityInteractions(visibleTree(original.node)).clicks : new Map();
   const selector = (id) => `[data-figma-node-id=${JSON.stringify(id)}]`;
   const visibilityChecks = [...clicks].flatMap(([nodeId, actions], index) => [
     `    const button${index} = canvasElement.querySelector<HTMLButtonElement>(${JSON.stringify(selector(nodeId))});`,
@@ -111,8 +217,8 @@ export function storySource({ entries, page, projectName, fileKey }) {
     ...actions.flatMap(({ variableId, value }) => (targets.get(variableId) ?? []).map((targetId) =>
       `    await expect(canvasElement.querySelector(${JSON.stringify(selector(targetId))}))${value ? '.not' : ''}.toBeNull();`)),
   ]).join('\n');
-  const spy = original && callback(original.node);
-  const checks = original ? [
+  const spy = original && !behavior && componentEvents(original.node)[0];
+  const checks = behavior ? behavior.play : original ? [
     semanticPlay(original.node),
     spy ? `    await expect(args.${spy}).toHaveBeenCalled();` : '',
     visibilityChecks,
@@ -131,20 +237,21 @@ export function storySource({ entries, page, projectName, fileKey }) {
     if (item.type === 'INSTANCE') return [instanceStory(item, `render: () => <${name} />`)];
     return [
       checks
-        ? `export const Original: Story = {\n${spy ? `  args: { ${spy}: fn() },\n` : ''}  play: async ({ ${spy ? 'args, ' : ''}canvasElement }) => {\n${checks}\n  },\n};`
+        ? `export const Original: Story = {\n${spy ? `  args: { ${spy}: fn() },\n` : ''}  play: async ({ ${/\bargs\./.test(checks) ? 'args, ' : ''}${/\bcanvasElement\b/.test(checks) ? 'canvasElement' : ''} }) => {\n${checks}\n  },\n};`
         : 'export const Original: Story = {};',
       // The component itself with the instance's changes as props.
       ...instances.map((instance) => instanceStory(instance.node, `args: ${JSON.stringify(instance.props)}`)),
     ];
-  }).join('\n\n');
+  }).join('\n\n') + (behavior?.extra ?? '');
+  const used = ['expect', 'fn', 'userEvent', 'waitFor', 'within'].filter((name) => new RegExp(`\\b${name}\\(|\\b${name}\\.`).test(`${checks}${stories}${behavior?.args ?? ''}`));
   return `import type { Meta, StoryObj } from '@storybook/react-vite';
-${checks ? `import { expect, ${spy ? 'fn, ' : ''}userEvent, within } from 'storybook/test';\n` : ''}
+${behavior?.imports ?? ''}${checks ? `import { ${used.join(', ')} } from 'storybook/test';\n` : ''}
 ${imports}
 
 const meta = {
   title: ${JSON.stringify(title)},
   component: ${component},
-  parameters: { docs: { description: { component: ${JSON.stringify(sourceUrl ? `Figma source: ${sourceUrl}` : 'Figma instance') } } } },
+${behavior ? `  args: { ${behavior.args} },\n${behavior.render}` : ''}  parameters: { docs: { description: { component: ${JSON.stringify(sourceUrl ? `Figma source: ${sourceUrl}` : 'Figma instance') } } } },
 } satisfies Meta<typeof ${component}>;
 export default meta;
 type Story = StoryObj<typeof meta>;

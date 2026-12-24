@@ -10,6 +10,7 @@ import { tokenVariables } from './figma/tokens.mjs';
 import { tokenIssues } from './figma/validation.mjs';
 import { assertUniqueNames, manifestEntry, writePages } from './figma/output.mjs';
 import { findTokens, projectPrefix } from './figma/projects.mjs';
+import { unsupported } from './figma/support.mjs';
 import { ownsFiles, resolveInstances } from './figma/reuse.mjs';
 
 function options(args) {
@@ -41,8 +42,9 @@ async function loadPayload(args, figma) {
 /**
  * Convert nodes of one Figma payload and write them under out.
  * With metadata the output goes to <project>/<file key>/<page>/; without it, directly to out.
+ * With skipFailures a component that cannot be converted is reported in failures instead of stopping the others.
  */
-export async function convertPayload({ payload, staleId = false, metadata = null, figma = null, name, out, strictLayout, strictDesign, strictNames = [], tokens }) {
+export async function convertPayload({ payload, staleId = false, metadata = null, figma = null, name, out, strictLayout, strictDesign, strictNames = [], tokens, skipFailures = false }) {
   const sourceFileKey = figma?.fileKey ?? null;
   const nodes = selectNodes(payload, figma?.nodeId, name, staleId);
   const projectName = metadata?.folder_name;
@@ -60,11 +62,22 @@ export async function convertPayload({ payload, staleId = false, metadata = null
     });
     if (issues.length) throw new Error(`Design validation failed (${issues.length} issue${issues.length === 1 ? '' : 's'}):\n${issues.map((issue) => `- ${issue}`).join('\n')}`);
   }
-  const results = nodes.map((node) => ({ node, ...convertNode(node, tokenOutput.variables, false, sourceFileKey) }));
+  const results = [];
+  const failures = [];
+  let changes = [];
+  for (const node of nodes) {
+    try {
+      results.push({ node, ...convertNode(node, tokenOutput.variables, false, sourceFileKey) });
+    } catch (error) {
+      if (!skipFailures) throw error;
+      failures.push({ node, message: error.message });
+    }
+  }
   let directory = resolve(out);
   if (metadata) {
     const isPage = payload.document?.children?.some((page) => page.id === figma.nodeId);
-    await writePages({
+    changes = await writePages({
+      failures: skipFailures ? failures : null,
       out: directory,
       payload,
       results,
@@ -84,13 +97,23 @@ export async function convertPayload({ payload, staleId = false, metadata = null
     await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
     await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.filter(ownsFiles).map((result) => manifestEntry(result, sourceFileKey)), null, 2) + '\n');
   }
-  for (const { node, name, duplicateOf, usesComponent, componentConverted, directory: page } of results) {
+  const failed = new Set(failures.map(({ node }) => node.id));
+  const converted = results.filter(({ node }) => !failed.has(node.id) && !failed.has(node.componentId));
+  for (const { node, name, duplicateOf, usesComponent, componentConverted, directory: page } of converted) {
     console.log(duplicateOf
       ? `Skipped ${node.name} ${node.id}: same as ${duplicateOf}`
       : usesComponent ? `${componentConverted ? 'Shown as props of' : 'Not updated; convert the full file or its component'} ${usesComponent}: ${node.name} ${node.id}`
       : `Generated ${page ?? basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
   }
-  return results.filter(({ duplicateOf }) => !duplicateOf).map(({ node }) => node);
+  const warnings = converted.filter(ownsFiles).flatMap(({ node }) => unsupported(node).map((warning) => ({ component: `${node.name} (${node.id})`, ...warning })));
+  for (const { component, node, message } of warnings) console.log(`Check ${component}: ${node === component ? '' : `${node}: `}${message}`);
+  return {
+    nodes: converted.filter(({ duplicateOf }) => !duplicateOf).map(({ node }) => node),
+    // An instance fails for the same reason as its component.
+    failures: failures.filter(({ node }) => !failed.has(node.componentId)),
+    warnings,
+    changes,
+  };
 }
 
 async function main() {

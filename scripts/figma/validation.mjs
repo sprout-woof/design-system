@@ -1,3 +1,5 @@
+import { visibleTree } from './nodes.mjs';
+
 export function tokenIssues(node, variables) {
   const issues = [];
   function visit(current) {
@@ -16,6 +18,6 @@ export function tokenIssues(node, variables) {
     }
     for (const child of current.children ?? []) visit(child);
   }
-  visit(node);
+  visit(visibleTree(node));
   return issues;
 }

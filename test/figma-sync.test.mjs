@@ -5,7 +5,7 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSync } from '../.storybook/figma-sync/server.ts';
-import { assertConfig, syncFigma, syncSummary } from '../scripts/figma-sync.mjs';
+import { assertConfig, attention, syncFigma, syncSummary } from '../scripts/figma-sync.mjs';
 import { compareTokens, updateTokenSource } from '../scripts/figma/tokens.mjs';
 import publishFigmaSync from '../scripts/publish-figma-sync.mjs';
 
@@ -163,6 +163,45 @@ test('rejects projects that share a CSS prefix, invalid file lists, and tokens w
   assert.throws(() => compareTokens(JSON.parse(tokenSource.replace(`"fileKey": "${FILE}", `, '')), fixture.document, FILE), /color\.primary .* needs figma\.fileKey/);
 });
 
+test('one broken component does not stop the others and keeps its earlier output', async (t) => {
+  const { sync, file, exists } = await withTokens(t, { Sample: tokenSource });
+  const base = `out/Sample/${FILE}/Sample`;
+  const source = (page) => sourceOf(page, 'Sample', FILE, []);
+  await sync(source(structuredClone(fixture.document)));
+  const before = await file(`${base}/ButtonPrimary.tsx`);
+  const page = structuredClone(fixture.document);
+  const primary = primaryOf(page);
+  primary.interactions = [{ trigger: { type: 'ON_HOVER' }, actions: [{ type: 'NODE' }] }];
+  page.children.push({ ...structuredClone(primary), id: '70:1', type: 'INSTANCE', componentId: primary.id });
+  const secondary = page.children.find(({ id }) => id === '13:2');
+  secondary.children[0].characters = 'New label';
+  page.children.push({ ...structuredClone(secondary), id: '70:2' }, { ...structuredClone(secondary), id: '70:3', name: 'State=Hover' });
+  const [result] = await sync(source(page));
+  assert.deepEqual(result.failures.map(({ node }) => node.id).sort(), ['2:5', '70:2', '70:3']);
+  assert.match(result.failures.find(({ node }) => node.id === '70:2').message, /already used by Button\/Secondary \(13:2\)/);
+  assert.equal(await file(`${base}/ButtonPrimary.tsx`), before);
+  assert.match(await file(`${base}/index.ts`), /ButtonPrimary/);
+  assert.match(await file(`${base}/ButtonSecondary.tsx`), /New label/);
+  assert.equal(await exists(`${base}/ButtonPrimaryInstance701.tsx`), false);
+  assert.deepEqual(result.breaking, []);
+  assert.equal(attention([result]), '변환하지 못한 컴포넌트 3개');
+  assert.match(syncSummary([result], []), /### 변환하지 못한 컴포넌트[^]*Button\/Primary `2:5`[^]*only one ON_CLICK/);
+});
+
+test('reports removed and renamed components, because apps may still use them', async (t) => {
+  const { sync } = await withTokens(t, { Sample: tokenSource });
+  const source = (page) => sourceOf(page, 'Sample', FILE, []);
+  await sync(source(structuredClone(fixture.document)));
+  const page = structuredClone(fixture.document);
+  page.children = page.children.filter(({ id }) => id !== '13:2');
+  primaryOf(page).name = 'Button/Main';
+  const [result] = await sync(source(page));
+  assert.deepEqual(result.breaking, [
+    { component: 'Button/Primary (2:5)', message: 'import 이름이 Sample/ButtonPrimary에서 Sample/ButtonMain(으)로 바뀝니다' },
+    { component: 'Button/Secondary (13:2)', message: '컴포넌트가 삭제됩니다' },
+  ]);
+});
+
 const RUN = 'https://github.com/sprout-woof/design-system/actions/runs/42';
 async function follow(view, annotations = {}) {
   const states = [];
@@ -180,6 +219,8 @@ test('the Storybook button reports the pull request, no change, and the failing 
   assert.deepEqual(await follow({ conclusion: 'success', jobs: [convert, { databaseId: 2, name: 'pull-request', conclusion: 'success' }] },
     { 2: [{ annotation_level: 'notice', title: 'Figma sync PR', message: 'https://github.com/pr/1' }] }), { status: 'opened', url: 'https://github.com/pr/1' });
   assert.deepEqual(await follow({ conclusion: 'success', jobs: [convert, { databaseId: 2, name: 'pull-request', conclusion: 'skipped' }] }), { status: 'unchanged', url: RUN });
+  assert.deepEqual(await follow({ conclusion: 'success', jobs: [convert] }, { 1: [{ annotation_level: 'warning', title: 'Figma sync', message: '변환하지 못한 컴포넌트 1개' }] }),
+    { status: 'unchanged', url: RUN, message: '변환하지 못한 컴포넌트 1개' });
   assert.deepEqual(await follow({ conclusion: 'failure', jobs: [{ ...convert, conclusion: 'failure' }] },
     { 1: [{ annotation_level: 'failure', title: null, message: 'Process completed with exit code 1.' }, { annotation_level: 'failure', title: 'Figma sync', message: 'Button (2:5): fill color' }] }),
   { status: 'failed', message: 'Button (2:5): fill color', url: RUN });

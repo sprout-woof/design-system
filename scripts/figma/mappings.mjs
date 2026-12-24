@@ -37,6 +37,15 @@ export const TEXT_STYLE_PROPERTIES = Object.freeze({
   fontSize: 'font-size',
   fontWeight: 'font-weight',
   lineHeightPx: 'line-height',
+  letterSpacing: 'letter-spacing',
 });
+
+// LEFT is what browsers do.
+export const TEXT_ALIGNMENT = Object.freeze({ CENTER: 'center', RIGHT: 'right', JUSTIFIED: 'justify' });
+export const TEXT_CASE = Object.freeze({ UPPER: 'uppercase', LOWER: 'lowercase', TITLE: 'capitalize' });
+export const TEXT_DECORATION = Object.freeze({ UNDERLINE: 'underline', STRIKETHROUGH: 'line-through' });
+
+// Drawn from paths, which the converter does not read.
+export const SHAPE_TYPES = Object.freeze(['VECTOR', 'BOOLEAN_OPERATION', 'STAR', 'LINE', 'REGULAR_POLYGON']);
 
 export const ROOT_NODE_TYPES = Object.freeze(['COMPONENT', 'FRAME', 'INSTANCE']);

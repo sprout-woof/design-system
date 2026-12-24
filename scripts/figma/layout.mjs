@@ -1,3 +1,4 @@
+import { visibleTree } from './nodes.mjs';
 import { LAYOUT_DIRECTIONS, SPACING_PROPERTIES } from './mappings.mjs';
 
 export function layoutIssues(node, variables) {
@@ -20,7 +21,7 @@ export function layoutIssues(node, variables) {
     }
     for (const child of current.children ?? []) visit(child);
   }
-  visit(node);
+  visit(visibleTree(node));
   return issues;
 }
 
