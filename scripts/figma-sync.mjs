@@ -62,13 +62,17 @@ async function syncFile({ root, out, fileKey, strict = [], payload, metadata, pr
   };
 }
 
-/** Update the tokens and every generated component of each registered Figma file. Sources are { fileKey, strict, payload, metadata }. */
-export async function syncFigma({ root, out, sources }) {
-  assertUniqueProjects(sources);
+/**
+ * Update the tokens and every generated component of each source { fileKey, strict, payload, metadata }.
+ * others are registered files { fileKey, metadata } that this run leaves alone but must not clash with.
+ */
+export async function syncFigma({ root, out, sources, others = [] }) {
+  const known = [...others, ...sources];
+  assertUniqueProjects(known);
   const results = [];
   // One at a time, because files of the same project share their tokens.
   for (const source of sources) {
-    const projectFiles = sources.filter(({ metadata }) => metadata.folder_name === source.metadata.folder_name).map(({ fileKey }) => fileKey);
+    const projectFiles = known.filter(({ metadata }) => metadata.folder_name === source.metadata.folder_name).map(({ fileKey }) => fileKey);
     try {
       results.push(await syncFile({ root, out, projectFiles, ...source }));
     } catch (error) {
@@ -113,28 +117,56 @@ ${list(files.map((file) => `\`${file}\``), '없음')}
 ${results.map(fileSummary).join('\n')}`;
 }
 
+const configText = (config) => `${JSON.stringify(config, null, 2)}\n`;
+
+/** Register a file for later syncs. */
+export function addFile(config, fileKey) {
+  if (config.files.some((file) => file.fileKey === fileKey)) throw new Error(`Figma file ${fileKey} is already registered`);
+  const next = { ...config, files: [...config.files, { fileKey }] };
+  assertConfig(next);
+  return next;
+}
+
+async function readFigma(fileKey, token, paths) {
+  try {
+    return await Promise.all(paths.map((path) => fetchFigmaNode(`https://api.figma.com/v1/files/${fileKey}${path}`, token)));
+  } catch (error) {
+    throw new Error(`Cannot read Figma file ${fileKey}: ${error.message}`, { cause: error });
+  }
+}
+
 async function main() {
   const root = resolve(import.meta.dirname, '..');
-  const config = JSON.parse(await readFile(resolve(root, 'figma-sync.config.json'), 'utf8'));
-  assertConfig(config);
+  const configPath = resolve(root, 'figma-sync.config.json');
+  const registered = JSON.parse(await readFile(configPath, 'utf8'));
+  assertConfig(registered);
+  // With a file to add, convert only that file, so its pull request has no unrelated design changes.
+  const added = process.env.FIGMA_ADD_FILE?.trim() || null;
+  const config = added ? addFile(registered, added) : registered;
   const token = figmaToken();
-  const sources = await Promise.all(config.files.map(async ({ fileKey, strict }) => {
-    try {
-      const [payload, metadata] = await Promise.all(['', '/meta'].map((path) =>
-        fetchFigmaNode(`https://api.figma.com/v1/files/${fileKey}${path}`, token)));
+  const [sources, others] = await Promise.all([
+    Promise.all(config.files.filter(({ fileKey }) => !added || fileKey === added).map(async ({ fileKey, strict }) => {
+      const [payload, metadata] = await readFigma(fileKey, token, ['', '/meta']);
       return { fileKey, strict, payload, metadata: metadata.file };
-    } catch (error) {
-      throw new Error(`Cannot read Figma file ${fileKey}: ${error.message}`, { cause: error });
-    }
-  }));
-  const results = await syncFigma({ root, out: config.out, sources });
-  const paths = ['design-data', config.out];
+    })),
+    Promise.all(config.files.filter(({ fileKey }) => added && fileKey !== added).map(async ({ fileKey }) => {
+      const [metadata] = await readFigma(fileKey, token, ['/meta']);
+      return { fileKey, metadata: metadata.file };
+    })),
+  ]);
+  const results = await syncFigma({ root, out: config.out, sources, others });
+  if (added) await writeFile(configPath, configText(config));
+  const paths = ['design-data', 'figma-sync.config.json', config.out];
   const files = execFileSync('git', ['-c', 'core.quotePath=false', 'status', '--porcelain', '--untracked-files=all', '--no-renames', '--', ...paths], { cwd: root, encoding: 'utf8' })
     .split('\n').filter(Boolean).map((line) => line.slice(3));
   const summary = syncSummary(results, files);
   if (process.env.FIGMA_SYNC_SUMMARY) {
     await mkdir(dirname(process.env.FIGMA_SYNC_SUMMARY), { recursive: true });
     await writeFile(process.env.FIGMA_SYNC_SUMMARY, summary);
+    if (added) {
+      const { fileKey, projectName, fileName } = results[0];
+      await writeFile(resolve(dirname(process.env.FIGMA_SYNC_SUMMARY), 'added.json'), JSON.stringify({ fileKey, projectName, fileName }));
+    }
   }
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `changed=${files.length > 0}\n`);
   console.log(`\n${summary}`);

@@ -155,6 +155,8 @@ test('moving one file out of a project does not take the other files\' tokens', 
 test('rejects projects that share a CSS prefix, invalid file lists, and tokens without a file', async (t) => {
   const { sync } = await withTokens(t, {});
   await assert.rejects(sync(sourceOf(fixture.document, 'My Shop', 'a'), sourceOf(fixture.document, 'my-shop', 'b')), /same CSS prefix "my-shop"/);
+  const others = [{ fileKey: 'b', metadata: { name: 'x', folder_name: 'my-shop' } }];
+  await assert.rejects(syncFigma({ root: '/nonexistent', out: 'out', sources: [sourceOf(fixture.document, 'My Shop', 'a')], others }), /same CSS prefix/);
   assert.throws(() => assertConfig({ out: 'out', files: [{ fileKey: 'https://www.figma.com/design/abc' }] }), /not a Figma file key/);
   assert.throws(() => assertConfig({ out: 'out', files: [{ fileKey: 'abc' }, { fileKey: 'abc' }] }), /listed twice/);
   assert.throws(() => assertConfig({ out: 'out', fileKey: 'abc' }), /at least one Figma file/);
@@ -207,21 +209,21 @@ test('repeated syncs update one pull request and never replace human commits', a
   const github = {
     paginate: async () => issues,
     rest: {
-      issues: { listForRepo: {}, create: async ({ title, body }) => { issues.push({ number: 8, title, body }); return { data: issues[0] }; } },
+      issues: { listForRepo: {}, create: async ({ title, body }) => { issues.push({ number: 8 + issues.length * 2, title, body }); return { data: issues.at(-1) }; } },
       pulls: {
         list: async ({ head }) => ({ data: pulls.filter((pull) => `o:${pull.head}` === head) }),
-        create: async (pull) => { pulls.push({ ...pull, number: 9, html_url: 'pr/9' }); return { data: pulls[0] }; },
+        create: async (pull) => { const number = 9 + pulls.length * 2; pulls.push({ ...pull, number, html_url: `pr/${number}` }); return { data: pulls.at(-1) }; },
         update: async ({ body }) => { pulls[0].body = body; return { data: pulls[0] }; },
       },
     },
   };
   let count = 0;
-  const publish = async (content) => {
+  const publish = async (content, added) => {
     const work = join(root, `work${count += 1}`);
     git(root, 'clone', '-q', remote, work);
     await writeFile(join(work, 'design-data/tokens.json'), content);
     return publishFigmaSync({
-      github, core: { notice() {} }, paths: ['design-data'], summaryPath,
+      github, core: { notice() {} }, paths: ['design-data'], summaryPath, added,
       context: { repo: { owner: 'o', repo: 'r' }, payload: { repository: { default_branch: 'main' } }, serverUrl: 'https://github.com', runId: 1 },
       exec: { getExecOutput: async (command, args) => ({ stdout: execFileSync(command, args, { cwd: work, encoding: 'utf8', stdio: 'pipe' }) }) },
     });
@@ -239,6 +241,13 @@ test('repeated syncs update one pull request and never replace human commits', a
   assert.equal(git(remote, 'show', '8-figma-sync:design-data/tokens.json'), 'two');
   assert.equal(git(remote, 'rev-list', '--count', 'main..8-figma-sync'), '1');
   assert.equal(issues.length, 1); assert.equal(pulls.length, 1);
+
+  // An added project gets its own issue, branch, and pull request.
+  const synced = head();
+  assert.equal(await publish('shop', { fileKey: 'abc', projectName: 'My\n@Shop', fileName: 'Web' }), 'pr/11');
+  assert.equal(pulls[1].title, 'feat(figma): add My Shop project (#10)');
+  assert.equal(git(remote, 'show', '10-figma-add:design-data/tokens.json'), 'shop');
+  assert.equal(head(), synced);
 
   git(seed, 'fetch', '-q'); git(seed, 'checkout', '-q', '8-figma-sync'); git(seed, 'commit', '-q', '--allow-empty', '-m', 'human'); git(seed, 'push', '-q', 'origin', '8-figma-sync');
   const human = head();

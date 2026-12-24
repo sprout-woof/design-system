@@ -81,7 +81,7 @@ Storybook 상단의 **Figma 동기화** 버튼은 GitHub Actions의 [`Figma sync
 
 처음 한 번 저장소에 설정합니다.
 
-1. Figma에서 파일 내용(`file_content:read`)과 파일 메타데이터(`file_metadata:read`) 읽기 권한만 가진 개인 액세스 토큰을 만들고, `gh secret set FIGMA_ACCESS_TOKEN --repo sprout-woof/design-system`을 실행해 프롬프트에 입력합니다.
+1. Figma에서 파일 내용(`file_content:read`)과 파일 메타데이터(`file_metadata:read`) 읽기 권한, 그리고 프로젝트 목록을 보려면 폴더(`folders:read`) 읽기 권한만 가진 개인 액세스 토큰을 만들고, `gh secret set FIGMA_ACCESS_TOKEN --repo sprout-woof/design-system`을 실행해 프롬프트에 입력합니다.
 2. 저장소 **Settings → Actions → General → Workflow permissions**에서 **Allow GitHub Actions to create and approve pull requests**를 켭니다.
 
 Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저장소 쓰기 권한이 없습니다. PR을 만드는 작업에는 Figma 토큰이 없습니다.
@@ -90,20 +90,9 @@ Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저�
 
 ### 프로젝트 추가
 
-1. `figma-sync.config.json`의 `files`에 Figma 파일 키를 추가합니다. 파일 키는 파일 주소에서 `figma.com/design/` 바로 뒤에 있는 값입니다. `FIGMA_ACCESS_TOKEN`의 계정이 그 파일을 볼 수 있어야 합니다.
-
-   ```json
-   {
-     "out": "examples/figma",
-     "files": [
-       { "fileKey": "o87CApWHofYXTisObUnH6X", "strict": ["Button/Primary"] },
-       { "fileKey": "새_파일_키" }
-     ]
-   }
-   ```
-
-2. `main`에 병합한 뒤 **Figma 동기화**를 누릅니다. 프로젝트 이름은 Figma에서 읽어 폴더·Storybook·CSS 이름에 사용합니다.
-3. 색과 간격을 토큰으로 쓰려면 `design-data/<프로젝트>/tokens.json`을 만들고, 동기화 PR의 **등록되지 않은 Variable** 목록을 보고 이름을 붙입니다. 토큰 하나는 한 줄로 적습니다. 등록하기 전에는 `#2563EB` 같은 값이 그대로 들어갑니다.
+1. 로컬 Storybook 상단의 **프로젝트 추가**를 누르고 Figma 팀 주소를 넣습니다. 토큰으로 볼 수 있는 프로젝트와 파일이 나옵니다. 팀 주소는 Figma에서 팀 페이지를 열면 볼 수 있고(`…/team/숫자…`), 다음부터 다시 쓰도록 브라우저에만 저장합니다. 디자인 파일 주소를 바로 넣어도 됩니다.
+2. 파일을 골라 추가 PR을 만들고 병합합니다. PR에는 `figma-sync.config.json` 등록과 그 파일의 변환 결과만 들어갑니다. 이후에는 **Figma 동기화**가 이 파일도 갱신합니다.
+3. 색과 간격을 토큰으로 쓰려면 `design-data/<프로젝트>/tokens.json`을 만들고, PR의 **등록되지 않은 Variable** 목록을 보고 이름을 붙입니다. 토큰 하나는 한 줄로 적습니다. 등록하기 전에는 `#2563EB` 같은 값이 그대로 들어갑니다.
 
    ```json
    {
@@ -112,6 +101,8 @@ Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저�
      }
    }
    ```
+
+`design-system`은 공개 저장소이므로 추가한 프로젝트의 이름과 디자인을 누구나 볼 수 있습니다. 목록은 로컬 Storybook 서버가 `FIGMA_ACCESS_TOKEN`이나 Keychain의 토큰으로 읽고, 토큰을 브라우저로 보내지 않습니다. 정적으로 배포한 Storybook에서는 GitHub Actions의 **Run workflow**에 파일 키를 넣어 추가합니다. 여러 프로젝트를 추가할 때는 앞의 추가 PR을 병합한 뒤 다음 프로젝트를 추가해야 충돌하지 않습니다.
 
 토큰과 CSS 이름은 프로젝트마다 따로 관리하므로 이름이나 Variable ID가 같아도 섞이지 않습니다. 같은 프로젝트의 파일들은 토큰 파일을 함께 씁니다. `files`에서 파일을 빼도 이미 생성된 폴더는 지우지 않으므로 필요 없으면 직접 삭제합니다.
 

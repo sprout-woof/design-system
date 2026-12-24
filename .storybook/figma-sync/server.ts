@@ -1,11 +1,12 @@
 import { execFile } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { REPOSITORY, REQUEST_STATE, START, STATE, WORKFLOW, WORKFLOW_URL, type SyncState } from './constants.ts';
+import { ADD, FILES, LIST, REPOSITORY, REQUEST_STATE, START, STATE, WORKFLOW, WORKFLOW_URL, type SyncState } from './constants.ts';
+import { listFiles } from './projects.ts';
 
 interface Channel {
-  on(event: string, listener: () => void): void;
-  emit(event: string, state: SyncState): void;
+  on(event: string, listener: (value?: unknown) => void): void;
+  emit(event: string, value: unknown): void;
 }
 interface Annotation { annotation_level: string; title: string | null; message: string }
 interface Job { databaseId: number; name: string; conclusion: string }
@@ -22,12 +23,12 @@ function describe(error: unknown) {
   return stderr?.trim() || message || String(error);
 }
 
-/** Start the workflow with the developer's own gh login and follow it to its result. */
-export async function runSync(runGh: RunGh, update: (state: SyncState) => void, pollMs = POLL_MS) {
+/** Start the workflow with the developer's own gh login and follow it to its result. With fileKey it adds that Figma file. */
+export async function runSync(runGh: RunGh, update: (state: SyncState) => void, pollMs = POLL_MS, fileKey?: string) {
   let url = WORKFLOW_URL;
   try {
     update({ status: 'running', url });
-    const started = await runGh(['workflow', 'run', WORKFLOW, '--repo', REPOSITORY]);
+    const started = await runGh(['workflow', 'run', WORKFLOW, '--repo', REPOSITORY, ...(fileKey ? ['-f', `file_key=${fileKey}`] : [])]);
     const id = started.match(/\/actions\/runs\/(\d+)/)?.[1];
     if (!id) throw new Error('실행 번호를 확인하지 못했습니다. gh를 최신 버전으로 올리거나 GitHub에서 결과를 확인하세요.');
     url = `https://github.com/${REPOSITORY}/actions/runs/${id}`;
@@ -59,9 +60,14 @@ export async function runSync(runGh: RunGh, update: (state: SyncState) => void, 
   }
 }
 
-export function registerFigmaSync(channel: Channel, runGh: RunGh = gh) {
+export function registerFigmaSync(channel: Channel, runGh: RunGh = gh, list = listFiles) {
   let state: SyncState = { status: 'idle' };
   const update = (next: SyncState) => { state = next; channel.emit(STATE, state); };
   channel.on(REQUEST_STATE, () => channel.emit(STATE, state));
   channel.on(START, () => { if (state.status !== 'running') void runSync(runGh, update); });
+  channel.on(LIST, async (address) => channel.emit(FILES, await list(address)));
+  channel.on(ADD, (fileKey) => {
+    if (state.status === 'running' || typeof fileKey !== 'string' || !/^[A-Za-z0-9]+$/.test(fileKey)) return;
+    void runSync(runGh, update, POLL_MS, fileKey);
+  });
 }
