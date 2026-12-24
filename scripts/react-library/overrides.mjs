@@ -62,6 +62,14 @@ export function cleanParts(parts, tokens) {
   return Object.fromEntries(Object.keys(parts).sort().map((part) => [part, pick(parts[part], Object.keys(PROPERTIES))]).filter(([, changes]) => Object.keys(changes).length));
 }
 
+/** A name for an instance that can be told apart from the others of its component. */
+export function cleanName(value, others) {
+  const name = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+  if (!name || name.length > 40) throw new Error('인스턴스 이름은 1~40자로 입력하세요.');
+  if (['Original', 'Docs', ...others].some((other) => other.toLowerCase() === name.toLowerCase())) throw new Error(`"${name}"은(는) 이미 있는 이름입니다.`);
+  return name;
+}
+
 /** The parts of a component, or of an instance, which follows its component wherever it has no value of its own. */
 export function mergedParts(components, component) {
   const own = components[component] ?? {};
@@ -73,25 +81,47 @@ export function mergedParts(components, component) {
 /** Only inside one story. Dialogs and toasts are drawn next to it on the page, which names the story in use. */
 const within = (story, selector) => `:is([data-react-story="${story}"], body[data-react-story="${story}"] > :not(#storybook-root, #storybook-docs)) ${selector}, body[data-react-story="${story}"] > ${selector}`;
 
-/** The changes to one component or instance as CSS that wins over its own styles. story: the id of the only story to change. */
-export function overridesCss({ theme = {}, components = {} }, component, tokens = {}, story = 'story') {
-  const parts = mergedParts(components, component);
-  const { font, ...colors } = theme;
-  const rules = Object.entries(colors).map(([name, value]) => [name, resolveColor(value, tokens)]).filter(([, value]) => value)
-    .map(([name, value]) => `:root:root { --${name}: ${value}; }`);
-  if (font) rules.push(`body, [data-sonner-toaster] { font-family: ${family(font)} !important; }`);
-  for (const [part, changes] of Object.entries(parts)) {
+/** What can be used of the colors and font of a project, as [variables, font]. A value that is not valid, such as a token that is gone, leaves the original. */
+function themeValues({ font, ...colors }, tokens) {
+  const variables = Object.entries(colors).filter(([name, value]) => /^[a-z-]+$/.test(name) && isColor(value, tokens)).map(([name, value]) => `--${name}: ${resolveColor(value, tokens)};`);
+  return [variables.join(' '), font && isFont(font) ? family(font) : null];
+}
+
+/** place: puts the selector of a part where the changes apply. */
+function partRules(parts, tokens, place) {
+  return Object.entries(parts).filter(([part]) => isPart(part)).flatMap(([part, changes]) => Object.entries(changes).flatMap(([name, change]) => {
+    if (!Object.hasOwn(PROPERTIES, name) || typeof change !== 'string' || !PROPERTIES[name].valid(change, tokens)) return [];
     const selector = partSelector(part);
-    for (const [name, change] of Object.entries(changes)) {
-      const { css, value: toCss } = PROPERTIES[name];
-      const value = toCss(change, tokens);
-      if (!value) continue;
-      rules.push(`${within(story, selector)} { ${css}: ${value} !important; }`);
-      if (name !== 'background') continue;
-      // Keep the response to the pointer, and the arrow of a tooltip in the color of its box.
-      rules.push(`${within(story, `${selector}:is(button, a):hover`)} { background-color: color-mix(in oklab, ${value} 90%, transparent) !important; }`);
-      rules.push(`${within(story, `${selector} > span > svg:has(> polygon)`)} { background-color: ${value} !important; fill: ${value} !important; }`);
-    }
-  }
-  return rules.join('\n');
+    const value = PROPERTIES[name].value(change, tokens);
+    const rules = [`${place(selector)} { ${PROPERTIES[name].css}: ${value} !important; }`];
+    // Keep the response to the pointer, and the arrow of a tooltip in the color of its box.
+    if (name === 'background') rules.push(
+      `${place(`${selector}:is(button, a):hover`)} { background-color: color-mix(in oklab, ${value} 90%, transparent) !important; }`,
+      `${place(`${selector} > span > svg:has(> polygon)`)} { background-color: ${value} !important; fill: ${value} !important; }`,
+    );
+    return rules;
+  }));
+}
+
+/** The changes to one component or instance in Storybook, as CSS that wins over its own styles. story: the id of the only story to change. */
+export function overridesCss({ theme = {}, components = {} }, component, tokens = {}, story = 'story') {
+  const [variables, font] = themeValues(theme, tokens);
+  return [
+    variables && `:root:root { ${variables} }`,
+    font && `body, [data-sonner-toaster] { font-family: ${font} !important; }`,
+    ...partRules(mergedParts(components, component), tokens, (selector) => within(story, selector)),
+  ].filter(Boolean).join('\n');
+}
+
+/** The same for the package, where every part carries the id of its scope, also in a dialog that is drawn elsewhere on the page. */
+export function scopeCss(theme, parts, tokens, id) {
+  const scope = `[data-scope="${id}"]`;
+  const [variables, font] = themeValues(theme, tokens);
+  return [
+    variables && `${scope}, .scope-${id} { ${variables} }`,
+    // Only on the outermost part, so that the parts in it can follow a font of their own box.
+    font && `${scope}:not(${scope} *), .scope-${id} { font-family: ${font} !important; }`,
+    // Toasts have no data-slot. Their list has the id as a class.
+    ...partRules(parts, tokens, (selector) => selector.startsWith('[data-slot=') ? `${scope}${selector}` : `.scope-${id} ${selector}`),
+  ].filter(Boolean).join('\n');
 }

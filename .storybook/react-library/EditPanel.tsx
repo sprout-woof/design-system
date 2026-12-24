@@ -1,9 +1,11 @@
 import React, { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button, Form, Link } from 'storybook/internal/components';
 import { useChannel, useStorybookApi, useStorybookState } from 'storybook/manager-api';
-import { linkedToken, matchTokens, resolveColor, tokenLink } from '../../scripts/react-library/overrides.mjs';
+import { createPatch, isEmpty, mergePatch, requestBlock, requestIssue } from '../../scripts/react-library/changes.mjs';
+import { cleanName, linkedToken, matchTokens, resolveColor, tokenLink } from '../../scripts/react-library/overrides.mjs';
 import { InstanceBar } from './InstanceBar';
-import { CONTEXT, EDIT, INSTANCE, PANEL, PICKER_READY, PUBLISH, REQUEST_STATE, SAVE, SELECTED, STATE, type Changes, type LibraryState, type Overrides, type ProjectContext, type SelectedPart } from './constants';
+import { REPOSITORY } from '../figma-sync/constants';
+import { CONTEXT, EDIT, INSTANCE, isStatic, PANEL, PICKER_READY, PUBLISH, REQUEST_STATE, SAVE, SELECTED, STATE, type Changes, type LibraryState, type Overrides, type ProjectContext, type SelectedPart } from './constants';
 import { partLabel, themeLabel } from './labels';
 
 const WEIGHTS = { 300: '얇게', 400: '보통', 500: '중간', 600: '조금 굵게', 700: '굵게', 800: '아주 굵게' };
@@ -14,11 +16,19 @@ const note: CSSProperties = { fontSize: 12, opacity: 0.75 };
 /** null puts the original back. */
 type OnChange = (value: string | null) => void;
 const without = <T,>(changes: Record<string, T>, name: string): Record<string, T> => Object.fromEntries(Object.entries(changes).filter(([other]) => other !== name));
-const same = (one: Overrides, other: Overrides) => {
-  const flat = ({ theme = {}, components = {} }: Overrides) => JSON.stringify([Object.entries(theme).sort(),
-    Object.entries(components).flatMap(([component, parts]) => Object.entries(parts).flatMap(([part, changes]) => Object.entries(changes).map((change) => [component, part, ...change].join(' ')))).sort()]);
-  return flat(one) === flat(other);
-};
+const patchKey = (project: string) => `react-library/changes/${project}`;
+/** Unsaved changes of the published Storybook, which outlive a reload until they are published. */
+function storedPatch(project: string, saved: Overrides): Overrides {
+  if (!isStatic) return {};
+  try {
+    const patch: Overrides = JSON.parse(localStorage.getItem(patchKey(project)) ?? '{}');
+    // An added instance was published when its component has one with that name.
+    const published = Object.entries(patch.instances ?? {}).filter(([key, name]) => key.includes('/new-')
+      && Object.entries(saved.instances ?? {}).some(([other, taken]) => taken === name && other.split('/')[0] === key.split('/')[0])).map(([key]) => key);
+    const rest = <T,>(group: Record<string, T> = {}): Record<string, T> => Object.fromEntries(Object.entries(group).filter(([key]) => !published.includes(key)));
+    return { ...patch, components: rest(patch.components), instances: rest(patch.instances) };
+  } catch { return {}; }
+}
 function contrast(one: string, other: string) {
   const [light, dark] = [one, other].map((color) => {
     const [red, green, blue] = [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16) / 255).map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
@@ -78,19 +88,30 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
   const place = story?.importPath?.match(/\/examples\/react\/projects\/([^/]+)\/([^/]+)\//);
   const project = active && api.getIsPanelShown() && layout ? (place?.[1] ?? null) : null;
   const instance: string | undefined = story?.type === 'story' ? story.parameters?.reactInstance : undefined;
-  const component = `${place?.[2] ?? ''}${instance ? `/${instance}` : ''}`;
+  // An instance that is not published yet has no story, so it is shown in the open one.
+  const [pending, setPending] = useState<string | null>(null);
+  const component = pending ?? `${place?.[2] ?? ''}${instance ? `/${instance}` : ''}`;
   const [context, setContext] = useState<ProjectContext | null>(null);
   const [part, setPart] = useState<SelectedPart | null>(null);
   const [state, setState] = useState<Partial<LibraryState>>({});
-  // Unsaved changes stay when another project is opened.
-  const [drafts, setDrafts] = useState<Record<string, Overrides>>({});
+  const [message, setMessage] = useState<string | null>(null);
+  // Unsaved changes by project, as what differs from the saved ones.
+  const [patches, setPatches] = useState<Record<string, Overrides>>({});
   const known = context?.project === project ? context : null;
-  const overrides = (project && drafts[project]) || known?.saved || {};
-  const tell = () => emit(EDIT, { project, part: part?.part ?? null, overrides: known ? overrides : undefined });
-  const emit = useChannel({ [CONTEXT]: setContext, [SELECTED]: setPart, [STATE]: setState, [PICKER_READY]: () => { emit(EDIT, { project: null }); tell(); } }, [project, part?.part, known, overrides]);
-  useEffect(() => { emit(REQUEST_STATE); }, []);
-  useEffect(() => setPart(null), [storyId]);
-  useEffect(tell, [project, part?.part, known, JSON.stringify(overrides)]);
+  const patch = known ? patches[known.project] ?? storedPatch(known.project, known.saved) : {};
+  const overrides: Overrides = known ? mergePatch(known.saved, patch) : {};
+  const keep = (next: Overrides) => {
+    if (!known) return;
+    const changes: Overrides = createPatch(known.saved, next);
+    setPatches({ ...patches, [known.project]: changes });
+    if (!isStatic) return;
+    if (isEmpty(changes)) localStorage.removeItem(patchKey(known.project)); else localStorage.setItem(patchKey(known.project), JSON.stringify(changes));
+  };
+  const tell = () => emit(EDIT, { project, part: part?.part ?? null, overrides: known ? overrides : undefined, view: pending });
+  const emit = useChannel({ [CONTEXT]: setContext, [SELECTED]: setPart, [STATE]: setState, [PICKER_READY]: () => { emit(EDIT, { project: null }); tell(); } }, [project, part?.part, known, overrides, pending]);
+  useEffect(() => { if (!isStatic) emit(REQUEST_STATE); }, []);
+  useEffect(() => { setPart(null); setPending(null); }, [storyId]);
+  useEffect(tell, [project, part?.part, known, JSON.stringify(overrides), pending]);
   // The preview must not keep reacting to presses when this panel is gone.
   useEffect(() => () => emit(EDIT, { project: null }), []);
   // Open an added instance as soon as Storybook has found its story. The answer can also come after a reload of the preview.
@@ -108,14 +129,30 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
   if (!project || !known) return <p style={{ padding: 16 }}>프로젝트 안의 React 컴포넌트를 고르세요.</p>;
 
   const { tokens, saved, colors, fonts } = known;
-  const { theme = {}, components = {} } = overrides;
+  const { theme = {}, components = {}, instances = {} } = overrides;
   const parts = components[component] ?? {};
   const changes = part ? parts[part.part] ?? {} : theme;
   const change = (name: string): OnChange => (value) => {
     const next = value === null ? without(changes, name) : { ...changes, [name]: value };
-    setDrafts({ ...drafts, [project]: part ? { theme, components: { ...components, [component]: { ...parts, [part.part]: next } } } : { theme: next, components } });
+    keep(part ? { ...overrides, components: { ...components, [component]: { ...parts, [part.part]: next } } } : { ...overrides, theme: next });
   };
-  const unsaved = !same(overrides, saved);
+  const changed: Overrides = createPatch(saved, overrides);
+  const unsaved = !isEmpty(changed);
+  /** Only in the published Storybook: an instance is a change like any other until it is published. */
+  const nameInstance = (key: string, name: string) => {
+    try {
+      const others = Object.entries(instances).filter(([other]) => other !== key && other.split('/')[0] === key.split('/')[0]).map(([, taken]) => taken);
+      keep({ ...overrides, instances: { ...instances, [key]: cleanName(name, others) } });
+      if (key.includes('/new-')) { setPart(null); setPending(key); }
+      setMessage(null);
+    } catch (error) { setMessage((error as Error).message); }
+  };
+  const request = async () => {
+    const { url, pasted } = requestIssue(REPOSITORY, project, changed);
+    if (pasted) await navigator.clipboard.writeText(requestBlock(project, changed));
+    window.open(url, '_blank', 'noopener');
+    setMessage(pasted ? '바꾼 내용을 복사했습니다. 열린 GitHub 이슈에 붙여 넣고 제출하면 PR이 만들어집니다.' : '열린 GitHub 이슈를 제출하면 PR이 만들어집니다. 병합되면 이 사이트에 반영됩니다.');
+  };
   const busy = ['adding', 'saving', 'publishing'].includes(state.status ?? '');
   const now = (name: 'text' | 'background') => resolveColor(changes[name], tokens) ?? part?.[name];
   const ratio = part && now('text') ? contrast(now('text')!, now('background') ?? part.behind) : 21;
@@ -123,14 +160,17 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
 
   return (
     <div style={{ padding: 16, display: 'grid', gap: 12, fontSize: 13 }}>
-      <InstanceBar key={storyId} component={place![2]} name={instance ? story!.name : null} busy={busy}
-        onAdd={(name) => { setAdding(true); emit(INSTANCE, { project, component: place![2], name }); }}
-        onRename={(name) => emit(INSTANCE, { project, component: place![2], id: instance, name })}
+      <InstanceBar key={`${storyId} ${pending}`} component={place![2]} name={pending || instance ? instances[component] ?? null : null} isInstance={Boolean(pending || instance)} busy={busy}
+        added={Object.entries(instances).filter(([key]) => key.startsWith(`${place![2]}/new-`)).map(([key, name]) => ({ key, name }))} pending={pending} onShow={(key) => { setPart(null); setPending(key); }}
+        onAdd={(name) => isStatic ? nameInstance(`${place![2]}/new-${Date.now().toString(36)}`, name) : (setAdding(true), emit(INSTANCE, { project, component: place![2], name }))}
+        onRename={(name) => isStatic ? nameInstance(component, name) : emit(INSTANCE, { project, component: place![2], id: instance, name })}
         onRemove={() => {
           // Its unsaved changes would otherwise be saved to a file that is gone.
-          if (drafts[project]) setDrafts({ ...drafts, [project]: { theme, components: without(components, component) } });
-          api.selectStory(`${storyId.split('--')[0]}--original`);
-          emit(INSTANCE, { project, component: place![2], id: instance });
+          keep({ ...overrides, components: without(components, component), instances: isStatic ? without(instances, component) : instances });
+          setPart(null);
+          setPending(null);
+          if (!isStatic) emit(INSTANCE, { project, component: place![2], id: instance });
+          if (instance && !pending) api.selectStory(`${storyId.split('--')[0]}--original`);
         }} />
       {part ? (
         <section aria-label="선택한 부분">
@@ -156,7 +196,7 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
               </Form.Select>
             </Row>
           </>}
-          <p style={{ ...note, margin: '8px 0 0' }}>{instance ? '이 인스턴스에서만 바뀝니다. 원본을 고르면 Original의 값을 따릅니다.' : `${project}의 ${component}에서 같은 부분은 모두 함께 바뀝니다. 인스턴스도 따로 바꾸지 않은 값은 함께 바뀝니다.`}</p>
+          <p style={{ ...note, margin: '8px 0 0' }}>{pending || instance ? '이 인스턴스에서만 바뀝니다. 원본을 고르면 Original의 값을 따릅니다.' : `${project}의 ${component}에서 같은 부분은 모두 함께 바뀝니다. 인스턴스도 따로 바꾸지 않은 값은 함께 바뀝니다.`}</p>
         </section>
       ) : (
         <section aria-label="프로젝트 전체">
@@ -164,18 +204,18 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
           <details>
             <summary style={{ cursor: 'pointer', padding: '4px 0' }}>{project} 전체에 적용할 색과 글꼴</summary>
             <FontRow value={theme.font} shown="원본" fonts={fonts} onChange={change('font')} />
-            <Button ariaLabel={false} size="small" onClick={() => setDrafts({ ...drafts, [project]: { components, theme: { ...theme, ...matchTokens(Object.keys(colors), tokens) } } })}>이름이 같은 디자인 토큰에 연결</Button>
+            <Button ariaLabel={false} size="small" onClick={() => keep({ ...overrides, theme: { ...theme, ...matchTokens(Object.keys(colors), tokens) } })}>이름이 같은 디자인 토큰에 연결</Button>
             {Object.entries(colors).map(([name, original]) => <ColorRow key={name} label={themeLabel(name)} value={theme[name]} shown={original} tokens={tokens} onChange={change(name)} />)}
           </details>
         </section>
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <Button ariaLabel={false} variant="solid" disabled={!unsaved || busy} onClick={() => emit(SAVE, { project, overrides })}>저장</Button>
-        <Button ariaLabel={false} disabled={!unsaved || busy} onClick={() => setDrafts({ ...drafts, [project]: saved })}>되돌리기</Button>
-        <Button ariaLabel={false} disabled={unsaved || busy} onClick={() => emit(PUBLISH)}>공개 저장소에 PR 올리기</Button>
+        <Button ariaLabel={false} variant="solid" disabled={!unsaved || busy} onClick={() => isStatic ? void request() : emit(SAVE, { project, overrides })}>{isStatic ? 'GitHub에 저장 ↗' : '저장'}</Button>
+        <Button ariaLabel={false} disabled={!unsaved || busy} onClick={() => { keep(saved); setPending(null); setMessage(null); }}>되돌리기</Button>
+        {!isStatic && <Button ariaLabel={false} disabled={unsaved || busy} onClick={() => emit(PUBLISH)}>공개 저장소에 PR 올리기</Button>}
       </div>
       <div role="status" style={{ minHeight: 18 }}>
-        {state.status === 'saving' ? '저장하는 중…' : state.status === 'publishing' ? 'PR을 올리는 중…' : unsaved && state.status !== 'failed' ? '저장하지 않은 변경이 있습니다.' : state.message}
+        {message ?? (state.status === 'saving' ? '저장하는 중…' : state.status === 'publishing' ? 'PR을 올리는 중…' : unsaved && state.status !== 'failed' ? (isStatic ? '바꾼 내용은 이 브라우저에만 있습니다. 저장하려면 저장소 쓰기 권한이 있는 GitHub 계정이 필요합니다.' : '저장하지 않은 변경이 있습니다.') : state.message)}
         {state.url && !unsaved && <> <Link href={state.url} target="_blank" rel="noreferrer">PR 보기 ↗</Link></>}
       </div>
     </div>

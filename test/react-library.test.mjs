@@ -4,10 +4,12 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { createPatch, isEmpty, mergePatch, parseRequest, requestIssue } from '../scripts/react-library/changes.mjs';
 import { addComponents, listComponents } from '../scripts/react-library/library.mjs';
 import { matchTokens, mergedParts, overridesCss, tokenColors } from '../scripts/react-library/overrides.mjs';
 import { partSelector } from '../scripts/react-library/parts.mjs';
-import { addInstance, removeInstance, renameInstance, saveOverrides, updateProjects } from '../scripts/react-library/projects.mjs';
+import { addInstance, applyChanges, removeInstance, renameInstance, saveOverrides, updateProjects } from '../scripts/react-library/projects.mjs';
+import publishRequest, { mayChange } from '../scripts/react-library/publish-request.mjs';
 import { publishLibrary } from '../scripts/react-library/publish.mjs';
 
 const ui = (name, content, more = {}) => ({ name, files: [{ path: `registry/new-york-v4/ui/${name}.tsx`, content }], ...more });
@@ -215,4 +217,59 @@ test('uploads only the React components and leaves the working copy alone', asyn
 
   await writeFile(join(root, 'package.json'), '{ "name": "changed", "devDependencies": {} }\n');
   await assert.rejects(publish(), /관계없는 변경/);
+});
+
+test('changes made on the published site reach the files through an issue', async (t) => {
+  const { root, options, file } = await workspace(t);
+  await writeFile(join(root, 'examples/react/theme.css'), ':root {\n  --primary: black;\n  --border: gray;\n}\n');
+  await mkdir(join(root, 'examples/figma/shop'), { recursive: true });
+  await addComponents(['dialog'], options);
+  await addInstance('shop', 'Dialog', 'old', { root });
+  await addInstance('shop', 'Dialog', 'gone', { root });
+  await saveOverrides('shop', { theme: { primary: '#111111' }, components: { Dialog: { 'dialog-title': { text: '#222222', size: '20px' } } } }, { root });
+
+  const saved = { theme: { primary: '#111111' }, components: { Dialog: { 'dialog-title': { text: '#222222', size: '20px' } }, 'Dialog/instance-1': {} }, instances: { 'Dialog/instance-1': 'old', 'Dialog/instance-2': 'gone' } };
+  const next = { theme: { border: '#333333' }, components: { Dialog: { 'dialog-title': { size: '20px' } }, 'Dialog/instance-1': {}, 'Dialog/new-x': { 'dialog-title': { text: '#dc2626' } } }, instances: { 'Dialog/instance-1': 'new', 'Dialog/new-x': 'old' } };
+  const patch = createPatch(saved, next);
+  assert.deepEqual(mergePatch(saved, patch), next);
+  assert.ok(isEmpty(createPatch(next, mergePatch(next, patch))));
+
+  const { url, pasted } = requestIssue('o/r', 'shop', patch);
+  assert.equal(pasted, false);
+  const request = parseRequest(new URL(url).searchParams.get('body').replaceAll('\n', '\r\n'));
+  assert.deepEqual(request, { project: 'shop', changes: patch });
+  await applyChanges(request.project, request.changes, { root });
+  const json = async (path) => JSON.parse(await file(`projects/shop/${path}`));
+  assert.deepEqual(await json('theme.json'), { border: '#333333' });
+  assert.deepEqual(await json('Dialog/overrides.json'), { 'dialog-title': { size: '20px' } });
+  assert.deepEqual(await json('Dialog/instances/instance-1.json'), { name: 'new', parts: {} });
+  await applyChanges('shop', { components: { Dialog: null } }, { root });
+  await assert.rejects(json('Dialog/overrides.json'), /ENOENT/);
+  const stories = await file('projects/shop/Dialog/Dialog.stories.tsx');
+  assert.match(stories, /name: "old"/);
+  assert.doesNotMatch(stories, /"gone"/);
+
+  await assert.rejects(applyChanges('../shop', {}, { root }), /없는 프로젝트/);
+  await assert.rejects(applyChanges('shop', { instances: { '../x/new-1': 'a' } }, { root }), /없는 컴포넌트/);
+  await assert.rejects(applyChanges('shop', { components: { 'Dialog/../../x': { a: { text: '#000000' } } } }, { root }), /없습니다/);
+  await assert.rejects(applyChanges('shop', { theme: { primary: 'url(x)' } }, { root }), /쓸 수 없는/);
+  assert.throws(() => parseRequest('hello'), /json/);
+  assert.ok(requestIssue('o/r', 'shop', { theme: { font: '가'.repeat(3000) } }).pasted);
+});
+
+test('only people who can write to the repository get a pull request from an issue', async () => {
+  const context = { repo: { owner: 'o', repo: 'r' }, payload: { issue: { number: 7, user: { login: 'someone' } }, repository: { default_branch: 'main' } } };
+  const level = (permission) => ({ rest: { repos: { getCollaboratorPermissionLevel: async () => ({ data: { permission } }) } } });
+  assert.deepEqual(await Promise.all(['admin', 'write', 'read', 'none'].map((permission) => mayChange({ github: level(permission), context }))), [true, true, false, false]);
+
+  const calls = [];
+  const exec = { getExecOutput: async (_, args) => { calls.push(args.join(' ')); return { stdout: args.includes('--name-only') ? 'examples/react/projects/shop/theme.json\n' : '' }; } };
+  const comments = [];
+  const github = { rest: {
+    issues: { createComment: async ({ body }) => comments.push(body) },
+    pulls: { list: async () => ({ data: [] }), create: async (pull) => { assert.match(pull.body, /Closes #7/); assert.equal(pull.head, '7-react-changes'); return { data: { number: 8, html_url: 'pull' } }; } },
+  } };
+  assert.equal(await publishRequest({ github, context, exec }), 'pull');
+  assert.ok(calls.includes('push --force origin HEAD:refs/heads/7-react-changes'));
+  assert.match(comments[0], /#8/);
 });

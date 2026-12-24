@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Button } from 'storybook/internal/components';
 import { useChannel } from 'storybook/manager-api';
+import { isStatic } from '../react-library/constants';
 import { AddProject } from './AddProject';
 import { REQUEST_STATE, START, STATE, WORKFLOW_URL, type SyncState } from './constants';
 
-const isStatic = (globalThis as { CONFIG_TYPE?: string }).CONFIG_TYPE === 'PRODUCTION';
 const results: Record<SyncState['status'], string> = {
   idle: '',
   running: '진행 상황',
