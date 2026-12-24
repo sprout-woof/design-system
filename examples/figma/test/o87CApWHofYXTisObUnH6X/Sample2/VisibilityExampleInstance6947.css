@@ -1,0 +1,106 @@
+@import '../tokens.css';
+
+.figma-sample2__visibility-example-instance6947 {
+  position: relative;
+  width: 416px;
+  height: 136px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: var(--sprout-spacing-buttonHorizontal);
+}
+
+.figma-sample2__visibility-example-instance6947-1 {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: var(--sprout-spacing-buttonHorizontal);
+}
+
+.figma-sample2__visibility-example-instance6947-2 {
+  width: 200px;
+  height: 60px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sprout-spacing-none);
+  padding-top: var(--sprout-spacing-none);
+  padding-right: var(--sprout-spacing-none);
+  padding-bottom: var(--sprout-spacing-none);
+  padding-left: var(--sprout-spacing-none);
+  border: 0;
+  background-color: var(--sprout-color-primary);
+  border-radius: var(--sprout-radius-button);
+}
+
+.figma-sample2__visibility-example-instance6947-3 {
+  box-sizing: border-box;
+  color: var(--sprout-color-onPrimary);
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19.36px;
+  white-space: pre-wrap;
+}
+
+.figma-sample2__visibility-example-instance6947-4 {
+  width: 200px;
+  height: 60px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sprout-spacing-none);
+  padding-top: var(--sprout-spacing-none);
+  padding-right: var(--sprout-spacing-none);
+  padding-bottom: var(--sprout-spacing-none);
+  padding-left: var(--sprout-spacing-none);
+  border: 0;
+  background-color: var(--sprout-color-primary);
+  border-radius: var(--sprout-radius-button);
+}
+
+.figma-sample2__visibility-example-instance6947-5 {
+  box-sizing: border-box;
+  color: var(--sprout-color-onPrimary);
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19.36px;
+  white-space: pre-wrap;
+}
+
+.figma-sample2__visibility-example-instance6947-6 {
+  width: 200px;
+  height: 60px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: var(--sprout-spacing-none);
+  padding-top: var(--sprout-spacing-none);
+  padding-right: var(--sprout-spacing-none);
+  padding-bottom: var(--sprout-spacing-none);
+  padding-left: var(--sprout-spacing-buttonHorizontal);
+  border: 0;
+  background-color: var(--sprout-color-secondary);
+  border-radius: var(--sprout-radius-button);
+}
+
+.figma-sample2__visibility-example-instance6947-7 {
+  box-sizing: border-box;
+  color: var(--sprout-color-primary);
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 19.36px;
+  white-space: pre-wrap;
+}
