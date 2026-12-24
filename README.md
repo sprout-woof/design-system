@@ -22,18 +22,35 @@ pnpm storybook:build
 
 컴포넌트 스토리는 모두 Figma에서 자동 생성하며, 사이드바는 Figma 이름 그대로 `프로젝트 → 페이지 → 컴포넌트` 순입니다(예: `test/Sample/Button/Primary`). 직접 작성한 컴포넌트 스토리는 두지 않습니다. Docs에는 Figma 원본 링크와 Original·Instance 미리보기를 표시합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
 
-[Button/Primary 스토리](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)에서 원본과 인스턴스를 비교할 수 있습니다. `Instance 29-17`은 Figma `INSTANCE` 노드의 색상 override를 읽어 별도로 렌더링합니다. 변환 결과가 원본이나 앞선 인스턴스와 같은 인스턴스는 어느 페이지에 있든 코드와 스토리를 만들지 않습니다. [manifest](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. 컴포넌트 이름과 HTML 의미의 대응은 [변환 매핑 문서](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)를 참고하세요.
+[Button/Primary 스토리](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)에서 원본과 인스턴스를 비교할 수 있습니다. `Instance 29-17`은 원본 `ButtonPrimary`에 인스턴스에서 바꾼 색을 `style`로 넘겨 렌더링합니다. 변환 결과가 원본이나 앞선 인스턴스와 같은 인스턴스는 어느 페이지에 있든 코드와 스토리를 만들지 않습니다. [manifest](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. 컴포넌트 이름과 HTML 의미의 대응은 [변환 매핑 문서](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)를 참고하세요.
 
-사용할 때 `@sprout-woof/design-system/styles.css`를 한 번 가져온 뒤 `Button`을 렌더링합니다.
+## 패키지에서 사용
+
+생성된 원본 컴포넌트는 모두 `@sprout-woof/design-system/<프로젝트>/<페이지>`로 내보냅니다. CSS는 한 번만 가져옵니다.
 
 ```tsx
-import { Button } from '@sprout-woof/design-system';
+import { ButtonPrimary, RadioGroupDefault } from '@sprout-woof/design-system/test/Sample';
 import '@sprout-woof/design-system/styles.css';
 
-<Button onClick={() => console.log('clicked')}>Button</Button>
+<ButtonPrimary style={{ borderRadius: 4 }} onClick={() => console.log('clicked')}>저장</ButtonPrimary>
+<RadioGroupDefault label="결제 방법" options={['카드', '계좌이체']} onValueChange={(value) => console.log(value)} />
 ```
 
-`design-data/`와 `src/Button.tsx`는 처음에 수동으로 옮긴 비교용 시험 구현입니다. 변환을 실행한 뒤 `pnpm preview`를 사용하면 생성된 컴포넌트를 렌더링합니다. 패키지와 CSS는 Vite 8의 library mode로 함께 빌드하며, Vite 8의 번들러는 Rolldown입니다. TypeScript 선언 파일은 `tsc`로 생성합니다.
+저장해 둔 ID로 컴포넌트를 찾아 그릴 때는 전체 목록인 `catalog`를 사용합니다. 항목마다 Figma ID, 이름, 컴포넌트, 받을 수 있는 글자와 기본값(`props`), 주요 이벤트 이름(`event`), 인스턴스별로 바뀐 값(`instances`)이 있습니다.
+
+```tsx
+import { catalog } from '@sprout-woof/design-system/catalog';
+
+const saved = { id: 'o87CApWHofYXTisObUnH6X/2:5', props: { children: '저장', style: { borderRadius: 4 } } };
+const entry = catalog.find(({ id }) => id === saved.id);
+const Component = entry?.component;
+
+{Component && <Component {...saved.props} />}
+```
+
+값을 넘기지 않으면 Figma의 글자와 모양이 그대로 나옵니다. 받을 수 있는 값은 [변환 매핑 문서](./docs/figma-react-mapping.md#컴포넌트가-받는-값)에 정리했습니다. 패키지는 아직 배포하지 않으므로 `pnpm build`로 만든 결과를 `pnpm pack`으로 묶어 확인합니다.
+
+`pnpm preview`는 [변환 스크립트](#figma--react-변환-스크립트)로 `generated/`에 만든 버튼을 렌더링합니다. 패키지와 CSS는 Vite 8의 library mode로 빌드하고 TypeScript 선언 파일은 `tsc`로 생성합니다.
 
 ## Figma → React 변환 스크립트
 

@@ -2,8 +2,8 @@ import { access, mkdir, readFile, readdir, rename, rm, rmdir, writeFile } from '
 import { dirname, resolve } from 'node:path';
 import { reactName } from '../component-names.mjs';
 import { projectDirectory, projectPrefix } from './projects.mjs';
-import { markDuplicates } from './reuse.mjs';
-import { pageForNode, storyOutputs, storySource } from './source.mjs';
+import { ownsFiles, resolveInstances } from './reuse.mjs';
+import { callback, pageForNode, storyOutputs, storySource } from './source.mjs';
 
 const FULL_FILE = 'convert the full Figma file';
 
@@ -21,7 +21,7 @@ export function scopeToPage({ name, tsx, css }, project, directory) {
   const page = directory.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
   return {
     name,
-    tsx: tsx.replaceAll('className="figma-', `className="figma-${project}__${page}__`),
+    tsx: tsx.replace(/className=(\{?)"figma-/g, `className=$1"figma-${project}__${page}__`),
     css: css.replaceAll('.figma-', `.figma-${project}__${page}__`).replace("@import './tokens.css'", "@import '../../tokens.css'"),
   };
 }
@@ -36,6 +36,7 @@ function assertUniquePages(pages) {
   }
 }
 
+const isComponent = ({ entry }) => entry.type === 'COMPONENT';
 const storyFile = ({ directory, entry }) => `${directory}/${reactName(entry.name)}.stories.tsx`;
 
 function generatedFiles(records) {
@@ -43,6 +44,7 @@ function generatedFiles(records) {
   for (const record of records) {
     files.add(storyFile(record));
     files.add(`${record.directory}/manifest.json`);
+    if (isComponent(record)) files.add(`${record.directory}/index.ts`);
     if (!/^[A-Za-z0-9]+\.tsx$/.test(record.entry.output)) throw new Error(`Unexpected output "${record.entry.output}" in ${record.directory}/manifest.json`);
     files.add(`${record.directory}/${record.entry.output}`);
     files.add(`${record.directory}/${record.entry.output.replace(/\.tsx$/, '.css')}`);
@@ -132,18 +134,20 @@ export function assertUniqueNames(results) {
   }
 }
 
-export function manifestEntry({ node, name }, fileKey, source = {}) {
+export const overriddenFields = (node) => [...new Set((node.overrides ?? []).flatMap((override) => override.overriddenFields ?? []))];
+
+export function manifestEntry({ node, name, props = {}, instances = [] }, fileKey, source = {}) {
   return {
     original_id: node.id,
-    ...(node.type === 'INSTANCE' ? {
-      component_original_id: node.componentId,
-      overridden_fields: [...new Set((node.overrides ?? []).flatMap((override) => override.overriddenFields ?? []))],
-    } : {}),
+    ...(node.type === 'INSTANCE' ? { component_original_id: node.componentId, overridden_fields: overriddenFields(node) } : {}),
     ...source,
     ...(fileKey ? { source_url: `https://www.figma.com/design/${fileKey}/?node-id=${node.id.replace(':', '-')}` } : {}),
     type: node.type,
     name: node.name,
     output: `${name}.tsx`,
+    ...(Object.keys(props).length ? { props } : {}),
+    ...(callback(node) ? { event: callback(node) } : {}),
+    ...(instances.length ? { instances: instances.map((instance) => ({ original_id: instance.node.id, overridden_fields: overriddenFields(instance.node), props: instance.props })) } : {}),
   };
 }
 
@@ -159,14 +163,14 @@ async function removeProjectIfEmpty(project) {
  * All files of a project share <out>/<project>/tokens.css.
  */
 export async function writePages({ out, payload, results, variables, tokensCss, fileKey, fileName, projectName, completePages }) {
-  for (const result of results) {
+  resolveInstances(results, payload, variables, fileKey);
+  const generated = results.filter(ownsFiles);
+  for (const result of generated) {
     result.page = pageForNode(payload, result.node.id);
     result.directory = pageDirectory(result.page);
   }
-  assertUniquePages(results.map(({ page, directory }) => ({ id: page.id, directory })));
-  assertUniqueNames(results);
-  markDuplicates(results, payload, variables, fileKey);
-  const generated = results.filter(({ duplicateOf }) => !duplicateOf);
+  assertUniquePages(generated.map(({ page, directory }) => ({ id: page.id, directory })));
+  assertUniqueNames(generated);
 
   const groups = new Map();
   for (const result of generated) {
@@ -188,7 +192,7 @@ export async function writePages({ out, payload, results, variables, tokensCss, 
     throw new Error(`The Figma project of this file was renamed to "${projectName}"; ${FULL_FILE}`);
   }
   const { records, obsolete } = planOutput(await readManifests(oldRoot), incoming, completePages,
-    results.filter(({ duplicateOf }) => duplicateOf).map(({ node }) => node.id));
+    results.filter((result) => !ownsFiles(result)).map(({ node }) => node.id));
   const directories = new Set(records.map((record) => record.directory));
   await assertPagesFreeInProject(resolve(out, project), fileKey, directories);
 
@@ -204,6 +208,9 @@ export async function writePages({ out, payload, results, variables, tokensCss, 
   for (const directory of directories) {
     const manifest = records.filter((record) => record.directory === directory).map(({ entry }) => entry);
     files.set(`${directory}/manifest.json`, JSON.stringify(manifest, null, 2) + '\n');
+    // The package exports this file. Instances stay out, because their names contain node IDs.
+    const names = records.filter((record) => record.directory === directory && isComponent(record)).map(({ entry }) => entry.output.replace(/\.tsx$/, ''));
+    if (names.length) files.set(`${directory}/index.ts`, names.map((name) => `export { ${name}, type ${name}Props } from './${name}.js';\n`).join(''));
   }
 
   if (oldRoot !== root) {

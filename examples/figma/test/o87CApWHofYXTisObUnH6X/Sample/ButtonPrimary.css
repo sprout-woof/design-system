@@ -17,14 +17,14 @@
   border: 0;
   background-color: var(--test__color-primary);
   border-radius: var(--test__radius-button);
-}
-
-.figma-test__sample__button-primary-1 {
-  box-sizing: border-box;
   color: var(--test__color-onPrimary);
   font-family: "Inter", sans-serif;
   font-size: 16px;
   font-weight: 600;
   line-height: 19.36px;
   white-space: pre-wrap;
+}
+
+.figma-test__sample__button-primary-1 {
+  box-sizing: border-box;
 }

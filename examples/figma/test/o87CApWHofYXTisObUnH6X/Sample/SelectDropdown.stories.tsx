@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { SelectDropdown } from './SelectDropdown';
 
@@ -12,7 +12,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Original: Story = {
-  play: async ({ canvasElement }) => {
+  args: { onValueChange: fn() },
+  play: async ({ args, canvasElement }) => {
     const trigger = within(canvasElement).getByRole('combobox');
     trigger.focus();
     await userEvent.keyboard('{ArrowDown}{Enter}');
@@ -29,5 +30,6 @@ export const Original: Story = {
     await expect(trigger).toHaveTextContent("작게");
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
     trigger.blur();
+    await expect(args.onValueChange).toHaveBeenCalled();
   },
 };

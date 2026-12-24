@@ -6,10 +6,10 @@
     "jsx": "react-jsx",
     "lib": ["ES2022", "DOM"],
     "declaration": true,
-    "outDir": "dist",
-    "rootDir": "src",
+    "outDir": "dist/types",
+    "rootDir": "examples/figma",
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["src"]
+  "include": ["examples/figma/*/*/*/index.ts"]
 }

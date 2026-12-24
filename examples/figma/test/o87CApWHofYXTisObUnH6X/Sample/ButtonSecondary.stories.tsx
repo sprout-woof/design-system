@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { ButtonSecondary } from './ButtonSecondary';
 
@@ -12,7 +12,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Original: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button')).toBeVisible();
+  args: { onClick: fn() },
+  play: async ({ args, canvasElement }) => {
+    const button = within(canvasElement).getByRole('button');
+    await expect(button).toBeVisible();
+    await userEvent.click(button);
+    button.blur();
+    await expect(args.onClick).toHaveBeenCalled();
   },
 };

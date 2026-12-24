@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { TextInputDefault } from './TextInputDefault';
 
@@ -12,11 +12,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Original: Story = {
-  play: async ({ canvasElement }) => {
+  args: { onChange: fn() },
+  play: async ({ args, canvasElement }) => {
     const input = within(canvasElement).getByRole('textbox');
     await userEvent.type(input, 'Sprout');
     await expect(input).toHaveValue('Sprout');
     await userEvent.clear(input);
     input.blur();
+    await expect(args.onChange).toHaveBeenCalled();
   },
 };

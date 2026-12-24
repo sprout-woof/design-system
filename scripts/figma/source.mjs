@@ -60,8 +60,15 @@ function semanticPlay(node) {
         '    radios.forEach((radio) => { radio.checked = false; radio.blur(); });',
       ].join('\n');
     default:
-      return /^Button(?:$|\/)/.test(node.name) ? "    await expect(within(canvasElement).getByRole('button')).toBeVisible();" : '';
+      return /^Button(?:$|\/)/.test(node.name) ? "    const button = within(canvasElement).getByRole('button');\n    await expect(button).toBeVisible();\n    await userEvent.click(button);\n    button.blur();" : '';
   }
+}
+
+/** The callback that a control reports changes through, checked in its story. */
+export function callback(node) {
+  if (['RadioGroup/Default', 'Select/Dropdown'].includes(node.name)) return 'onValueChange';
+  if (['TextInput/Default', 'Checkbox/Default', 'Select/Native'].includes(node.name)) return 'onChange';
+  return /^Button(?:$|\/)/.test(node.name) ? 'onClick' : null;
 }
 
 export function storyOutputs(groups) {
@@ -104,24 +111,34 @@ export function storySource({ entries, page, projectName, fileKey }) {
     ...actions.flatMap(({ variableId, value }) => (targets.get(variableId) ?? []).map((targetId) =>
       `    await expect(canvasElement.querySelector(${JSON.stringify(selector(targetId))}))${value ? '.not' : ''}.toBeNull();`)),
   ]).join('\n');
-  const checks = original ? [semanticPlay(original.node), visibilityChecks].filter(Boolean).join('\n') : '';
-  const stories = entries.map((entry) => {
-    const { node: item, name } = entry;
-    if (item.type !== 'INSTANCE') return checks
-      ? `export const Original: Story = {\n  play: async ({ canvasElement }) => {\n${checks}\n  },\n};`
-      : 'export const Original: Story = {};';
-    const suffix = item.id.replace(/[^A-Za-z0-9]/g, '');
+  const spy = original && callback(original.node);
+  const checks = original ? [
+    semanticPlay(original.node),
+    spy ? `    await expect(args.${spy}).toHaveBeenCalled();` : '',
+    visibilityChecks,
+  ].filter(Boolean).join('\n') : '';
+  const instanceStory = (item, content) => {
     const instanceUrl = `https://www.figma.com/design/${fileKey}/?node-id=${item.id.replace(':', '-')}`;
     const fields = [...new Set((item.overrides ?? []).flatMap((override) => override.overriddenFields ?? []))];
     const description = `Figma instance: ${instanceUrl}. Source component: ${item.componentId}. Overridden fields: ${fields.join(', ') || 'none'}.`;
-    return `export const Instance${suffix}: Story = {
+    return `export const Instance${item.id.replace(/[^A-Za-z0-9]/g, '')}: Story = {
   name: ${JSON.stringify(`Instance ${item.id.replace(':', '-')}`)},
-  render: () => <${name} />,
+  ${content},
   parameters: { docs: { description: { story: ${JSON.stringify(description)} } } },
 };`;
+  };
+  const stories = entries.flatMap(({ node: item, name, instances = [] }) => {
+    if (item.type === 'INSTANCE') return [instanceStory(item, `render: () => <${name} />`)];
+    return [
+      checks
+        ? `export const Original: Story = {\n${spy ? `  args: { ${spy}: fn() },\n` : ''}  play: async ({ ${spy ? 'args, ' : ''}canvasElement }) => {\n${checks}\n  },\n};`
+        : 'export const Original: Story = {};',
+      // The component itself with the instance's changes as props.
+      ...instances.map((instance) => instanceStory(instance.node, `args: ${JSON.stringify(instance.props)}`)),
+    ];
   }).join('\n\n');
   return `import type { Meta, StoryObj } from '@storybook/react-vite';
-${checks ? "import { expect, userEvent, within } from 'storybook/test';\n" : ''}
+${checks ? `import { expect, ${spy ? 'fn, ' : ''}userEvent, within } from 'storybook/test';\n` : ''}
 ${imports}
 
 const meta = {
