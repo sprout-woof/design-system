@@ -29,6 +29,6 @@ test('every Storybook sample outside the React library renders a component gener
 test('the React library only holds components added from its registry', async () => {
   const directory = new URL('../examples/react/', import.meta.url).pathname;
   const { components } = JSON.parse(await readFile(join(directory, 'library.json'), 'utf8'));
-  const demos = (await stories(directory)).map(async (file) => (await readFile(file, 'utf8')).match(/from '\.\/demos\/([a-z0-9-]+)'/)?.[1]);
+  const demos = (await stories(directory)).filter((file) => !file.startsWith(join(directory, 'projects'))).map(async (file) => (await readFile(file, 'utf8')).match(/from '\.\/demos\/([a-z0-9-]+)'/)?.[1]);
   assert.deepEqual((await Promise.all(demos)).sort(), components);
 });

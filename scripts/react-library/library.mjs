@@ -2,15 +2,12 @@ import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import { LIBRARY, readLibrary, ROOT, writeLibrary } from './files.mjs';
+import { updateProjects } from './projects.mjs';
 import { docsUrl, localImports, previewUrl, readRegistry, STYLE, UNAVAILABLE } from './registry.mjs';
 import { pascal, story } from './story.mjs';
 
 const run = promisify(execFile);
-const ROOT = resolve(import.meta.dirname, '../..');
-const LIBRARY = 'examples/react/library.json';
-
-const readLibrary = async (root) => JSON.parse(await readFile(resolve(root, LIBRARY), 'utf8'));
-
 /** Every component that can be added, whether it already is, and where to see it. */
 export async function listComponents({ root = ROOT, read = readRegistry } = {}) {
   const [index, { components }] = await Promise.all([read('index'), readLibrary(root)]);
@@ -84,11 +81,12 @@ export async function addComponents(names, { root = ROOT, read = readRegistry, i
 
   // Stories last, so Storybook never opens one whose files are missing.
   for (const [file, source] of [...files].sort(([a], [b]) => a.endsWith('.stories.tsx') - b.endsWith('.stories.tsx'))) {
-    const path = resolve(root, 'examples/react', file);
+    const path = resolve(root, LIBRARY, file);
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, source, { flag: 'wx' }).catch((error) => { if (error.code !== 'EEXIST') throw error; });
   }
   library.components = [...library.components, ...wanted].sort();
-  await writeFile(resolve(root, LIBRARY), `${JSON.stringify(library, null, 2)}\n`);
+  await writeLibrary(root, library);
+  await updateProjects(root);
   return wanted;
 }

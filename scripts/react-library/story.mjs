@@ -24,6 +24,23 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-export const Example: StoryObj<typeof meta> = { render: () => ${element} };
+export const Example: StoryObj = { render: () => ${element} };
+`;
+}
+
+/** The library as one project shows it: the original examples with the colors of the project. */
+export function projectStories(directory, name, components) {
+  return `// Made by scripts/react-library. The colors are in colors.json.
+import type { Meta, StoryObj } from '@storybook/react-vite';
+${components.map((component) => `import { Example as ${pascal(component)}Example } from '../../${pascal(component)}.stories';\n`).join('')}import { withProject } from '../../theme';
+
+const meta = {
+  title: ${JSON.stringify(`${name.replaceAll('/', '／').trim()}/React`)},
+  decorators: [withProject(${JSON.stringify(directory)})],
+} satisfies Meta;
+export default meta;
+type Story = StoryObj;
+
+${components.map((component) => `export const ${pascal(component)}: Story = { render: ${pascal(component)}Example.render };`).join('\n')}
 `;
 }

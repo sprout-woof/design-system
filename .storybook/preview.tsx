@@ -4,7 +4,7 @@ import './sample-preview.css';
 
 const preview: Preview = {
   tags: ['autodocs'],
-  decorators: [(Story) => <div className="sample-boundary"><Story /></div>],
+  decorators: [(Story, { parameters }) => parameters.boundary === false ? <Story /> : <div className="sample-boundary"><Story /></div>],
   parameters: {
     controls: { expanded: true },
     docs: {

@@ -22,14 +22,26 @@ pnpm storybook:build
 
 ### React 컴포넌트 추가
 
-Figma에 그리지 않은 컴포넌트는 [shadcn/ui](https://ui.shadcn.com)에서 가져와 사이드바의 `React` 프로젝트에 둡니다. 로컬 Storybook 사이드바에서 `React` 오른쪽의 설정(톱니바퀴) 버튼을 누릅니다. 이름을 누르면 shadcn/ui 사이트의 예제를 미리 볼 수 있고, `추가`를 누르면 코드와 예제를 `examples/react/`에 복사하고 필요한 npm 패키지를 설치합니다. 추가된 파일은 직접 커밋합니다. 터미널에서도 할 수 있습니다.
+Figma에 그리지 않은 컴포넌트는 [shadcn/ui](https://ui.shadcn.com)에서 가져와 사이드바의 `React` 프로젝트에 둡니다. 로컬 Storybook 사이드바에서 `React` 오른쪽의 설정(톱니바퀴) 버튼을 누릅니다. 이름을 누르면 shadcn/ui 사이트의 예제를 미리 볼 수 있고, `추가`를 누르면 코드와 예제를 `examples/react/`에 복사하고 필요한 npm 패키지를 설치합니다. 터미널에서도 할 수 있습니다.
 
 ```bash
 pnpm react:add                 # 전체 목록
 pnpm react:add accordion tabs  # 추가
 ```
 
-색과 둥근 정도는 [`theme.css`](./examples/react/theme.css)에서 바꾸고, 이미 있는 파일은 덮어쓰지 않습니다. Storybook에만 나오며 패키지로는 내보내지 않습니다.
+이미 있는 파일은 덮어쓰지 않습니다. Storybook에만 나오며 패키지로는 내보내지 않습니다.
+
+`React` 프로젝트에는 원본을 두고, 각 프로젝트의 `React`(예: `test/React`)에는 그 프로젝트가 바꾼 색으로 보여 줍니다. 색은 로컬 Storybook의 `React/Colors`에서 프로젝트를 골라 고칩니다. 바꾼 색만 `examples/react/projects/<프로젝트>/colors.json`에 저장합니다.
+
+- 디자인 토큰을 고르면 `{color.primary}`처럼 연결해 저장하므로, Figma 동기화로 토큰 색이 바뀌면 함께 바뀝니다. 토큰이 없어지면 원본 색으로 돌아갑니다.
+- 직접 고른 색은 `#rrggbb`로 저장하며 Figma와 관계없이 유지됩니다.
+
+`공개 저장소에 PR 올리기`는 `examples/react`와 필요한 패키지 변경만 PR로 만들고, 지금 브랜치와 작업 파일은 그대로 둡니다. 로컬 `gh` 로그인을 사용합니다. `main`에서 작업하다 올렸다면 병합 후 아래처럼 받습니다.
+
+```bash
+git add examples/react package.json pnpm-lock.yaml
+git pull --ff-only
+```
 
 ### Figma 컴포넌트
 
