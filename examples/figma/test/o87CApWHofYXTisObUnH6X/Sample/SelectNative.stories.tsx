@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { SelectNative } from './SelectNative';
 
@@ -12,11 +12,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Original: Story = {
-  play: async ({ canvasElement }) => {
+  args: { onChange: fn() },
+  play: async ({ args, canvasElement }) => {
     const select = within(canvasElement).getByRole('combobox') as HTMLSelectElement;
     await userEvent.selectOptions(select, "작게");
     await expect(select).toHaveValue("작게");
     select.value = '';
     select.blur();
+    await expect(args.onChange).toHaveBeenCalled();
   },
 };

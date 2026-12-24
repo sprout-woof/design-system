@@ -9,9 +9,9 @@
     "design-data"
   ],
   "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+    "./*": {
+      "types": "./dist/components/*/index.d.ts",
+      "import": "./dist/components/*/index.js"
     },
     "./styles.css": "./dist/styles.css",
     "./design-data/*": "./design-data/*"

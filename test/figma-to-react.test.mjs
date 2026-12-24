@@ -75,11 +75,11 @@ test('generates React and CSS from a component node', async () => {
   const output = tokenVariables(tokens);
   const { name, tsx, css } = convertNode(fixture.document.children.find((node) => node.id === '2:5'), output.variables);
   assert.equal(name, 'ButtonPrimary');
-  assert.match(tsx, /export function ButtonPrimary\(\)/);
+  assert.match(tsx, /export function ButtonPrimary\(\{ className, children = "Button", \.\.\.props \}: ButtonPrimaryProps\)/);
   assert.doesNotMatch(tsx, /Source:/);
   assert.match(convertNode(fixture.document.children.find((node) => node.id === '2:5'), output.variables, false, 'o87CApWHofYXTisObUnH6X').tsx, /https:\/\/www\.figma\.com\/design\/o87CApWHofYXTisObUnH6X\/\?node-id=2-5/);
-  assert.match(tsx, /<button className="figma-button-primary" type="button">/);
-  assert.match(tsx, /<span className="figma-button-primary-1">\{"Button"\}<\/span>/);
+  assert.match(tsx, /<button type="button" \{\.\.\.props\} className=\{"figma-button-primary" \+/);
+  assert.match(tsx, /<span className="figma-button-primary-1">\{children\}<\/span>/);
   assert.match(css, /background-color: var\(--sprout__color-primary\);/);
   assert.match(css, /color: var\(--sprout__color-onPrimary\);/);
   assert.match(output.css, /--sprout__color-primary: #2563EB;/);

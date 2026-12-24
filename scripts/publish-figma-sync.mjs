@@ -60,7 +60,6 @@ export default async function publishFigmaSync({ github, context, core, exec, pa
 
 - 자동으로 만든 PR의 CI는 승인해야 시작된다. **Approve workflows to run**을 누른다.
 - Figma와 Storybook 미리보기를 비교한다.
-- \`src/\`의 수동 작성 컴포넌트와 CSS는 동기화 대상이 아니다.
 
 [동기화 실행 기록](${context.serverUrl}/${repo.owner}/${repo.repo}/actions/runs/${context.runId})
 

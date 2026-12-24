@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { ButtonPrimary } from './ButtonPrimary';
-import { ButtonPrimaryInstance2917 } from './ButtonPrimaryInstance2917';
 
 const meta = {
   title: "test/Sample/Button/Primary",
@@ -13,13 +12,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Original: Story = {
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('button')).toBeVisible();
+  args: { onClick: fn() },
+  play: async ({ args, canvasElement }) => {
+    const button = within(canvasElement).getByRole('button');
+    await expect(button).toBeVisible();
+    await userEvent.click(button);
+    button.blur();
+    await expect(args.onClick).toHaveBeenCalled();
   },
 };
 
 export const Instance2917: Story = {
   name: "Instance 29-17",
-  render: () => <ButtonPrimaryInstance2917 />,
+  args: {"style":{"backgroundColor":"var(--test__color-overrideSample)"}},
   parameters: { docs: { description: { story: "Figma instance: https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=29-17. Source component: 2:5. Overridden fields: fills." } } },
 };

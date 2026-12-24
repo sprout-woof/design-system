@@ -1,6 +1,5 @@
 import type { Preview } from '@storybook/react-vite';
 import { Description, Stories, Title } from '@storybook/addon-docs/blocks';
-import '../src/styles.css';
 import './sample-preview.css';
 
 const preview: Preview = {

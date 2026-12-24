@@ -10,7 +10,7 @@ import { tokenVariables } from './figma/tokens.mjs';
 import { tokenIssues } from './figma/validation.mjs';
 import { assertUniqueNames, manifestEntry, writePages } from './figma/output.mjs';
 import { findTokens, projectPrefix } from './figma/projects.mjs';
-import { markDuplicates } from './figma/reuse.mjs';
+import { ownsFiles, resolveInstances } from './figma/reuse.mjs';
 
 function options(args) {
   const result = {};
@@ -76,17 +76,18 @@ export async function convertPayload({ payload, staleId = false, metadata = null
       completePages: name ? new Set() : !figma.nodeId ? 'all' : new Set(isPage ? [figma.nodeId] : []),
     });
   } else {
-    assertUniqueNames(results);
-    markDuplicates(results, payload, tokenOutput.variables, sourceFileKey);
+    resolveInstances(results, payload, tokenOutput.variables, sourceFileKey);
+    assertUniqueNames(results.filter(ownsFiles));
     await mkdir(directory, { recursive: true });
-    await Promise.all(results.flatMap(({ name, duplicateOf, tsx, css }) => [[`${name}.tsx`, tsx], [`${name}.css`, css]]
-      .map(([file, content]) => duplicateOf ? rm(resolve(directory, file), { force: true }) : writeFile(resolve(directory, file), content))));
+    await Promise.all(results.flatMap((result) => [[`${result.name}.tsx`, result.tsx], [`${result.name}.css`, result.css]]
+      .map(([file, content]) => !ownsFiles(result) ? rm(resolve(directory, file), { force: true }) : writeFile(resolve(directory, file), content))));
     await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
-    await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.filter(({ duplicateOf }) => !duplicateOf).map((result) => manifestEntry(result, sourceFileKey)), null, 2) + '\n');
+    await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.filter(ownsFiles).map((result) => manifestEntry(result, sourceFileKey)), null, 2) + '\n');
   }
-  for (const { node, name, duplicateOf, directory: page } of results) {
+  for (const { node, name, duplicateOf, usesComponent, componentConverted, directory: page } of results) {
     console.log(duplicateOf
       ? `Skipped ${node.name} ${node.id}: same as ${duplicateOf}`
+      : usesComponent ? `${componentConverted ? 'Shown as props of' : 'Not updated; convert the full file or its component'} ${usesComponent}: ${node.name} ${node.id}`
       : `Generated ${page ?? basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
   }
   return results.filter(({ duplicateOf }) => !duplicateOf).map(({ node }) => node);

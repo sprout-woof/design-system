@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { RadioGroupDefault } from './RadioGroupDefault';
 
@@ -12,12 +12,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Original: Story = {
-  play: async ({ canvasElement }) => {
+  args: { onValueChange: fn() },
+  play: async ({ args, canvasElement }) => {
     const radios = within(within(canvasElement).getByRole('group')).getAllByRole('radio') as HTMLInputElement[];
     for (const radio of radios) {
       await userEvent.click(radio);
       await expect(radios.filter((item) => item.checked)).toEqual([radio]);
     }
     radios.forEach((radio) => { radio.checked = false; radio.blur(); });
+    await expect(args.onValueChange).toHaveBeenCalled();
   },
 };

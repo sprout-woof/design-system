@@ -13,6 +13,12 @@ const button = (id, name = 'Button/Primary', label = 'Go', rest = {}) => ({
   children: [{ id: `${id}0`, name: 'Label', type: 'TEXT', characters: label, absoluteBoundingBox: box }],
 });
 const instance = (id, componentId, label = 'Go') => button(id, 'Button/Primary', label, { type: 'INSTANCE', componentId });
+// A nested layer that props cannot change, so this instance becomes its own component.
+const nested = (id, componentId, size) => {
+  const node = instance(id, componentId);
+  node.children[0].absoluteBoundingBox = { ...box, width: size };
+  return node;
+};
 const page = (id, name, children) => ({ id, name, type: 'CANVAS', children });
 
 async function sandbox(t) {
@@ -42,14 +48,15 @@ test('keeps equal component names on different pages apart', async (t) => {
   const pages = [page('0:1', 'Actions', [button('2:5', 'Button/Primary', 'A')]), page('5:1', 'Marketing', [button('6:1', 'ButtonPrimary', 'B')])];
   await convert(pages, ['0:1']);
   await convert(pages, ['5:1']);
-  assert.match(await read('Actions/ButtonPrimary.tsx'), /\{"A"\}/);
-  assert.match(await read('Marketing/ButtonPrimary.tsx'), /\{"B"\}/);
+  assert.match(await read('Actions/ButtonPrimary.tsx'), /children = "A"/);
+  assert.match(await read('Marketing/ButtonPrimary.tsx'), /children = "B"/);
+  assert.equal(await read('Actions/index.ts'), "export { ButtonPrimary, type ButtonPrimaryProps } from './ButtonPrimary.js';\n");
   assert.match(await read('Actions/ButtonPrimary.stories.tsx'), /from '\.\/ButtonPrimary'/);
   assert.match(await read('Actions/ButtonPrimary.css'), /@import '\.\.\/\.\.\/tokens\.css';\n\n\.figma-sample__actions__button-primary \{/);
-  assert.match(await read('Actions/ButtonPrimary.tsx'), /className="figma-sample__actions__button-primary"/);
+  assert.match(await read('Actions/ButtonPrimary.tsx'), /className=\{"figma-sample__actions__button-primary" \+/);
   assert.match(await read('Marketing/ButtonPrimary.css'), /\.figma-sample__marketing__button-primary \{/);
   await convert(pages);
-  assert.match(await read('Actions/ButtonPrimary.tsx'), /\{"A"\}/);
+  assert.match(await read('Actions/ButtonPrimary.tsx'), /children = "A"/);
 });
 
 test('skips instances that match their component, on the same page and on others', async (t) => {
@@ -57,7 +64,7 @@ test('skips instances that match their component, on the same page and on others
   const pages = [
     page('0:1', 'Actions', [button('2:5'), instance('2:9', '2:5')]),
     page('5:1', 'Marketing', [instance('6:1', '2:5')]),
-    page('7:1', 'Campaign', [instance('8:1', '2:5'), instance('8:2', '2:5', 'Changed')]),
+    page('7:1', 'Campaign', [instance('8:1', '2:5'), nested('8:2', '2:5', 50)]),
   ];
   const ids = async (name) => JSON.parse(await read(`${name}/manifest.json`)).map((entry) => entry.original_id);
   await convert(pages);
@@ -73,9 +80,9 @@ test('skips instances that match their component, on the same page and on others
 test('generates equal overrides once in the file, whichever part is converted', async (t) => {
   const { convert, read, root, exists } = await sandbox(t);
   const pages = [
-    page('5:1', 'Marketing', [instance('6:0', '2:5'), instance('6:1', '2:5', 'Changed')]),
-    page('0:1', 'Actions', [button('2:5'), instance('2:9', '2:5', 'Changed'), instance('2:10', '2:5', 'Other')]),
-    page('7:1', 'Campaign', [instance('8:1', '2:5', 'Changed')]),
+    page('5:1', 'Marketing', [instance('6:0', '2:5'), nested('6:1', '2:5', 50)]),
+    page('0:1', 'Actions', [button('2:5'), nested('2:9', '2:5', 50), nested('2:10', '2:5', 60)]),
+    page('7:1', 'Campaign', [nested('8:1', '2:5', 50)]),
   ];
   await convert(pages);
   assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Marketing']);
@@ -90,11 +97,29 @@ test('generates equal overrides once in the file, whichever part is converted', 
   assert.equal(await exists('Actions/ButtonPrimaryInstance29.tsx'), true);
 });
 
+test('shows an instance that props can express with its component, wherever it is placed', async (t) => {
+  const { convert, read, root } = await sandbox(t);
+  const source = { ...button('2:5'), cornerRadius: 12, fills: [{ type: 'SOLID', color: { r: 0, g: 0, b: 1 } }] };
+  const changed = { ...instance('6:1', '2:5', 'Buy'), cornerRadius: 4, fills: [{ type: 'SOLID', color: { r: 1, g: 0, b: 0 } }] };
+  const square = { ...instance('6:2', '2:5'), fills: source.fills };
+  const pages = [page('5:1', 'Marketing', [changed, square]), page('0:1', 'Actions', [source])];
+  await convert(pages);
+  assert.deepEqual(await readdir(root), ['Actions']);
+  const [entry] = JSON.parse(await read('Actions/manifest.json'));
+  assert.deepEqual(entry.instances.map(({ original_id, props }) => [original_id, props.children, props.style.borderRadius, Boolean(props.style.backgroundColor)]),
+    [['6:1', 'Buy', '4px', true], ['6:2', undefined, '0', false]]);
+  assert.match(await read('Actions/ButtonPrimary.stories.tsx'), /export const Instance61: Story = \{\n  name: "Instance 6-1",\n  args: \{"children":"Buy","style":/);
+  // The component's page alone still shows the instances on other pages.
+  const story = await read('Actions/ButtonPrimary.stories.tsx');
+  await convert(pages, ['0:1']);
+  assert.equal(await read('Actions/ButtonPrimary.stories.tsx'), story);
+});
+
 test('an unsupported instance on another page does not block a partial conversion', async (t) => {
   const { convert, exists } = await sandbox(t);
   const broken = instance('6:1', '2:5');
   broken.children[0].interactions = [{ trigger: { type: 'ON_HOVER' }, actions: [{ type: 'NODE' }] }];
-  const pages = [page('0:1', 'Actions', [button('2:5'), instance('2:9', '2:5', 'Changed')]), page('5:1', 'Marketing', [broken])];
+  const pages = [page('0:1', 'Actions', [button('2:5'), nested('2:9', '2:5', 50)]), page('5:1', 'Marketing', [broken])];
   await convert(pages, ['0:1']);
   assert.equal(await exists('Actions/ButtonPrimaryInstance29.tsx'), true);
   await assert.rejects(async () => convert(pages, ['5:1']));
@@ -102,19 +127,19 @@ test('an unsupported instance on another page does not block a partial conversio
 
 test('removes an instance whose override was reverted', async (t) => {
   const { convert, exists } = await sandbox(t);
-  const pages = (label) => [page('0:1', 'Actions', [button('2:5')]), page('5:1', 'Marketing', [instance('6:1', '2:5', label)])];
-  await convert(pages('Changed'));
+  const pages = (size) => [page('0:1', 'Actions', [button('2:5')]), page('5:1', 'Marketing', [nested('6:1', '2:5', size)])];
+  await convert(pages(50));
   assert.equal(await exists('Marketing/ButtonPrimaryInstance61.tsx'), true);
-  await convert(pages('Go'), ['5:1'], ['6:1']);
+  await convert(pages(100), ['5:1'], ['6:1']);
   assert.equal(await exists('Marketing'), false);
   assert.equal(await exists('Actions/ButtonPrimary.tsx'), true);
 });
 
 test('a partial conversion cannot drop one instance from a story it does not rewrite', async (t) => {
   const { convert, exists } = await sandbox(t);
-  const pages = (label) => [page('0:1', 'Actions', [button('2:5'), instance('2:9', '2:5', label)])];
-  await convert(pages('Changed'));
-  await assert.rejects(convert(pages('Go'), ['0:1'], ['2:9']), /overwrite another preview/);
+  const pages = (size) => [page('0:1', 'Actions', [button('2:5'), nested('2:9', '2:5', size)])];
+  await convert(pages(50));
+  await assert.rejects(convert(pages(100), ['0:1'], ['2:9']), /overwrite another preview/);
   assert.equal(await exists('Actions/ButtonPrimaryInstance29.tsx'), true);
 });
 
@@ -128,7 +153,7 @@ test('rejects unusable and duplicate page names before writing', async (t) => {
   assert.deepEqual(await readdir(root), []);
   await convert(pages, ['0:1']);
   await assert.rejects(convert(pages, ['5:1']), /used by pages 0:1 and 5:1/);
-  assert.match(await read('Actions/ButtonPrimary.tsx'), /\{"A"\}/);
+  assert.match(await read('Actions/ButtonPrimary.tsx'), /children = "A"/);
 });
 
 test('drops spaces from the page directory but keeps the Figma name in Storybook', async (t) => {

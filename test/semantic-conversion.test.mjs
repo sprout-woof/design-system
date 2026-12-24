@@ -52,14 +52,14 @@ test('semantic conversion validates layout and preserves JSX-significant labels'
   assert.throws(() => convertNode(dropdown, new Map(), true), /Auto Layout/);
   dropdown.layoutMode = 'VERTICAL';
   dropdown.children.find((item) => item.name === 'Label').characters = '{1 + 1}';
-  assert.ok(convertNode(dropdown).tsx.includes('className="figma-select-dropdown-label">{"{1 + 1}"}'));
+  assert.ok(convertNode(dropdown).tsx.includes('label = "{1 + 1}"'));
 
   const radio = structuredClone(fixture.document.children.find((item) => item.name === 'RadioGroup/Default'));
   radio.children.find((item) => item.name === 'Legend').characters = '{1 + 1}';
   radio.children.find((item) => item.name === 'RadioOption').children.find((item) => item.name === 'Label').characters = 'A &amp; B';
   const { tsx } = convertNode(radio);
-  assert.ok(tsx.includes('<legend>{"{1 + 1}"}</legend>'));
-  assert.ok(tsx.includes('{"A &amp; B"}'));
+  assert.ok(tsx.includes('label = "{1 + 1}"'));
+  assert.ok(tsx.includes('options = ["A &amp; B",'));
 });
 
 test('converts every radio option and rejects incomplete pairs', () => {

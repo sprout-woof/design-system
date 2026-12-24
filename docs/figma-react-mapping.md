@@ -28,21 +28,42 @@
 
 `--strict-design`은 이 레이아웃 검사와 함께 단색 채우기 및 0이 아닌 모서리 반경이 등록된 Figma Variable에 연결됐는지 검사한다. 값만 토큰과 같아도 Variable 연결이 없으면 오류로 보고한다.
 
-현재 `GRID`, Auto Layout 줄바꿈, 이미지·SVG, variant, Variable 별칭·모드 추출은 대응하지 않는다. 프로토타입은 한 노드의 `ON_CLICK`과 Boolean `SET_VARIABLE`로 같은 컴포넌트 안의 레이어 표시 여부를 바꾸는 경우만 변환한다. 그 외 트리거·액션, 표시 대상이 없는 변수 변경, 표시 여부 변수에 묶인 클릭 노드, 중첩 인터랙티브 컨트롤, 중첩된 표시 여부 변수 연결은 변환 오류로 처리한다. 인스턴스는 Figma가 반환한 현재 노드의 지원 속성으로 별도 React 함수를 만들며, 모든 override 유형의 의미 변환을 보장하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
+현재 `GRID`, Auto Layout 줄바꿈, 이미지·SVG, variant, Variable 별칭·모드 추출은 대응하지 않는다. 프로토타입은 한 노드의 `ON_CLICK`과 Boolean `SET_VARIABLE`로 같은 컴포넌트 안의 레이어 표시 여부를 바꾸는 경우만 변환한다. 그 외 트리거·액션, 표시 대상이 없는 변수 변경, 표시 여부 변수에 묶인 클릭 노드, 중첩 인터랙티브 컨트롤, 중첩된 표시 여부 변수 연결은 변환 오류로 처리한다. 인스턴스는 Figma가 반환한 현재 노드의 지원 속성을 원본과 비교하며, 모든 override 유형의 의미 변환을 보장하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
 
 ## 페이지별 출력
 
-Figma URL로 변환하면 `<프로젝트>/<파일 키>/<페이지 이름>/`에 TSX·CSS·스토리·`manifest.json`을 만들고, `tokens.css`는 프로젝트 폴더에서 함께 쓴다. 다른 페이지에는 같은 컴포넌트 이름을 쓸 수 있다.
+Figma URL로 변환하면 `<프로젝트>/<파일 키>/<페이지 이름>/`에 TSX·CSS·스토리·`index.ts`·`manifest.json`을 만들고, `tokens.css`는 프로젝트 폴더에서 함께 쓴다. 다른 페이지에는 같은 컴포넌트 이름을 쓸 수 있다.
 
 - 페이지 이름은 영문 대문자로 시작하고 영문·숫자·공백만 쓴다. 폴더·import·CSS에는 공백을 뺀 이름을 쓰고(`Sample 2` → `Sample2`) Storybook에는 Figma 이름을 그대로 표시한다. 형식이 다르거나 한 파일에서 이름이 겹치면(대소문자나 공백만 다른 경우 포함) 페이지 ID를 표시하고 중단한다. Figma에서 이름을 바꾼 뒤 다시 변환한다.
 - Storybook은 `프로젝트/페이지/컴포넌트`로 분류한다. 같은 프로젝트의 다른 파일이 이미 쓰는 페이지 이름이면 중단한다. 프로젝트 이름은 Figma에서 읽고, 바뀌면 파일 전체를 변환할 때 폴더를 옮기고, 동기화할 때 토큰 파일도 옮긴다.
 - CSS 클래스에는 `figma-test__actions__button-primary`처럼 프로젝트와 페이지 이름을, CSS 변수에는 `--test__color-primary`처럼 프로젝트 이름을 넣는다. 프로젝트 이름은 소문자로 바꾸고 글자·숫자가 아닌 문자는 `-`로 바꾼다. 그 결과가 겹치는 프로젝트를 함께 동기화하면 중단한다.
 - Variable ID는 Figma 파일 안에서만 고유하므로 토큰에 파일 키를 함께 적고, 변환 중인 파일의 토큰만 연결한다.
 - 변환 결과가 원본과 같은 인스턴스는 같은 페이지든 다른 페이지든 만들지 않는다. 같은 원본을 똑같이 변경한 인스턴스가 여러 개면 파일에서 처음 나오는 것만 만든다. 그런 인스턴스만 있는 페이지는 폴더도 만들지 않는다.
+- 색·곡률·크기·글자만 바꾼 인스턴스는 놓인 페이지와 관계없이 원본 컴포넌트의 스토리에 표시한다. 그 인스턴스만 골라 변환하면 바뀌는 파일이 없으므로 원본이나 파일 전체를 변환한다.
+- 페이지의 원본 컴포넌트를 `index.ts`에 모으며, 패키지는 이를 `@sprout-woof/design-system/<프로젝트>/<페이지>`로 내보낸다.
 - 페이지 이름이 바뀌거나 컴포넌트가 다른 페이지로 옮겨지면 이전 생성 파일을 지운다. 일부만 변환해 다시 쓰지 않는 스토리가 깨질 때는 쓰기 전에 중단하므로 페이지나 파일 전체를 변환한다.
 - 같은 페이지의 `Button/Primary`와 `ButtonPrimary`처럼 React 이름이 겹치면 오류다.
 
 `--input` JSON 변환에는 페이지 정보가 없을 수 있으므로 `--out`에 바로 저장한다.
+
+## 컴포넌트가 받는 값
+
+Figma의 글자를 기본값으로 쓰고, 넘긴 값만 바뀐다. `className`과 `style`은 가장 바깥 요소에 적용한다.
+
+| 컴포넌트 | 글자·선택지 | 값과 이벤트 |
+| --- | --- | --- |
+| 이름이 `Button`으로 시작 | `children`(글자 레이어가 하나일 때) | `<button>`의 모든 속성 |
+| `TextInput/Default` | `label`, `placeholder` | `<input>`의 모든 속성 |
+| `Checkbox/Default` | `label` | `<input>`의 모든 속성 |
+| `Select/Native` | `label`, `placeholder`, `options` | `<select>`의 속성(`multiple` 제외) |
+| `Select/Dropdown` | `label`, `placeholder`, `options` | `value`, `defaultValue`, `onValueChange`, `name`, `disabled` |
+| `RadioGroup/Default` | `label`, `options` | `value`, `defaultValue`, `onValueChange`, `name`, `required`, `<fieldset>`의 속성 |
+| `Details/Default` | `summary`, `children` | `<details>`의 모든 속성 |
+| 그 밖의 컴포넌트 | 글자 레이어 이름(`Sub Title` → `subTitle`) | `<div>`의 모든 속성 |
+
+- `options`에는 글자(`'카드'`)나 값과 글자(`{ value: 'card', label: '카드' }`)를 넣는다.
+- `RadioGroup/Default`를 폼으로 제출하려면 `name`을 넘긴다.
+- 글자 레이어 이름이 글자 내용과 같거나, 영문으로 시작하지 않거나, 겹치거나, React·HTML에서 이미 쓰는 이름이면 props로 만들지 않고 글자를 고정한다. 바꿔 써야 하는 글자 레이어에는 Figma에서 `Title`처럼 이름을 붙인다. 레이어 이름을 바꾸면 props 이름도 바뀐다.
 
 ## 컴포넌트 이름과 HTML 의미
 
@@ -58,4 +79,4 @@ Figma 편집 캔버스에서 클릭하면 노드가 선택된다. 동작을 실�
 
 Figma URL로 변환하면 생성 TSX 주석과 `manifest.json`의 `source_url`에 실제 파일 키·노드 ID의 원본 링크를 남긴다. `--input` JSON만으로 변환할 때 파일 키를 알 수 없으면 링크를 만들지 않는다.
 
-페이지 URL을 조회하면 컴포넌트와 인스턴스 노드를 함께 찾는다. 인스턴스는 Figma의 `componentId`, `overrides`, 현재 렌더링 속성을 읽는다. 지원하는 렌더링 결과가 원본 컴포넌트나 앞선 인스턴스와 같으면 아무것도 만들지 않는다. 결과가 다르면 노드 ID가 붙은 React 함수와 CSS, Storybook `Instance <node-id>` 스토리를 생성한다. manifest에는 원본 컴포넌트 ID와 변경 필드를 기록한다. 등록한 대상을 다시 변환해 PR을 여는 방법은 [README의 Figma 동기화](../README.md#figma-동기화)를 따른다.
+페이지 URL을 조회하면 컴포넌트와 인스턴스 노드를 함께 찾는다. 인스턴스는 Figma의 `componentId`, `overrides`, 현재 렌더링 속성을 읽는다. 지원하는 렌더링 결과가 원본 컴포넌트나 앞선 인스턴스와 같으면 아무것도 만들지 않는다. 결과가 다르면 Storybook에 `Instance <node-id>` 스토리를 만든다. 가장 바깥 레이어의 색·곡률·크기·여백이나 props로 받는 글자만 다르면 원본 컴포넌트에 바뀐 값을 넘기고, 그 값을 원본의 manifest 항목 `instances`에 기록한다. 안쪽 레이어의 모양이 다르거나 원본이 이 파일에 없으면 노드 ID가 붙은 React 함수와 CSS를 따로 만들며, 패키지로는 내보내지 않는다. 등록한 대상을 다시 변환해 PR을 여는 방법은 [README의 Figma 동기화](../README.md#figma-동기화)를 따른다.

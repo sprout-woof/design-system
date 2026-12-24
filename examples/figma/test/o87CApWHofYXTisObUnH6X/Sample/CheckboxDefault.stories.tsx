@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, fn, userEvent, within } from 'storybook/test';
 
 import { CheckboxDefault } from './CheckboxDefault';
 
@@ -12,11 +12,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Original: Story = {
-  play: async ({ canvasElement }) => {
+  args: { onChange: fn() },
+  play: async ({ args, canvasElement }) => {
     const checkbox = within(canvasElement).getByRole('checkbox');
     await userEvent.click(checkbox);
     await expect(checkbox).toBeChecked();
     await userEvent.click(checkbox);
     checkbox.blur();
+    await expect(args.onChange).toHaveBeenCalled();
   },
 };
