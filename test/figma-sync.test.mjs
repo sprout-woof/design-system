@@ -1,20 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSync } from '../.storybook/figma-sync/server.ts';
-import { syncFigma, syncSummary } from '../scripts/figma-sync.mjs';
+import { assertConfig, syncFigma, syncSummary } from '../scripts/figma-sync.mjs';
 import { compareTokens, updateTokenSource } from '../scripts/figma/tokens.mjs';
 import publishFigmaSync from '../scripts/publish-figma-sync.mjs';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 const fixture = JSON.parse(await read('./fixtures/button-node.json'));
-const tokenSource = await read('../design-data/tokens.json');
+const FILE = 'o87CApWHofYXTisObUnH6X';
+const tokenSource = await read('./fixtures/tokens.json');
 const rgb = (hex) => Object.fromEntries(['r', 'g', 'b'].map((key, index) => [key, parseInt(hex.slice(1 + index * 2, 3 + index * 2), 16) / 255]));
 const payloadOf = (page) => ({ document: { id: '0:0', name: 'Document', type: 'DOCUMENT', children: [{ ...page, id: '0:1', name: 'Sample', type: 'CANVAS' }] } });
 const primaryOf = (page) => page.children.find((node) => node.id === '2:5');
+
+const sourceOf = (page, project = 'Sample', fileKey = FILE, strict = ['Button/Primary']) =>
+  ({ fileKey, strict, payload: payloadOf(page), metadata: { name: 'test', folder_name: project } });
 
 async function temporary(t) {
   const root = await mkdtemp(join(tmpdir(), 'figma-sync-'));
@@ -22,15 +26,36 @@ async function temporary(t) {
   return root;
 }
 
+async function withTokens(t, projects) {
+  const root = await temporary(t);
+  for (const [project, source] of Object.entries(projects)) {
+    await mkdir(join(root, 'design-data', project), { recursive: true });
+    await writeFile(join(root, 'design-data', project, 'tokens.json'), source);
+  }
+  return {
+    root,
+    sync: (...sources) => syncFigma({ root, out: 'out', sources }),
+    file: (path) => readFile(join(root, path), 'utf8'),
+    exists: (path) => access(join(root, path)).then(() => true, () => false),
+  };
+}
+
+function recolor(page, hex) {
+  const visit = (node) => {
+    for (const fill of node.fills ?? []) if (fill.boundVariables?.color?.id === 'VariableID:4:3') fill.color = { ...rgb(hex), a: 1 };
+    (node.children ?? []).forEach(visit);
+  };
+  visit(page);
+  return page;
+}
+
 test('Figma values that match the tokens produce no change', () => {
-  assert.deepEqual(compareTokens(JSON.parse(tokenSource), fixture.document).changes, []);
+  assert.deepEqual(compareTokens(JSON.parse(tokenSource), fixture.document, FILE).changes, []);
   assert.equal(updateTokenSource(tokenSource, []), tokenSource);
 });
 
 test('a Variable and Auto Layout edit updates tokens and generated CSS together', async (t) => {
-  const root = await temporary(t);
-  await mkdir(join(root, 'design-data'));
-  await writeFile(join(root, 'design-data/tokens.json'), tokenSource);
+  const { sync, file } = await withTokens(t, { Sample: tokenSource });
   const page = structuredClone(fixture.document);
   const primary = primaryOf(page);
   primary.primaryAxisAlignItems = 'MAX';
@@ -38,25 +63,20 @@ test('a Variable and Auto Layout edit updates tokens and generated CSS together'
     node.cornerRadius = 20;
     delete node.rectangleCornerRadii;
   }
-  const recolor = (node) => {
-    for (const fill of node.fills ?? []) if (fill.boundVariables?.color?.id === 'VariableID:4:3') fill.color = { ...rgb('#112233'), a: 1 };
-    (node.children ?? []).forEach(recolor);
-  };
-  recolor(page);
-  const config = { fileKey: 'file123', out: 'out', strict: ['Button/Primary'] };
-  const result = await syncFigma({ root, config, payload: payloadOf(page), metadata: { name: 'test', folder_name: 'Sample' } });
+  recolor(page, '#112233');
+  const [result] = await sync(sourceOf(page));
   assert.deepEqual(result.changes.map(({ name, next }) => [name, next]), [['color.primary', '#112233'], ['radius.button', '20px']]);
-  const written = await readFile(join(root, 'design-data/tokens.json'), 'utf8');
+  const written = await file('design-data/Sample/tokens.json');
   assert.equal(written, tokenSource.replace('#2563EB', '#112233').replace('"12px"', '"20px"'));
-  assert.match(await readFile(join(root, 'out/Sample/file123/tokens.css'), 'utf8'), /--sprout-color-primary: #112233;/);
-  assert.match(await readFile(join(root, 'out/Sample/file123/Sample/ButtonPrimary.css'), 'utf8'), /justify-content: flex-end;/);
-  assert.match(syncSummary(result, ['a.css'], 'file123'), /`color\.primary`: `#2563EB` → `#112233`/);
+  assert.match(await file('out/Sample/tokens.css'), /--sample__color-primary: #112233;/);
+  assert.match(await file(`out/Sample/${FILE}/Sample/ButtonPrimary.css`), /justify-content: flex-end;/);
+  assert.match(syncSummary([result], ['a.css']), /`color\.primary`: `#2563EB` → `#112233`/);
 });
 
 test('unregistered Variables and fixed colors are reported instead of becoming tokens', () => {
   const page = structuredClone(fixture.document);
   primaryOf(page).fills[0].boundVariables.color.id = 'VariableID:9:9';
-  const { unregistered, changes } = compareTokens(JSON.parse(tokenSource), page);
+  const { unregistered, changes } = compareTokens(JSON.parse(tokenSource), page, FILE);
   assert.deepEqual(unregistered.map(({ variableId, node }) => [variableId, node]), [['VariableID:9:9', 'Button/Primary (2:5)']]);
   assert.deepEqual(changes, []);
 });
@@ -67,18 +87,80 @@ test('a Variable that resolves to two values stops with both nodes', () => {
   copy.id = '99:1';
   copy.fills[0].color = { ...rgb('#000000'), a: 1 };
   page.children.push(copy);
-  assert.throws(() => compareTokens(JSON.parse(tokenSource), page), /color\.primary.*\(2:5\).*\(99:1\).*modes are not supported/);
+  assert.throws(() => compareTokens(JSON.parse(tokenSource), page, FILE), /color\.primary.*\(2:5\).*\(99:1\).*modes are not supported/);
 });
 
 test('a conversion failure names the node and leaves tokens unwritten', async (t) => {
-  const root = await temporary(t);
-  await mkdir(join(root, 'design-data'));
-  await writeFile(join(root, 'design-data/tokens.json'), tokenSource);
+  const { sync, file } = await withTokens(t, { Sample: tokenSource });
   const page = structuredClone(fixture.document);
   primaryOf(page).fills[0].boundVariables = {};
-  const config = { fileKey: 'file123', out: 'out', strict: ['Button/Primary'] };
-  await assert.rejects(syncFigma({ root, config, payload: payloadOf(page), metadata: { name: 'test', folder_name: 'Sample' } }), /Design validation failed[^]*\(2:5\): fill color/);
-  assert.equal(await readFile(join(root, 'design-data/tokens.json'), 'utf8'), tokenSource);
+  await assert.rejects(sync(sourceOf(page)), /Sample \/ test: Design validation failed[^]*\(2:5\): fill color/);
+  assert.equal(await file('design-data/Sample/tokens.json'), tokenSource);
+});
+
+test('two projects with equal names and Variable IDs stay apart', async (t) => {
+  const { sync, file } = await withTokens(t, { Sample: tokenSource, 'My Shop': tokenSource.replaceAll(FILE, 'shopFile') });
+  const page = () => structuredClone(fixture.document);
+  const [sample, shop] = await sync(sourceOf(page()), sourceOf(recolor(page(), '#AA0000'), 'My Shop', 'shopFile'));
+  assert.deepEqual(sample.changes, []);
+  assert.deepEqual(shop.changes.map(({ name, next }) => [name, next]), [['color.primary', '#AA0000']]);
+  assert.equal(await file('design-data/Sample/tokens.json'), tokenSource);
+  assert.match(await file('design-data/My Shop/tokens.json'), /#AA0000/);
+  assert.match(await file('out/Sample/tokens.css'), /--sample__color-primary: #2563EB;/);
+  assert.match(await file('out/My Shop/tokens.css'), /--my-shop__color-primary: #AA0000;/);
+  assert.match(await file(`out/Sample/${FILE}/Sample/ButtonPrimary.css`), /\.figma-sample__sample__button-primary \{[^}]*var\(--sample__color-primary\)/);
+  const css = await file('out/My Shop/shopFile/Sample/ButtonPrimary.css');
+  assert.match(css, /\.figma-my-shop__sample__button-primary \{[^}]*var\(--my-shop__color-primary\)/);
+  assert.doesNotMatch(css, /--sample__/);
+});
+
+test('a new project needs only its file key and reports its Variables', async (t) => {
+  const { sync, file, exists } = await withTokens(t, { Sample: tokenSource });
+  const [, shop] = await sync(sourceOf(structuredClone(fixture.document)), sourceOf(structuredClone(fixture.document), 'Shop', 'shopFile', []));
+  assert.match(await file('out/Shop/shopFile/Sample/ButtonPrimary.css'), /background-color: #2563EB;/);
+  assert.ok(shop.unregistered.some(({ variableId }) => variableId === 'VariableID:4:3'));
+  assert.match(syncSummary([shop], []), /design-data\/Shop\/tokens\.json/);
+  assert.equal(await exists('design-data/Shop'), false);
+});
+
+test('files of one project share tokens.css but only match their own Variables', async (t) => {
+  const shared = tokenSource.replace('"color": {', '"color": {\n    "second": { "$type": "color", "$value": "#2563EB", "$extensions": { "figma": { "fileKey": "second", "variableId": "VariableID:4:3" } } },');
+  const { sync, file } = await withTokens(t, { Sample: shared });
+  const other = payloadOf(recolor(structuredClone(fixture.document), '#00AA00'));
+  other.document.children[0].name = 'Other';
+  await sync(sourceOf(structuredClone(fixture.document)), { ...sourceOf(fixture.document, 'Sample', 'second', []), payload: other });
+  const css = await file('out/Sample/tokens.css');
+  assert.match(css, /--sample__color-second: #00AA00;/);
+  assert.match(css, /--sample__color-primary: #2563EB;/);
+  assert.match(await file('out/Sample/second/Other/ButtonPrimary.css'), /var\(--sample__color-second\)/);
+});
+
+test('renaming a Figma project moves its tokens and output', async (t) => {
+  const { sync, file, exists } = await withTokens(t, { Sample: tokenSource });
+  await sync(sourceOf(structuredClone(fixture.document)));
+  await sync(sourceOf(structuredClone(fixture.document), 'Shop'));
+  assert.equal(await file('design-data/Shop/tokens.json'), tokenSource);
+  assert.equal(await exists('design-data/Sample'), false);
+  assert.equal(await exists('out/Sample'), false);
+  assert.match(await file(`out/Shop/${FILE}/Sample/ButtonPrimary.css`), /var\(--shop__color-primary\)/);
+});
+
+test('moving one file out of a project does not take the other files\' tokens', async (t) => {
+  const shared = tokenSource.replace(FILE, 'second');
+  const { sync, file } = await withTokens(t, { Sample: shared });
+  await assert.rejects(sync(sourceOf(structuredClone(fixture.document), 'Shop')), /Move the tokens of .* to design-data\/Shop\/tokens\.json/);
+  assert.equal(await file('design-data/Sample/tokens.json'), shared);
+});
+
+test('rejects projects that share a CSS prefix, invalid file lists, and tokens without a file', async (t) => {
+  const { sync } = await withTokens(t, {});
+  await assert.rejects(sync(sourceOf(fixture.document, 'My Shop', 'a'), sourceOf(fixture.document, 'my-shop', 'b')), /same CSS prefix "my-shop"/);
+  const others = [{ fileKey: 'b', metadata: { name: 'x', folder_name: 'my-shop' } }];
+  await assert.rejects(syncFigma({ root: '/nonexistent', out: 'out', sources: [sourceOf(fixture.document, 'My Shop', 'a')], others }), /same CSS prefix/);
+  assert.throws(() => assertConfig({ out: 'out', files: [{ fileKey: 'https://www.figma.com/design/abc' }] }), /not a Figma file key/);
+  assert.throws(() => assertConfig({ out: 'out', files: [{ fileKey: 'abc' }, { fileKey: 'abc' }] }), /listed twice/);
+  assert.throws(() => assertConfig({ out: 'out', fileKey: 'abc' }), /at least one Figma file/);
+  assert.throws(() => compareTokens(JSON.parse(tokenSource.replace(`"fileKey": "${FILE}", `, '')), fixture.document, FILE), /color\.primary .* needs figma\.fileKey/);
 });
 
 const RUN = 'https://github.com/sprout-woof/design-system/actions/runs/42';
@@ -127,21 +209,21 @@ test('repeated syncs update one pull request and never replace human commits', a
   const github = {
     paginate: async () => issues,
     rest: {
-      issues: { listForRepo: {}, create: async ({ title, body }) => { issues.push({ number: 8, title, body }); return { data: issues[0] }; } },
+      issues: { listForRepo: {}, create: async ({ title, body }) => { issues.push({ number: 8 + issues.length * 2, title, body }); return { data: issues.at(-1) }; } },
       pulls: {
         list: async ({ head }) => ({ data: pulls.filter((pull) => `o:${pull.head}` === head) }),
-        create: async (pull) => { pulls.push({ ...pull, number: 9, html_url: 'pr/9' }); return { data: pulls[0] }; },
+        create: async (pull) => { const number = 9 + pulls.length * 2; pulls.push({ ...pull, number, html_url: `pr/${number}` }); return { data: pulls.at(-1) }; },
         update: async ({ body }) => { pulls[0].body = body; return { data: pulls[0] }; },
       },
     },
   };
   let count = 0;
-  const publish = async (content) => {
+  const publish = async (content, added) => {
     const work = join(root, `work${count += 1}`);
     git(root, 'clone', '-q', remote, work);
     await writeFile(join(work, 'design-data/tokens.json'), content);
     return publishFigmaSync({
-      github, core: { notice() {} }, paths: ['design-data'], summaryPath,
+      github, core: { notice() {} }, paths: ['design-data'], summaryPath, added,
       context: { repo: { owner: 'o', repo: 'r' }, payload: { repository: { default_branch: 'main' } }, serverUrl: 'https://github.com', runId: 1 },
       exec: { getExecOutput: async (command, args) => ({ stdout: execFileSync(command, args, { cwd: work, encoding: 'utf8', stdio: 'pipe' }) }) },
     });
@@ -159,6 +241,13 @@ test('repeated syncs update one pull request and never replace human commits', a
   assert.equal(git(remote, 'show', '8-figma-sync:design-data/tokens.json'), 'two');
   assert.equal(git(remote, 'rev-list', '--count', 'main..8-figma-sync'), '1');
   assert.equal(issues.length, 1); assert.equal(pulls.length, 1);
+
+  // An added project gets its own issue, branch, and pull request.
+  const synced = head();
+  assert.equal(await publish('shop', { fileKey: 'abc', projectName: 'My\n@Shop', fileName: 'Web' }), 'pr/11');
+  assert.equal(pulls[1].title, 'feat(figma): add My Shop project (#10)');
+  assert.equal(git(remote, 'show', '10-figma-add:design-data/tokens.json'), 'shop');
+  assert.equal(head(), synced);
 
   git(seed, 'fetch', '-q'); git(seed, 'checkout', '-q', '8-figma-sync'); git(seed, 'commit', '-q', '--allow-empty', '-m', 'human'); git(seed, 'push', '-q', 'origin', '8-figma-sync');
   const human = head();

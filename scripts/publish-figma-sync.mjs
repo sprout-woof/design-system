@@ -1,27 +1,39 @@
 import { readFile } from 'node:fs/promises';
 
-const ISSUE_TITLE = 'Figma 변경 동기화';
 const BOT = 'github-actions[bot]';
 
 /**
  * Commit the applied sync result and open or refresh its pull request.
- * One open sync issue names the branch, so repeated runs update the same pull request.
+ * One open issue names the branch, so repeated runs update the same pull request. Syncs share one issue,
+ * and each added Figma file { fileKey, projectName, fileName } has its own.
  */
-export default async function publishFigmaSync({ github, context, core, exec, paths, summaryPath }) {
+export default async function publishFigmaSync({ github, context, core, exec, paths, summaryPath, added = null }) {
   const repo = context.repo;
   const base = context.payload.repository.default_branch;
   const summary = await readFile(summaryPath, 'utf8');
+  const project = added?.projectName.replace(/[\r\n`@]+/g, ' ').trim();
+  const kind = added ? {
+    issue: `Figma 프로젝트 추가 (${added.fileKey})`,
+    purpose: `Figma 프로젝트 \`${project}\`를 동기화 대상에 추가한다.`,
+    branch: 'figma-add',
+    title: `add ${project} project`,
+  } : {
+    issue: 'Figma 변경 동기화',
+    purpose: 'Figma에서 바뀐 토큰과 컴포넌트를 저장소에 반영한다.',
+    branch: 'figma-sync',
+    title: 'sync design changes',
+  };
   const git = async (...args) => (await exec.getExecOutput('git', args, { silent: true })).stdout.trim();
 
   const issues = await github.paginate(github.rest.issues.listForRepo, { ...repo, state: 'open', creator: BOT, per_page: 100 });
-  let issue = issues.find((item) => item.title === ISSUE_TITLE && !item.pull_request);
+  let issue = issues.find((item) => item.title === kind.issue && !item.pull_request);
   issue ??= (await github.rest.issues.create({
     ...repo,
-    title: ISSUE_TITLE,
-    body: '## 목적\nFigma에서 바뀐 토큰과 컴포넌트를 저장소에 반영한다.\n\n## 변경 범위\n- `design-data/tokens.json`과 `figma-sync.config.json`에 등록된 생성 파일\n\n## 완료 조건\n- Figma와 Storybook 미리보기를 비교하고 PR을 병합한다.\n\nStorybook의 Figma 동기화에서 자동으로 만든 이슈다.',
+    title: kind.issue,
+    body: `## 목적\n${kind.purpose}\n\n## 변경 범위\n- \`figma-sync.config.json\`에 등록된 Figma 파일의 프로젝트별 토큰과 생성 파일\n\n## 완료 조건\n- Figma와 Storybook 미리보기를 비교하고 PR을 병합한다.\n\nStorybook의 Figma 동기화에서 자동으로 만든 이슈다.`,
   })).data;
-  const branch = `${issue.number}-figma-sync`;
-  const title = `feat(figma): sync design changes (#${issue.number})`;
+  const branch = `${issue.number}-${kind.branch}`;
+  const title = `feat(figma): ${kind.title} (#${issue.number})`;
 
   const remote = (await git('ls-remote', '--heads', 'origin', `refs/heads/${branch}`)).split(/\s/)[0];
   if (remote) {

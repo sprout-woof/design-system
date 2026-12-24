@@ -1,6 +1,6 @@
-@import '../tokens.css';
+@import '../../tokens.css';
 
-.figma-sample__button-secondary {
+.figma-test__sample__button-secondary {
   position: relative;
   width: 200px;
   height: 60px;
@@ -9,19 +9,19 @@
   flex-direction: row;
   justify-content: center;
   align-items: center;
-  gap: var(--sprout-spacing-none);
-  padding-top: var(--sprout-spacing-none);
-  padding-right: var(--sprout-spacing-none);
-  padding-bottom: var(--sprout-spacing-none);
-  padding-left: var(--sprout-spacing-buttonHorizontal);
+  gap: var(--test__spacing-none);
+  padding-top: var(--test__spacing-none);
+  padding-right: var(--test__spacing-none);
+  padding-bottom: var(--test__spacing-none);
+  padding-left: var(--test__spacing-buttonHorizontal);
   border: 0;
-  background-color: var(--sprout-color-secondary);
-  border-radius: var(--sprout-radius-button);
+  background-color: var(--test__color-secondary);
+  border-radius: var(--test__radius-button);
 }
 
-.figma-sample__button-secondary-1 {
+.figma-test__sample__button-secondary-1 {
   box-sizing: border-box;
-  color: var(--sprout-color-primary);
+  color: var(--test__color-primary);
   font-family: "Inter", sans-serif;
   font-size: 16px;
   font-weight: 600;

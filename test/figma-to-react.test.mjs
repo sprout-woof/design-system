@@ -54,13 +54,13 @@ test('selects and converts an instance with its own node ID', async () => {
   instance.overrides = [{ id: instance.id, overriddenFields: ['fills'] }];
   const page = { type: 'CANVAS', children: [original, { type: 'FRAME', children: [instance] }] };
   assert.deepEqual(selectNodes({ document: page }, null, 'Button/Primary').map((node) => node.id), ['2:5', '29:17']);
-  const tokens = tokenVariables(JSON.parse(await readFile(new URL('../design-data/tokens.json', import.meta.url), 'utf8')));
+  const tokens = tokenVariables(JSON.parse(await readFile(new URL('./fixtures/tokens.json', import.meta.url), 'utf8')));
   assert.equal(renderKey(instance, tokens.variables, 'file123'), renderKey(original, tokens.variables, 'file123'));
   instance.fills[0].boundVariables.color.id = 'VariableID:29:13';
   assert.notEqual(renderKey(instance, tokens.variables, 'file123'), renderKey(original, tokens.variables, 'file123'));
   const result = convertNode(instance, tokens.variables);
   assert.equal(result.name, 'ButtonPrimaryInstance2917');
-  assert.match(result.css, /var\(--sprout-color-overrideSample\)/);
+  assert.match(result.css, /var\(--sprout__color-overrideSample\)/);
 });
 
 test('requires predictable Figma component names', () => {
@@ -71,7 +71,7 @@ test('requires predictable Figma component names', () => {
 
 test('generates React and CSS from a component node', async () => {
   const fixture = JSON.parse(await readFile(new URL('./fixtures/button-node.json', import.meta.url), 'utf8'));
-  const tokens = JSON.parse(await readFile(new URL('../design-data/tokens.json', import.meta.url), 'utf8'));
+  const tokens = JSON.parse(await readFile(new URL('./fixtures/tokens.json', import.meta.url), 'utf8'));
   const output = tokenVariables(tokens);
   const { name, tsx, css } = convertNode(fixture.document.children.find((node) => node.id === '2:5'), output.variables);
   assert.equal(name, 'ButtonPrimary');
@@ -80,11 +80,11 @@ test('generates React and CSS from a component node', async () => {
   assert.match(convertNode(fixture.document.children.find((node) => node.id === '2:5'), output.variables, false, 'o87CApWHofYXTisObUnH6X').tsx, /https:\/\/www\.figma\.com\/design\/o87CApWHofYXTisObUnH6X\/\?node-id=2-5/);
   assert.match(tsx, /<button className="figma-button-primary" type="button">/);
   assert.match(tsx, /<span className="figma-button-primary-1">\{"Button"\}<\/span>/);
-  assert.match(css, /background-color: var\(--sprout-color-primary\);/);
-  assert.match(css, /color: var\(--sprout-color-onPrimary\);/);
-  assert.match(output.css, /--sprout-color-primary: #2563EB;/);
-  assert.match(css, /border-radius: var\(--sprout-radius-button\);/);
-  assert.match(css, /gap: var\(--sprout-spacing-none\);/);
+  assert.match(css, /background-color: var\(--sprout__color-primary\);/);
+  assert.match(css, /color: var\(--sprout__color-onPrimary\);/);
+  assert.match(output.css, /--sprout__color-primary: #2563EB;/);
+  assert.match(css, /border-radius: var\(--sprout__radius-button\);/);
+  assert.match(css, /gap: var\(--sprout__spacing-none\);/);
   assert.match(css, /justify-content: center;/);
   assert.match(css, /align-items: center;/);
   assert.doesNotMatch(css, /position: absolute;/);
@@ -96,7 +96,7 @@ test('generates React and CSS from a component node', async () => {
 test('strict layout accepts the Figma button and reports invalid changes', async () => {
   const fixture = JSON.parse(await readFile(new URL('./fixtures/button-node.json', import.meta.url), 'utf8'));
   const node = structuredClone(fixture.document.children.find((item) => item.id === '2:5'));
-  const tokens = tokenVariables(JSON.parse(await readFile(new URL('../design-data/tokens.json', import.meta.url), 'utf8')));
+  const tokens = tokenVariables(JSON.parse(await readFile(new URL('./fixtures/tokens.json', import.meta.url), 'utf8')));
   assert.doesNotThrow(() => convertNode(node, tokens.variables, true));
   node.layoutMode = 'NONE';
   assert.throws(() => convertNode(node, tokens.variables, true), /Auto Layout/);
@@ -129,7 +129,7 @@ test('strict layout accepts the Figma button and reports invalid changes', async
 test('rejects fixed color and spacing even when their values match tokens', async () => {
   const fixture = JSON.parse(await readFile(new URL('./fixtures/button-node.json', import.meta.url), 'utf8'));
   const secondary = structuredClone(fixture.document.children.find((node) => node.id === '13:2'));
-  const tokens = tokenVariables(JSON.parse(await readFile(new URL('../design-data/tokens.json', import.meta.url), 'utf8')));
+  const tokens = tokenVariables(JSON.parse(await readFile(new URL('./fixtures/tokens.json', import.meta.url), 'utf8')));
   assert.deepEqual(tokenIssues(secondary, tokens.variables), []);
   assert.deepEqual(layoutIssues(secondary, tokens.variables), []);
   secondary.fills[0].boundVariables = {};

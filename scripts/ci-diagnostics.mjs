@@ -5,12 +5,14 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const fixturePath = 'test/fixtures/button-node.json';
+// Snapshot tokens, so a sync that changes design-data cannot break these checks.
+const fixtureArgs = ['convert:figma', '--input', fixturePath, '--tokens', 'test/fixtures/tokens.json', '--out', 'generated'];
 const checks = [
   { name: 'component names', args: ['run', 'validate:design'] },
   { name: 'tests', args: ['test'] },
   { name: 'library build', args: ['build'] },
-  { name: 'Figma strict design', args: ['convert:figma', '--input', fixturePath, '--out', 'generated', '--strict-design'] },
-  { name: 'preview components', args: ['convert:figma', '--input', fixturePath, '--out', 'generated'] },
+  { name: 'Figma strict design', args: [...fixtureArgs, '--strict-design'] },
+  { name: 'preview components', args: fixtureArgs },
   { name: 'preview build', args: ['run', 'preview:build'] },
 ];
 

@@ -2,6 +2,11 @@ name: Figma sync
 
 on:
   workflow_dispatch:
+    inputs:
+      file_key:
+        description: '추가할 Figma 파일 키 (비우면 등록된 파일을 모두 동기화)'
+        type: string
+        required: false
 
 concurrency:
   group: figma-sync
@@ -19,10 +24,10 @@ jobs:
     outputs:
       changed: ${{ steps.sync.outputs.changed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
       # The converter only uses Node built-ins, so no packages are installed next to the token.
@@ -30,14 +35,15 @@ jobs:
         run: node scripts/figma-sync.mjs
         env:
           FIGMA_ACCESS_TOKEN: ${{ secrets.FIGMA_ACCESS_TOKEN }}
+          FIGMA_ADD_FILE: ${{ inputs.file_key }}
           FIGMA_SYNC_SUMMARY: ${{ runner.temp }}/figma-sync/summary.md
       - run: cat "$RUNNER_TEMP/figma-sync/summary.md" >> "$GITHUB_STEP_SUMMARY"
       - if: ${{ steps.sync.outputs.changed == 'true' }}
         run: |
-          git add --all -- design-data examples
+          git add --all -- design-data examples figma-sync.config.json
           git diff --cached --binary > "$RUNNER_TEMP/figma-sync/changes.patch"
       - if: ${{ steps.sync.outputs.changed == 'true' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: figma-sync
           path: ${{ runner.temp }}/figma-sync
@@ -54,22 +60,25 @@ jobs:
       issues: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: figma-sync
           path: ${{ runner.temp }}/figma-sync
-      - run: git apply --index --include='design-data/*' --include='examples/*' "$RUNNER_TEMP/figma-sync/changes.patch"
-      - uses: actions/github-script@v8
+      - run: git apply --index --include='design-data/*' --include='examples/*' --include=figma-sync.config.json "$RUNNER_TEMP/figma-sync/changes.patch"
+      - uses: actions/github-script@v9
         with:
           script: |
             const { pathToFileURL } = require('node:url');
+            const { existsSync, readFileSync } = require('node:fs');
             const { join } = require('node:path');
+            const addedPath = join(process.env.RUNNER_TEMP, 'figma-sync/added.json');
             const { default: publishFigmaSync } = await import(pathToFileURL(join(process.env.GITHUB_WORKSPACE, 'scripts/publish-figma-sync.mjs')).href);
             await publishFigmaSync({
               github, context, core, exec,
-              paths: ['design-data', 'examples'],
+              paths: ['design-data', 'examples', 'figma-sync.config.json'],
               summaryPath: join(process.env.RUNNER_TEMP, 'figma-sync/summary.md'),
+              added: existsSync(addedPath) ? JSON.parse(readFileSync(addedPath, 'utf8')) : null,
             });

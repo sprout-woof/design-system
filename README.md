@@ -44,16 +44,16 @@ export FIGMA_ACCESS_TOKEN=...
 pnpm convert:figma --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test' --out ./examples/figma
 ```
 
-노드 ID가 없는 파일 URL은 파일 전체를 변환합니다. `node-id`나 `--name 'Button/Primary'`를 지정하면 일부만 변환합니다. 프로젝트·파일·페이지 이름은 Figma에서 읽으며 따로 지정하지 않습니다. 결과는 `--out/<프로젝트>/<파일 키>/<페이지>/`에 저장하고 페이지별 manifest에 출처를 기록합니다. Figma에서 프로젝트나 페이지 이름을 바꾸면 파일 전체를 변환할 때 폴더와 Storybook 분류도 바뀝니다. Figma 토큰에는 파일 내용과 파일 메타데이터 조회 권한이 필요합니다.
+노드 ID가 없는 파일 URL은 파일 전체를 변환합니다. `node-id`나 `--name 'Button/Primary'`를 지정하면 일부만 변환합니다. 프로젝트·파일·페이지 이름은 Figma에서 읽으며 따로 지정하지 않습니다. 결과는 `--out/<프로젝트>/<파일 키>/<페이지>/`에 저장하고 페이지별 manifest에 출처를 기록합니다. 디자인 토큰은 `design-data/<프로젝트>/tokens.json`에서 읽습니다. Figma에서 프로젝트나 페이지 이름을 바꾸면 파일 전체를 변환할 때 폴더와 Storybook 분류도 바뀝니다. Figma 토큰에는 파일 내용과 파일 메타데이터 조회 권한이 필요합니다.
 
 토큰 없이 변환 로직을 확인할 때는 Figma 노드 API 응답 JSON을 입력할 수 있습니다.
 
 ```bash
-pnpm convert:figma --input test/fixtures/button-node.json --out ./generated
+pnpm convert:figma --input test/fixtures/button-node.json --tokens test/fixtures/tokens.json --out ./generated
 pnpm test
 ```
 
-현재 지원 범위는 단색 채우기, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. 인스턴스 노드의 현재 렌더링 속성과 `componentId`·변경 필드는 읽지만, Variables 별칭, variant, 모든 override 유형의 의미 변환, 이미지와 SVG는 아직 지원하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답의 검증용 스냅샷입니다.
+현재 지원 범위는 단색 채우기, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. 인스턴스 노드의 현재 렌더링 속성과 `componentId`·변경 필드는 읽지만, Variables 별칭, variant, 모든 override 유형의 의미 변환, 이미지와 SVG는 아직 지원하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답이고 `test/fixtures/tokens.json`은 그때의 토큰입니다. 둘 다 검증용 스냅샷이라 동기화로 바뀌지 않습니다.
 
 Auto Layout의 가로·세로 흐름은 CSS flex로 변환할 수 있습니다. `--strict-layout`을 지정하면 자식이 있는 노드에 Auto Layout을 요구하고, 절대 위치 자식과 Variable에 연결되지 않은 0이 아닌 gap·padding을 오류로 처리합니다. 정렬 방향과 시작·중앙·끝 위치는 Figma Auto Layout 속성에서 읽습니다. 이 값은 Variable이 아니라 레이아웃 구조의 속성입니다.
 
@@ -81,15 +81,33 @@ Storybook 상단의 **Figma 동기화** 버튼은 GitHub Actions의 [`Figma sync
 
 처음 한 번 저장소에 설정합니다.
 
-1. Figma에서 파일 내용(`file_content:read`)과 파일 메타데이터(`file_metadata:read`) 읽기 권한만 가진 개인 액세스 토큰을 만들고, `gh secret set FIGMA_ACCESS_TOKEN --repo sprout-woof/design-system`을 실행해 프롬프트에 입력합니다.
+1. Figma에서 파일 내용(`file_content:read`)과 파일 메타데이터(`file_metadata:read`) 읽기 권한, 그리고 프로젝트 목록을 보려면 폴더(`folders:read`) 읽기 권한만 가진 개인 액세스 토큰을 만들고, `gh secret set FIGMA_ACCESS_TOKEN --repo sprout-woof/design-system`을 실행해 프롬프트에 입력합니다.
 2. 저장소 **Settings → Actions → General → Workflow permissions**에서 **Allow GitHub Actions to create and approve pull requests**를 켭니다.
 
 Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저장소 쓰기 권한이 없습니다. PR을 만드는 작업에는 Figma 토큰이 없습니다.
 
-[`figma-sync.config.json`](./figma-sync.config.json)에 적은 Figma 파일의 모든 페이지와 컴포넌트를 동기화합니다. 새 컴포넌트는 추가되고 Figma에서 지운 컴포넌트는 제거됩니다. `strict`에 적은 컴포넌트는 색·간격·반경이 등록된 Variable에 연결되지 않으면 중단합니다. 로컬에서 PR 없이 결과만 보려면 `pnpm sync:figma`를 실행합니다. `src/`의 수동 작성 컴포넌트와 CSS는 대상이 아닙니다.
+[`figma-sync.config.json`](./figma-sync.config.json)의 `files`에 적은 Figma 파일마다 모든 페이지와 컴포넌트를 동기화하고, 변경을 PR 하나로 올립니다. 새 컴포넌트는 추가되고 Figma에서 지운 컴포넌트는 제거됩니다. `strict`에 적은 컴포넌트는 색·간격·반경이 등록된 Variable에 연결되지 않으면 중단합니다. 로컬에서 PR 없이 결과만 보려면 `pnpm sync:figma`를 실행합니다. `src/`의 수동 작성 컴포넌트와 CSS는 대상이 아닙니다.
+
+### 프로젝트 추가
+
+1. 로컬 Storybook 상단의 **프로젝트 추가**를 누르고 Figma 팀 주소를 넣습니다. 토큰으로 볼 수 있는 프로젝트와 파일이 나옵니다. 팀 주소는 Figma에서 팀 페이지를 열면 볼 수 있고(`…/team/숫자…`), 다음부터 다시 쓰도록 브라우저에만 저장합니다. 디자인 파일 주소를 바로 넣어도 됩니다.
+2. 파일을 골라 추가 PR을 만들고 병합합니다. PR에는 `figma-sync.config.json` 등록과 그 파일의 변환 결과만 들어갑니다. 이후에는 **Figma 동기화**가 이 파일도 갱신합니다.
+3. 색과 간격을 토큰으로 쓰려면 `design-data/<프로젝트>/tokens.json`을 만들고, PR의 **등록되지 않은 Variable** 목록을 보고 이름을 붙입니다. 토큰 하나는 한 줄로 적습니다. 등록하기 전에는 `#2563EB` 같은 값이 그대로 들어갑니다.
+
+   ```json
+   {
+     "color": {
+       "primary": { "$type": "color", "$value": "#2563EB", "$extensions": { "figma": { "fileKey": "새_파일_키", "variableId": "VariableID:4:3" } } }
+     }
+   }
+   ```
+
+`design-system`은 공개 저장소이므로 추가한 프로젝트의 이름과 디자인을 누구나 볼 수 있습니다. 목록은 로컬 Storybook 서버가 `FIGMA_ACCESS_TOKEN`이나 Keychain의 토큰으로 읽고, 토큰을 브라우저로 보내지 않습니다. 정적으로 배포한 Storybook에서는 GitHub Actions의 **Run workflow**에 파일 키를 넣어 추가합니다. 여러 프로젝트를 추가할 때는 앞의 추가 PR을 병합한 뒤 다음 프로젝트를 추가해야 충돌하지 않습니다.
+
+토큰과 CSS 이름은 프로젝트마다 따로 관리하므로 이름이나 Variable ID가 같아도 섞이지 않습니다. 같은 프로젝트의 파일들은 토큰 파일을 함께 씁니다. `files`에서 파일을 빼도 이미 생성된 폴더는 지우지 않으므로 필요 없으면 직접 삭제합니다.
 
 ## Variable 연결 샘플
 
-[Figma `Button/Primary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)와 [Figma `Button/Secondary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2)의 배경·텍스트 색, 간격·패딩, 반경을 `Core` 컬렉션의 Variable에 연결했습니다. [토큰 정의](./design-data/tokens.json)는 각 Variable ID와 값을 기록합니다. 실제 Figma API 응답을 변환한 [Primary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.tsx), [Secondary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonSecondary.tsx), [토큰 CSS](./examples/figma/test/o87CApWHofYXTisObUnH6X/tokens.css)를 함께 볼 수 있습니다.
+[Figma `Button/Primary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)와 [Figma `Button/Secondary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2)의 배경·텍스트 색, 간격·패딩, 반경을 `Core` 컬렉션의 Variable에 연결했습니다. [토큰 정의](./design-data/test/tokens.json)는 각 Variable ID와 값을 기록합니다. 실제 Figma API 응답을 변환한 [Primary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.tsx), [Secondary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonSecondary.tsx), [토큰 CSS](./examples/figma/test/tokens.css)를 함께 볼 수 있습니다.
 
-변환기는 노드의 `boundVariables` ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. Variables API 전체 조회는 Figma 요금제에 따라 제한되므로, 동기화는 레이어에 연결된 Variable ID와 실제 값을 읽어 이미 등록된 토큰의 값만 갱신합니다. 새 Variable은 이름을 알 수 없어 PR 본문에 알리고, 토큰 이름은 `design-data/tokens.json`에 직접 등록합니다.
+변환기는 노드의 `boundVariables` ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. Variables API 전체 조회는 Figma 요금제에 따라 제한되므로, 동기화는 레이어에 연결된 Variable ID와 실제 값을 읽어 이미 등록된 토큰의 값만 갱신합니다. 새 Variable은 이름을 알 수 없어 PR 본문에 알리고, 토큰 이름은 `design-data/<프로젝트>/tokens.json`에 직접 등록합니다.

@@ -18,7 +18,7 @@
 | `primaryAxisAlignItems` | `justify-content` | 주축의 `MIN`·`CENTER`·`MAX`·간격 분배 값을 대응한다. |
 | `counterAxisAlignItems` | `align-items` | 교차축의 `MIN`·`CENTER`·`MAX`·`BASELINE`을 대응한다. |
 | `itemSpacing`, `padding*` | `gap`, `padding-*` | 바인딩된 Variable ID가 토큰에 있으면 CSS `var(...)`를 사용한다. 없으면 Figma 숫자를 px로 쓴다. |
-| `boundVariables`의 채우기 색 ID | CSS `var(--sprout-...)` | `design-data/tokens.json`의 `$extensions.figma.variableId`와 일치해야 한다. |
+| `boundVariables`의 채우기 색 ID | CSS `var(--<프로젝트>__...)` | `design-data/<프로젝트>/tokens.json`의 `$extensions.figma.fileKey`·`variableId`와 일치해야 한다. |
 | 단색 `fills` | `color` 또는 `background-color` | 텍스트는 `color`, 다른 노드는 `background-color`다. 매칭되는 Variable이 없으면 단색 RGB 값을 쓴다. |
 | `cornerRadius`, `boundVariables.rectangleCornerRadii` | `border-radius` | 네 모서리가 같은 등록된 Variable에 연결되면 CSS `var(...)`를 사용하고, 그 외에는 숫자를 px로 쓴다. |
 | `style.fontFamily`·`fontSize`·`fontWeight`·`lineHeightPx` | 대응 CSS 글꼴 속성 | 값이 있는 텍스트 노드에만 출력한다. |
@@ -32,11 +32,12 @@
 
 ## 페이지별 출력
 
-Figma URL로 변환하면 `<프로젝트>/<파일 키>/<페이지 이름>/`에 TSX·CSS·스토리·`manifest.json`을 만들고, `tokens.css`는 파일 키 폴더에서 함께 쓴다. 다른 페이지에는 같은 컴포넌트 이름을 쓸 수 있다.
+Figma URL로 변환하면 `<프로젝트>/<파일 키>/<페이지 이름>/`에 TSX·CSS·스토리·`manifest.json`을 만들고, `tokens.css`는 프로젝트 폴더에서 함께 쓴다. 다른 페이지에는 같은 컴포넌트 이름을 쓸 수 있다.
 
 - 페이지 이름은 영문 대문자로 시작하고 영문·숫자·공백만 쓴다. 폴더·import·CSS에는 공백을 뺀 이름을 쓰고(`Sample 2` → `Sample2`) Storybook에는 Figma 이름을 그대로 표시한다. 형식이 다르거나 한 파일에서 이름이 겹치면(대소문자나 공백만 다른 경우 포함) 페이지 ID를 표시하고 중단한다. Figma에서 이름을 바꾼 뒤 다시 변환한다.
-- Storybook은 `프로젝트/페이지/컴포넌트`로 분류한다. 같은 프로젝트의 다른 파일이 이미 쓰는 페이지 이름이면 중단한다. 프로젝트 이름은 Figma에서 읽고, 바뀌면 파일 전체를 변환할 때 폴더를 옮긴다.
-- CSS 클래스에는 `figma-actions__button-primary`처럼 페이지 이름을 넣는다. 다른 Figma 파일의 같은 페이지·컴포넌트 이름까지 구분하지는 않는다.
+- Storybook은 `프로젝트/페이지/컴포넌트`로 분류한다. 같은 프로젝트의 다른 파일이 이미 쓰는 페이지 이름이면 중단한다. 프로젝트 이름은 Figma에서 읽고, 바뀌면 파일 전체를 변환할 때 폴더를 옮기고, 동기화할 때 토큰 파일도 옮긴다.
+- CSS 클래스에는 `figma-test__actions__button-primary`처럼 프로젝트와 페이지 이름을, CSS 변수에는 `--test__color-primary`처럼 프로젝트 이름을 넣는다. 프로젝트 이름은 소문자로 바꾸고 글자·숫자가 아닌 문자는 `-`로 바꾼다. 그 결과가 겹치는 프로젝트를 함께 동기화하면 중단한다.
+- Variable ID는 Figma 파일 안에서만 고유하므로 토큰에 파일 키를 함께 적고, 변환 중인 파일의 토큰만 연결한다.
 - 변환 결과가 원본과 같은 인스턴스는 같은 페이지든 다른 페이지든 만들지 않는다. 같은 원본을 똑같이 변경한 인스턴스가 여러 개면 파일에서 처음 나오는 것만 만든다. 그런 인스턴스만 있는 페이지는 폴더도 만들지 않는다.
 - 페이지 이름이 바뀌거나 컴포넌트가 다른 페이지로 옮겨지면 이전 생성 파일을 지운다. 일부만 변환해 다시 쓰지 않는 스토리가 깨질 때는 쓰기 전에 중단하므로 페이지나 파일 전체를 변환한다.
 - 같은 페이지의 `Button/Primary`와 `ButtonPrimary`처럼 React 이름이 겹치면 오류다.
