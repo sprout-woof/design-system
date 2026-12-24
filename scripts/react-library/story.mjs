@@ -1,3 +1,5 @@
+import { docsUrl } from './registry.mjs';
+
 // What an example expects its app to provide when it uses the component.
 const PROVIDERS = {
   // On the page itself, because the preview box in Docs would cut the toast off.
@@ -18,7 +20,7 @@ ${providers.map((provider) => `import { ${PROVIDERS[provider].name} } from './ui
 const meta = {
   title: 'React/${pascal(name)}',
   decorators: [withTheme],
-  parameters: { docs: { description: { component: 'shadcn/ui: https://ui.shadcn.com/docs/components/${name}' } } },
+  parameters: { docs: { description: { component: 'shadcn/ui: ${docsUrl(name)}' } } },
 } satisfies Meta;
 export default meta;
 

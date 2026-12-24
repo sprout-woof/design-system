@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { localImports, readRegistry, STYLE, UNAVAILABLE } from './registry.mjs';
+import { docsUrl, localImports, previewUrl, readRegistry, STYLE, UNAVAILABLE } from './registry.mjs';
 import { pascal, story } from './story.mjs';
 
 const run = promisify(execFile);
@@ -11,11 +11,11 @@ const LIBRARY = 'examples/react/library.json';
 
 const readLibrary = async (root) => JSON.parse(await readFile(resolve(root, LIBRARY), 'utf8'));
 
-/** Every component that can be added, and whether it already is. */
+/** Every component that can be added, whether it already is, and where to see it. */
 export async function listComponents({ root = ROOT, read = readRegistry } = {}) {
   const [index, { components }] = await Promise.all([read('index'), readLibrary(root)]);
   return index.map(({ name }) => name).filter((name) => /^[a-z0-9-]+$/.test(name) && !UNAVAILABLE.has(name))
-    .map((name) => ({ name, added: components.includes(name) }));
+    .map((name) => ({ name, added: components.includes(name), docs: docsUrl(name), preview: previewUrl(name) }));
 }
 
 function packages(source) {

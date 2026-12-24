@@ -5,7 +5,7 @@ import { withTheme } from './theme';
 const meta = {
   title: 'React/Dialog',
   decorators: [withTheme],
-  parameters: { docs: { description: { component: 'shadcn/ui: https://ui.shadcn.com/docs/components/dialog' } } },
+  parameters: { docs: { description: { component: 'shadcn/ui: https://ui.shadcn.com/docs/components/radix/dialog' } } },
 } satisfies Meta;
 export default meta;
 

@@ -22,7 +22,7 @@ pnpm storybook:build
 
 ### React 컴포넌트 추가
 
-Figma에 그리지 않은 컴포넌트는 [shadcn/ui](https://ui.shadcn.com)에서 가져와 사이드바의 `React` 프로젝트에 둡니다. 로컬 Storybook 사이드바에서 `React` 오른쪽의 설정(톱니바퀴) 버튼을 눌러 고르면 코드와 예제를 `examples/react/`에 복사하고 필요한 npm 패키지를 설치합니다. 추가된 파일은 직접 커밋합니다. 터미널에서도 할 수 있습니다.
+Figma에 그리지 않은 컴포넌트는 [shadcn/ui](https://ui.shadcn.com)에서 가져와 사이드바의 `React` 프로젝트에 둡니다. 로컬 Storybook 사이드바에서 `React` 오른쪽의 설정(톱니바퀴) 버튼을 누릅니다. 이름을 누르면 shadcn/ui 사이트의 예제를 미리 볼 수 있고, 체크해서 추가하면 코드와 예제를 `examples/react/`에 복사하고 필요한 npm 패키지를 설치합니다. 추가된 파일은 직접 커밋합니다. 터미널에서도 할 수 있습니다.
 
 ```bash
 pnpm react:add                 # 전체 목록

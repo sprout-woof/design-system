@@ -7,7 +7,7 @@ import { Toaster } from './ui/sonner';
 const meta = {
   title: 'React/Sonner',
   decorators: [withTheme],
-  parameters: { docs: { description: { component: 'shadcn/ui: https://ui.shadcn.com/docs/components/sonner' } } },
+  parameters: { docs: { description: { component: 'shadcn/ui: https://ui.shadcn.com/docs/components/radix/sonner' } } },
 } satisfies Meta;
 export default meta;
 
