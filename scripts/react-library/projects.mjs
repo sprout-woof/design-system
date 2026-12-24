@@ -23,12 +23,26 @@ async function projectName(root, directory) {
   return directory;
 }
 
+const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
+const instancePath = (root, project, component, id) => resolve(root, PROJECTS, project, component, 'instances', `${id}.json`);
+
+/** The instances of a component, oldest first: { id: 'instance-1', name, parts }. */
+async function readInstances(root, project, component) {
+  const files = await readdir(resolve(root, PROJECTS, project, component, 'instances')).catch((error) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+  const number = (id) => Number(id.slice('instance-'.length));
+  const ids = files.map((file) => file.match(/^(instance-\d+)\.json$/)?.[1]).filter(Boolean).sort((a, b) => number(a) - number(b));
+  return Promise.all(ids.map(async (id) => ({ id, ...JSON.parse(await readFile(instancePath(root, project, component, id), 'utf8')) })));
+}
+
 async function writeStories(root, directory) {
   const [{ components }, name] = await Promise.all([readLibrary(root), projectName(root, directory)]);
   for (const component of components) {
     const folder = resolve(root, PROJECTS, directory, pascal(component));
     const path = resolve(folder, `${pascal(component)}.stories.tsx`);
-    const text = projectStory(directory, name, component);
+    const text = projectStory(directory, name, component, await readInstances(root, directory, pascal(component)));
     // Writing the same text would reload the page that is being edited.
     if (await readFile(path, 'utf8').catch(() => null) === text) continue;
     await mkdir(folder, { recursive: true });
@@ -36,24 +50,76 @@ async function writeStories(root, directory) {
   }
 }
 
+async function checkPlace(root, project, components) {
+  if (!(await folders(resolve(root, FIGMA))).includes(project)) throw new Error(`"${project}"은(는) 없는 프로젝트입니다.`);
+  const known = (await readLibrary(root)).components.map(pascal);
+  for (const component of components) if (!known.includes(component)) throw new Error(`"${component}"은(는) 없는 컴포넌트입니다.`);
+}
+
 /** Show the current components in every Figma project. A new project starts with the original look. */
 export async function updateProjects(root) {
   for (const directory of await folders(resolve(root, FIGMA))) await writeStories(root, directory);
 }
 
-/** Store what a project changes, and nothing else. A component that is not named stays as it is. */
+/** Store what a project changes, and nothing else. A component or instance that is not named stays as it is. */
 export async function saveOverrides(project, { theme = {}, components = {} }, { root = ROOT } = {}) {
-  if (!(await folders(resolve(root, FIGMA))).includes(project)) throw new Error(`"${project}"은(는) 없는 프로젝트입니다.`);
-  const known = (await readLibrary(root)).components.map(pascal);
-  for (const component of Object.keys(components)) if (!known.includes(component)) throw new Error(`"${component}"은(는) 없는 컴포넌트입니다.`);
+  await checkPlace(root, project, Object.keys(components).map((key) => key.split('/')[0]));
   const colors = Object.keys(originalColors(await readFile(resolve(root, LIBRARY, 'theme.css'), 'utf8')));
   const tokens = tokenColors(JSON.parse(await readFile(resolve(root, 'design-data', project, 'tokens.json'), 'utf8').catch(() => '{}')));
   // Check everything before anything is written.
-  const files = [['theme.json', cleanTheme(theme, colors, tokens)], ...Object.entries(components).map(([component, parts]) => [`${component}/overrides.json`, cleanParts(parts, tokens)])];
+  const files = [[resolve(root, PROJECTS, project, 'theme.json'), cleanTheme(theme, colors, tokens)]];
+  for (const [key, changes] of Object.entries(components)) {
+    const [component, id] = key.split('/');
+    const parts = cleanParts(changes, tokens);
+    if (!id) { files.push([resolve(root, PROJECTS, project, component, 'overrides.json'), parts]); continue; }
+    const instance = await findInstance(root, project, component, id);
+    files.push([instancePath(root, project, component, id), { name: instance.name, parts }]);
+  }
   await writeStories(root, project);
-  for (const [file, changes] of files) {
-    const path = resolve(root, PROJECTS, project, file);
-    if (Object.keys(changes).length) await writeFile(path, `${JSON.stringify(changes, null, 2)}\n`);
+  for (const [path, changes] of files) {
+    if (Object.keys(changes).length) await writeFile(path, json(changes));
     else await rm(path, { force: true });
   }
+}
+
+async function findInstance(root, project, component, id) {
+  const instance = (await readInstances(root, project, component)).find((item) => item.id === id);
+  if (!instance) throw new Error(`${component}에 "${id}" 인스턴스가 없습니다.`);
+  return instance;
+}
+
+/** A name that can be told apart from the others of the component. */
+function cleanName(value, others) {
+  const name = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+  if (!name || name.length > 40) throw new Error('인스턴스 이름은 1~40자로 입력하세요.');
+  if (['Original', 'Docs', ...others.map((other) => other.name)].some((other) => other.toLowerCase() === name.toLowerCase())) throw new Error(`"${name}"은(는) 이미 있는 이름입니다.`);
+  return name;
+}
+
+/** Add an instance that looks like its component. Returns its id. */
+export async function addInstance(project, component, name, { root = ROOT } = {}) {
+  await checkPlace(root, project, [component]);
+  const others = await readInstances(root, project, component);
+  const id = `instance-${Math.max(0, ...others.map((other) => Number(other.id.slice('instance-'.length)))) + 1}`;
+  const path = instancePath(root, project, component, id);
+  const text = json({ name: cleanName(name, others), parts: {} });
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, text, { flag: 'wx' });
+  await writeStories(root, project);
+  return id;
+}
+
+export async function renameInstance(project, component, id, name, { root = ROOT } = {}) {
+  await checkPlace(root, project, [component]);
+  const { parts } = await findInstance(root, project, component, id);
+  const others = (await readInstances(root, project, component)).filter((other) => other.id !== id);
+  await writeFile(instancePath(root, project, component, id), json({ name: cleanName(name, others), parts }));
+  await writeStories(root, project);
+}
+
+export async function removeInstance(project, component, id, { root = ROOT } = {}) {
+  await checkPlace(root, project, [component]);
+  await findInstance(root, project, component, id);
+  await rm(instancePath(root, project, component, id));
+  await writeStories(root, project);
 }

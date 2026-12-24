@@ -2,7 +2,8 @@ import React, { useEffect, useState, type CSSProperties, type ReactNode } from '
 import { Button, Form, Link } from 'storybook/internal/components';
 import { useChannel, useStorybookApi, useStorybookState } from 'storybook/manager-api';
 import { linkedToken, matchTokens, resolveColor, tokenLink } from '../../scripts/react-library/overrides.mjs';
-import { CONTEXT, EDIT, PANEL, PICKER_READY, PUBLISH, REQUEST_STATE, SAVE, SELECTED, STATE, type Changes, type LibraryState, type Overrides, type ProjectContext, type SelectedPart } from './constants';
+import { InstanceBar } from './InstanceBar';
+import { CONTEXT, EDIT, INSTANCE, PANEL, PICKER_READY, PUBLISH, REQUEST_STATE, SAVE, SELECTED, STATE, type Changes, type LibraryState, type Overrides, type ProjectContext, type SelectedPart } from './constants';
 import { partLabel, themeLabel } from './labels';
 
 const WEIGHTS = { 300: '얇게', 400: '보통', 500: '중간', 600: '조금 굵게', 700: '굵게', 800: '아주 굵게' };
@@ -12,7 +13,7 @@ const note: CSSProperties = { fontSize: 12, opacity: 0.75 };
 
 /** null puts the original back. */
 type OnChange = (value: string | null) => void;
-const without = (changes: Changes, name: string) => Object.fromEntries(Object.entries(changes).filter(([other]) => other !== name));
+const without = <T,>(changes: Record<string, T>, name: string): Record<string, T> => Object.fromEntries(Object.entries(changes).filter(([other]) => other !== name));
 const same = (one: Overrides, other: Overrides) => {
   const flat = ({ theme = {}, components = {} }: Overrides) => JSON.stringify([Object.entries(theme).sort(),
     Object.entries(components).flatMap(([component, parts]) => Object.entries(parts).flatMap(([part, changes]) => Object.entries(changes).map((change) => [component, part, ...change].join(' ')))).sort()]);
@@ -70,13 +71,14 @@ function FontRow({ value, shown, fonts, onChange }: { value?: string; shown: str
 /** Changes the part that was pressed in the preview, or the whole project when none is. */
 export function EditPanel({ active: rendered }: { active: boolean }) {
   const api = useStorybookApi();
-  const { storyId, layout } = useStorybookState();
+  const { storyId, layout, index } = useStorybookState();
   const story = api.getCurrentStoryData();
   // Storybook can keep a panel active out of sight, where another tab is selected.
   const active = rendered && api.getSelectedPanel() === PANEL;
   const place = story?.importPath?.match(/\/examples\/react\/projects\/([^/]+)\/([^/]+)\//);
   const project = active && api.getIsPanelShown() && layout ? (place?.[1] ?? null) : null;
-  const component = place?.[2] ?? '';
+  const instance: string | undefined = story?.type === 'story' ? story.parameters?.reactInstance : undefined;
+  const component = `${place?.[2] ?? ''}${instance ? `/${instance}` : ''}`;
   const [context, setContext] = useState<ProjectContext | null>(null);
   const [part, setPart] = useState<SelectedPart | null>(null);
   const [state, setState] = useState<Partial<LibraryState>>({});
@@ -91,6 +93,17 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
   useEffect(tell, [project, part?.part, known, JSON.stringify(overrides)]);
   // The preview must not keep reacting to presses when this panel is gone.
   useEffect(() => () => emit(EDIT, { project: null }), []);
+  // Open an added instance as soon as Storybook has found its story. The answer can also come after a reload of the preview.
+  const [adding, setAdding] = useState(false);
+  const added = adding && state.added ? `${storyId?.split('--')[0]}--${state.added.id}` : null;
+  const found = Boolean(added && index?.[added]);
+  useEffect(() => {
+    if (!added || !found) return;
+    // The list knows the story a moment before the preview has loaded it.
+    const timer = window.setTimeout(() => { setAdding(false); api.selectStory(added); }, 800);
+    return () => window.clearTimeout(timer);
+  }, [added, found]);
+  useEffect(() => { if (state.status === 'failed') setAdding(false); }, [state]);
   if (!active) return null;
   if (!project || !known) return <p style={{ padding: 16 }}>프로젝트 안의 React 컴포넌트를 고르세요.</p>;
 
@@ -110,6 +123,15 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
 
   return (
     <div style={{ padding: 16, display: 'grid', gap: 12, fontSize: 13 }}>
+      <InstanceBar key={storyId} component={place![2]} name={instance ? story!.name : null} busy={busy}
+        onAdd={(name) => { setAdding(true); emit(INSTANCE, { project, component: place![2], name }); }}
+        onRename={(name) => emit(INSTANCE, { project, component: place![2], id: instance, name })}
+        onRemove={() => {
+          // Its unsaved changes would otherwise be saved to a file that is gone.
+          if (drafts[project]) setDrafts({ ...drafts, [project]: { theme, components: without(components, component) } });
+          api.selectStory(`${storyId.split('--')[0]}--original`);
+          emit(INSTANCE, { project, component: place![2], id: instance });
+        }} />
       {part ? (
         <section aria-label="선택한 부분">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
@@ -134,7 +156,7 @@ export function EditPanel({ active: rendered }: { active: boolean }) {
               </Form.Select>
             </Row>
           </>}
-          <p style={{ ...note, margin: '8px 0 0' }}>{project}의 {component}에서 같은 부분은 모두 함께 바뀝니다.</p>
+          <p style={{ ...note, margin: '8px 0 0' }}>{instance ? '이 인스턴스에서만 바뀝니다. 원본을 고르면 Original의 값을 따릅니다.' : `${project}의 ${component}에서 같은 부분은 모두 함께 바뀝니다. 인스턴스도 따로 바꾸지 않은 값은 함께 바뀝니다.`}</p>
         </section>
       ) : (
         <section aria-label="프로젝트 전체">

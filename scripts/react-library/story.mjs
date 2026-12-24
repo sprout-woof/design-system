@@ -31,10 +31,11 @@ export const Example: StoryObj = { render: () => ${element}${OPENED.includes(nam
 `;
 }
 
-/** A component as one project shows it: the original example with the changes of the project. */
-export function projectStory(directory, project, name) {
+/** A component as one project shows it: the original example with the changes of the project, and its instances. */
+export function projectStory(directory, project, name, instances) {
   const component = pascal(name);
-  return `// Made by scripts/react-library. The changes are in overrides.json here and in ../theme.json.
+  const shared = `render: Example.render${OPENED.includes(name) ? ', play: Example.play' : ''}`;
+  return `// Made by scripts/react-library. The changes are in overrides.json and instances/ here, and in ../theme.json.
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Example } from '../../../${component}.stories';
 import { withProject } from '../../../theme';
@@ -46,6 +47,6 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-export const Original: StoryObj = { render: Example.render${OPENED.includes(name) ? ', play: Example.play' : ''} };
-`;
+export const Original: StoryObj = { ${shared} };
+${instances.map(({ id, name: label }) => `export const ${pascal(id)}: StoryObj = { name: ${JSON.stringify(label)}, ${shared}, parameters: { reactInstance: '${id}' } };\n`).join('')}`;
 }

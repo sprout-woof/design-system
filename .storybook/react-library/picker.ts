@@ -1,7 +1,7 @@
 import { addons } from 'storybook/preview-api';
 import css from '../../examples/react/theme.css?raw';
-import { SAVED } from '../../examples/react/saved';
-import { projectTokens, savedOverrides, setDraft } from '../../examples/react/theme';
+import { SAVED, setDraft } from '../../examples/react/saved';
+import { projectTokens, savedOverrides } from '../../examples/react/theme';
 import { originalColors } from '../../scripts/react-library/overrides.mjs';
 import { partAt, partSelector } from '../../scripts/react-library/parts.mjs';
 import { CONTEXT, EDIT, PICKER_READY, SELECTED, type Edit, type ProjectContext, type SelectedPart } from './constants';

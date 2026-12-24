@@ -2,6 +2,7 @@ export const LIST = 'react-library/list';
 export const ADD = 'react-library/add';
 export const SAVE = 'react-library/save';
 export const PUBLISH = 'react-library/publish';
+export const INSTANCE = 'react-library/instance';
 export const REQUEST_STATE = 'react-library/request-state';
 export const STATE = 'react-library/state';
 /** The panel tells the preview what it edits, and the preview answers with what it knows about the project and the selected part. */
@@ -13,8 +14,10 @@ export const SELECTED = 'react-library/selected';
 
 export type Changes = Record<string, string>;
 export type Parts = Record<string, Changes>;
-/** components: changed parts by the folder name of the component. */
+/** components: changed parts by component ('Dialog') or instance ('Dialog/instance-1'). */
 export interface Overrides { theme?: Changes; components?: Record<string, Parts> }
+/** With only a name it adds an instance, with only an id it removes one, and with both it renames one. */
+export interface InstanceRequest { project: string; component: string; id?: string; name?: string }
 /** project: null when nothing is being edited. */
 export interface Edit { project: string | null; overrides?: Overrides; part?: string | null }
 export interface ProjectContext {
@@ -51,6 +54,8 @@ export interface LibraryState {
   status: 'loading' | 'ready' | 'adding' | 'saving' | 'publishing' | 'failed';
   components: LibraryComponent[];
   message?: string;
+  /** The instance that was just added. */
+  added?: { project: string; component: string; id: string };
   /** Pull request made by the last upload. */
   url?: string;
 }
