@@ -1,7 +1,9 @@
 /* Colors and radius of the shadcn/ui components. Change them here. */
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
-@source "./";
+/* Not the projects, or saving a change would reload every component. */
+@source "./ui";
+@source "./demos";
 
 @custom-variant dark (&:is(.dark *));
 

@@ -22,14 +22,29 @@ pnpm storybook:build
 
 ### React 컴포넌트 추가
 
-Figma에 그리지 않은 컴포넌트는 [shadcn/ui](https://ui.shadcn.com)에서 가져와 사이드바의 `React` 프로젝트에 둡니다. 로컬 Storybook 사이드바에서 `React` 오른쪽의 설정(톱니바퀴) 버튼을 누릅니다. 이름을 누르면 shadcn/ui 사이트의 예제를 미리 볼 수 있고, `추가`를 누르면 코드와 예제를 `examples/react/`에 복사하고 필요한 npm 패키지를 설치합니다. 추가된 파일은 직접 커밋합니다. 터미널에서도 할 수 있습니다.
+Figma에 그리지 않은 컴포넌트는 [shadcn/ui](https://ui.shadcn.com)에서 가져와 사이드바의 `React` 프로젝트에 둡니다. 로컬 Storybook 사이드바에서 `React` 오른쪽의 설정(톱니바퀴) 버튼을 누릅니다. 이름을 누르면 shadcn/ui 사이트의 예제를 미리 볼 수 있고, `추가`를 누르면 코드와 예제를 `examples/react/`에 복사하고 필요한 npm 패키지를 설치합니다. 터미널에서도 할 수 있습니다.
 
 ```bash
 pnpm react:add                 # 전체 목록
 pnpm react:add accordion tabs  # 추가
 ```
 
-색과 둥근 정도는 [`theme.css`](./examples/react/theme.css)에서 바꾸고, 이미 있는 파일은 덮어쓰지 않습니다. Storybook에만 나오며 패키지로는 내보내지 않습니다.
+이미 있는 파일은 덮어쓰지 않습니다. Storybook에만 나오며 패키지로는 내보내지 않습니다.
+
+`React` 프로젝트에는 원본을 두고, 각 프로젝트의 `React` 폴더(예: `test/React/Dialog/Original`)에는 그 프로젝트가 바꾼 모습으로 보여 줍니다. 로컬 Storybook 사이드바에서 그 컴포넌트 오른쪽 수정(연필) 버튼을 누르고, 미리보기에서 제목이나 버튼 같은 부분을 누르면 오른쪽에서 글자색·배경색·테두리색·글꼴·크기·굵기를 바꿀 수 있습니다. 아무것도 누르지 않으면 프로젝트 전체의 색과 글꼴을 바꿉니다. 바꾼 값만 저장합니다. 프로젝트 전체는 `examples/react/projects/<프로젝트>/theme.json`, 컴포넌트는 그 안의 `<컴포넌트>/overrides.json`입니다.
+
+- 디자인 토큰을 고르면 `{color.primary}`처럼 연결해 저장하므로, Figma 동기화로 토큰 색이 바뀌면 함께 바뀝니다. 토큰이 없어지면 원본 색으로 돌아갑니다.
+- 직접 고른 색은 `#rrggbb`로 저장하며 Figma와 관계없이 유지됩니다.
+- 부분은 `dialog-title`, `button:outline`처럼 shadcn/ui의 `data-slot`과 종류로 구분합니다. 그 프로젝트의 그 컴포넌트에서 같은 부분은 모두 함께 바뀝니다.
+- Dialog와 토스트처럼 버튼을 눌러야 나오는 컴포넌트는 스토리를 열면 펼쳐진 채로 나옵니다. Dialog는 닫기나 바깥을 누르면 닫히고 버튼을 누르면 다시 열립니다. Docs에서는 서로 겹치므로 버튼을 눌러야 나옵니다.
+- 글꼴은 이름만 저장합니다. 보는 컴퓨터에 없는 글꼴은 기본 글꼴로 보입니다.
+
+`공개 저장소에 PR 올리기`는 `examples/react`와 필요한 패키지 변경만 PR로 만들고, 지금 브랜치와 작업 파일은 그대로 둡니다. 로컬 `gh` 로그인을 사용합니다. `main`에서 작업하다 올렸다면 병합 후 아래처럼 받습니다.
+
+```bash
+git add examples/react package.json pnpm-lock.yaml
+git pull --ff-only
+```
 
 ### Figma 컴포넌트
 

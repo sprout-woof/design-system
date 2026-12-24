@@ -9,4 +9,4 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-export const Example: StoryObj<typeof meta> = { render: () => <Demo /> };
+export const Example: StoryObj = { render: () => <Demo /> };

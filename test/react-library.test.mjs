@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { addComponents, listComponents } from '../scripts/react-library/library.mjs';
+import { matchTokens, overridesCss, tokenColors } from '../scripts/react-library/overrides.mjs';
+import { partSelector } from '../scripts/react-library/parts.mjs';
+import { saveOverrides, updateProjects } from '../scripts/react-library/projects.mjs';
+import { publishLibrary } from '../scripts/react-library/publish.mjs';
 
 const ui = (name, content, more = {}) => ({ name, files: [{ path: `registry/new-york-v4/ui/${name}.tsx`, content }], ...more });
 const demo = (name, content, more = {}) => ({ name: `${name}-demo`, files: [{ path: `registry/new-york-v4/examples/${name}-demo.tsx`, content }], ...more });
@@ -71,4 +76,109 @@ test('every component links to its docs, and to an example when the site has one
     ['https://ui.shadcn.com/docs/components/radix/dialog', 'https://ui.shadcn.com/view/new-york-v4/dialog-demo'],
     ['https://ui.shadcn.com/docs/components/radix/sidebar', null],
   ]);
+});
+
+test('a project stores only what it changes', async (t) => {
+  const { root, options, file } = await workspace(t);
+  await writeFile(join(root, 'examples/react/theme.css'), ':root {\n  --radius: 1rem;\n  --primary: black;\n  --primary-foreground: white;\n  --border: gray;\n}\n');
+  await mkdir(join(root, 'examples/figma/shop/key/Page'), { recursive: true });
+  await writeFile(join(root, 'examples/figma/shop/key/Page/manifest.json'), JSON.stringify([{ project_name: 'shop/kr' }]));
+  await mkdir(join(root, 'design-data/shop'), { recursive: true });
+  await writeFile(join(root, 'design-data/shop/tokens.json'), JSON.stringify({ color: { primary: { $value: '#2563EB' } } }));
+
+  // A new project shows the original look, so it stores none.
+  await addComponents(['dialog'], options);
+  assert.match(await file('projects/shop/Dialog/Dialog.stories.tsx'), /title: "shop／kr\/React\/Dialog"[^]*withProject\("shop", 'Dialog'\)[^]*Original: StoryObj = \{ render: Example\.render, play: Example\.play \}/);
+  await updateProjects(root);
+  await assert.rejects(file('projects/shop/theme.json'), /ENOENT/);
+
+  await saveOverrides('shop', { theme: { border: '#00ff00', primary: '{color.primary}' }, components: { Dialog: { 'dialog-title': { size: '20px', text: '#112233' }, 'dialog-close': {} } } }, { root });
+  const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
+  assert.equal(await file('projects/shop/theme.json'), json({ primary: '{color.primary}', border: '#00ff00' }));
+  assert.equal(await file('projects/shop/Dialog/overrides.json'), json({ 'dialog-title': { text: '#112233', size: '20px' } }));
+  // Back to the original: nothing is left behind.
+  await saveOverrides('shop', { components: { Dialog: { 'dialog-title': {} } } }, { root });
+  await assert.rejects(file('projects/shop/theme.json'), /ENOENT/);
+  await assert.rejects(file('projects/shop/Dialog/overrides.json'), /ENOENT/);
+
+  await assert.rejects(saveOverrides('../shop', {}, { root }), /없는 프로젝트/);
+  for (const [overrides, message] of [
+    [{ theme: { other: '#000000' } }, /없는 색/],
+    [{ theme: { primary: 'red' } }, /쓸 수 없는/],
+    [{ theme: { primary: '{color.gone}' } }, /쓸 수 없는/],
+    [{ theme: { font: 'Inter"; color: red' } }, /쓸 수 없는/],
+    [{ components: { '../Dialog': {} } }, /없는 컴포넌트/],
+    [{ components: { Dialog: { 'x"] *': { text: '#000000' } } } }, /없는 부분/],
+    [{ components: { Dialog: { button: { size: '1em' } } } }, /쓸 수 없는/],
+    [{ components: { Dialog: { button: { margin: '1px' } } } }, /쓸 수 없는/],
+  ]) await assert.rejects(saveOverrides('shop', overrides, { root }), message);
+});
+
+test('linked colors follow their token, and fall back to the original without it', () => {
+  const tokens = tokenColors({ color: { primary: { $value: '#2563EB' }, onPrimary: { $value: '#FFFFFF' } } });
+  assert.deepEqual(matchTokens(['primary', 'primary-foreground', 'border'], tokens), { primary: '{color.primary}', 'primary-foreground': '{color.onPrimary}' });
+  const css = overridesCss({ theme: { primary: '{color.primary}', ring: '{color.gone}', font: 'Inter' }, components: { Dialog: { 'button:outline': { text: '{color.primary}', border: '{color.gone}', weight: '700' } }, Alert: { alert: { size: '99px' } } } }, 'Dialog', tokens);
+  assert.match(css, /--primary: #2563eb;/);
+  assert.match(css, /font-family: "Inter", sans-serif/);
+  assert.match(css, /\[data-slot="button"\]\[data-variant="outline"\] \{ color: #2563eb !important; \}/);
+  assert.match(css, /font-weight: 700/);
+  assert.doesNotMatch(css, /ring|border-color|undefined|99px/);
+});
+
+test('a variant that is only a class is a part of its own', () => {
+  assert.match(partSelector('alert-title'), /:not\(.*\.text-destructive \*\)$/);
+  assert.match(partSelector('alert-title:destructive'), /:is\(.*\.text-destructive \*\)\)$/);
+});
+
+test('uploads only the React components and leaves the working copy alone', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'react-publish-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const root = join(directory, 'work');
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  execFileSync('git', ['init', '--quiet', '--bare', '--initial-branch=main', join(directory, 'origin.git')]);
+  await mkdir(join(root, 'examples/react'), { recursive: true });
+  git('init', '--quiet', '--initial-branch=main');
+  for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false']]) git('config', key, value);
+  git('remote', 'add', 'origin', join(directory, 'origin.git'));
+  await writeFile(join(root, 'package.json'), '{ "name": "x", "devDependencies": {} }\n');
+  await writeFile(join(root, 'pnpm-lock.yaml'), 'lock\n');
+  await writeFile(join(root, 'examples/react/theme.css'), 'old\n');
+  await writeFile(join(root, 'other.txt'), 'old\n');
+  git('add', '.');
+  git('commit', '--quiet', '-m', 'first');
+  git('push', '--quiet', 'origin', 'main');
+
+  const calls = [];
+  let issues = [];
+  let pulls = [];
+  const gh = async ([kind, action]) => {
+    calls.push(`${kind} ${action}`);
+    if (action === 'list') return JSON.stringify(kind === 'issue' ? issues : pulls);
+    if (kind === 'issue') { issues = [{ number: 7, title: 'React 컴포넌트 변경 반영' }]; return 'https://github.com/o/r/issues/7'; }
+    pulls = [{ url: 'https://github.com/o/r/pull/8' }];
+    return pulls[0].url;
+  };
+  const publish = () => publishLibrary({ repository: 'o/r', root, gh });
+  assert.equal(await publish(), null);
+  assert.deepEqual(calls, []);
+
+  await writeFile(join(root, 'examples/react/theme.css'), 'new\n');
+  await writeFile(join(root, 'examples/react/added.tsx'), 'added\n');
+  await writeFile(join(root, 'other.txt'), 'mine\n');
+  git('add', 'other.txt');
+  const before = [git('status', '--porcelain'), git('rev-parse', 'HEAD')];
+  assert.equal(await publish(), 'https://github.com/o/r/pull/8');
+  assert.deepEqual([git('status', '--porcelain'), git('rev-parse', 'HEAD')], before);
+  assert.equal(git('diff', '--name-only', 'origin/main', 'origin/7-react-library'), 'examples/react/added.tsx\nexamples/react/theme.css');
+
+  // A second upload replaces the commit and keeps the pull request.
+  await writeFile(join(root, 'examples/react/theme.css'), 'newer\n');
+  await publish();
+  git('fetch', '--quiet', 'origin');
+  assert.equal(git('show', 'origin/7-react-library:examples/react/theme.css'), 'newer');
+  assert.equal(git('rev-list', '--count', 'origin/main..origin/7-react-library'), '1');
+  assert.equal(calls.filter((call) => call === 'pr create').length, 1);
+
+  await writeFile(join(root, 'package.json'), '{ "name": "changed", "devDependencies": {} }\n');
+  await assert.rejects(publish(), /관계없는 변경/);
 });

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import Demo from './demos/dialog';
+import { open } from './open';
 import { withTheme } from './theme';
 
 const meta = {
@@ -9,4 +10,4 @@ const meta = {
 } satisfies Meta;
 export default meta;
 
-export const Example: StoryObj<typeof meta> = { render: () => <Demo /> };
+export const Example: StoryObj = { render: () => <Demo />, play: open };
