@@ -15,6 +15,7 @@
   padding-bottom: var(--test__spacing-none);
   padding-left: var(--test__spacing-buttonHorizontal);
   border: 0;
+  cursor: pointer;
   background-color: var(--test__color-secondary);
   border-radius: var(--test__radius-button);
   color: var(--test__color-primary);

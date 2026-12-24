@@ -36,7 +36,7 @@ import '@sprout-woof/design-system/styles.css';
 <RadioGroupDefault label="결제 방법" options={['카드', '계좌이체']} onValueChange={(value) => console.log(value)} />
 ```
 
-저장해 둔 ID로 컴포넌트를 찾아 그릴 때는 전체 목록인 `catalog`를 사용합니다. 항목마다 Figma ID, 이름, 컴포넌트, 받을 수 있는 글자와 기본값(`props`), 주요 이벤트 이름(`event`), 인스턴스별로 바뀐 값(`instances`)이 있습니다.
+저장해 둔 ID로 컴포넌트를 찾아 그릴 때는 전체 목록인 `catalog`를 사용합니다. 항목마다 Figma ID, 이름, 컴포넌트, 받을 수 있는 글자와 기본값(`props`), 이벤트 이름(`events`), 인스턴스별로 바뀐 값(`instances`)이 있습니다.
 
 ```tsx
 import { catalog } from '@sprout-woof/design-system/catalog';
@@ -74,7 +74,7 @@ pnpm convert:figma --input test/fixtures/button-node.json --tokens test/fixtures
 pnpm test
 ```
 
-현재 지원 범위는 단색 채우기, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. 인스턴스 노드의 현재 렌더링 속성과 `componentId`·변경 필드는 읽지만, Variables 별칭, variant, 모든 override 유형의 의미 변환, 이미지와 SVG는 아직 지원하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답이고 `test/fixtures/tokens.json`은 그때의 토큰입니다. 둘 다 검증용 스냅샷이라 동기화로 바뀌지 않습니다.
+현재 지원 범위는 단색 채우기, 테두리, 그림자, 투명도, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. 스낵바·배너·대화상자·툴팁은 [이름으로 동작](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)을 정합니다. 인스턴스 노드의 현재 렌더링 속성과 `componentId`·변경 필드는 읽지만, Variables 별칭, variant, 모든 override 유형의 의미 변환, 이미지와 SVG는 아직 지원하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답이고 `test/fixtures/tokens.json`은 그때의 토큰입니다. 둘 다 검증용 스냅샷이라 동기화로 바뀌지 않습니다.
 
 Auto Layout의 가로·세로 흐름은 CSS flex로 변환할 수 있습니다. `--strict-layout`을 지정하면 자식이 있는 노드에 Auto Layout을 요구하고, 절대 위치 자식과 Variable에 연결되지 않은 0이 아닌 gap·padding을 오류로 처리합니다. 정렬 방향과 시작·중앙·끝 위치는 Figma Auto Layout 속성에서 읽습니다. 이 값은 Variable이 아니라 레이아웃 구조의 속성입니다.
 
@@ -107,7 +107,7 @@ Storybook 상단의 **Figma 동기화** 버튼은 GitHub Actions의 [`Figma sync
 
 Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저장소 쓰기 권한이 없습니다. PR을 만드는 작업에는 Figma 토큰이 없습니다.
 
-[`figma-sync.config.json`](./figma-sync.config.json)의 `files`에 적은 Figma 파일마다 모든 페이지와 컴포넌트를 동기화하고, 변경을 PR 하나로 올립니다. 새 컴포넌트는 추가되고 Figma에서 지운 컴포넌트는 제거됩니다. `strict`에 적은 컴포넌트는 색·간격·반경이 등록된 Variable에 연결되지 않으면 중단합니다. 로컬에서 PR 없이 결과만 보려면 `pnpm sync:figma`를 실행합니다. `src/`의 수동 작성 컴포넌트와 CSS는 대상이 아닙니다.
+[`figma-sync.config.json`](./figma-sync.config.json)의 `files`에 적은 Figma 파일마다 모든 페이지와 컴포넌트를 동기화하고, 변경을 PR 하나로 올립니다. 새 컴포넌트는 추가되고 Figma에서 지운 컴포넌트는 제거됩니다. 변환할 수 없는 컴포넌트는 건너뛰어 이전 결과를 유지하고 나머지를 동기화합니다. PR 본문에 건너뛴 컴포넌트, 삭제·이름 변경처럼 앱에 영향을 주는 변경, Figma와 다르게 나오는 부분을 적습니다. `strict`에 적은 컴포넌트는 색·간격·반경이 등록된 Variable에 연결되지 않으면 중단합니다. 로컬에서 PR 없이 결과만 보려면 `pnpm sync:figma`를 실행합니다.
 
 ### 프로젝트 추가
 

@@ -21,7 +21,7 @@ const declarations = (style) => new Map(style.map((line) => [line.slice(0, line.
 const camelCase = (property) => property.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
 
 // Values that undo a declaration of the component that the instance no longer has, such as rounded corners set to 0.
-const RESET = { 'border-radius': '0', gap: '0', 'padding-top': '0', 'padding-right': '0', 'padding-bottom': '0', 'padding-left': '0', 'background-color': 'transparent' };
+const RESET = { 'border-radius': '0', gap: '0', 'padding-top': '0', 'padding-right': '0', 'padding-bottom': '0', 'padding-left': '0', 'background-color': 'transparent', 'box-shadow': 'none', opacity: '1', height: 'auto', overflow: 'visible' };
 
 /** Props that make the component render like the instance, or null when a nested layer differs. */
 export function overrideProps(instance, component) {

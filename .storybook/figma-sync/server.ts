@@ -51,10 +51,13 @@ export async function runSync(runGh: RunGh, update: (state: SyncState) => void, 
       update({ status: 'failed', message: reason?.message ?? `실행 결과: ${result.conclusion}`, url });
       return;
     }
+    const convert = result.jobs.find((job) => job.name === 'convert');
+    const warning = convert && (await annotations(convert)).find((item) => item.annotation_level === 'warning' && item.title === 'Figma sync');
+    const attention = warning ? { message: warning.message } : {};
     const published = result.jobs.find((job) => job.name === 'pull-request' && job.conclusion === 'success');
-    if (!published) { update({ status: 'unchanged', url }); return; }
+    if (!published) { update({ status: 'unchanged', url, ...attention }); return; }
     const pull = (await annotations(published)).find((item) => item.title === 'Figma sync PR');
-    update({ status: 'opened', url: pull?.message ?? url });
+    update({ status: 'opened', url: pull?.message ?? url, ...attention });
   } catch (error) {
     update({ status: 'failed', message: describe(error), url });
   }

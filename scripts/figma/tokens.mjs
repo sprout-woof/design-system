@@ -1,18 +1,27 @@
 import { SPACING_PROPERTIES } from './mappings.mjs';
 
-function solidColor(fill) {
-  if (!fill || fill.type !== 'SOLID' || fill.visible === false) return null;
-  const { r, g, b, a = 1 } = fill.color ?? {};
+export function rgba({ r, g, b, a = 1 } = {}, opacity = 1) {
   if ([r, g, b].some((part) => typeof part !== 'number')) return null;
   const hex = [r, g, b].map((part) => Math.round(part * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
-  const alpha = (fill.opacity ?? 1) * a;
+  const alpha = opacity * a;
   return alpha === 1 ? `#${hex}` : `rgba(${[r, g, b].map((part) => Math.round(part * 255)).join(', ')}, ${Number(alpha.toFixed(3))})`;
 }
 
+function solidColor(paint) {
+  return !paint || paint.type !== 'SOLID' || paint.visible === false ? null : rgba(paint.color, paint.opacity ?? 1);
+}
+
+/** The CSS color of a solid paint: its token when registered, otherwise the fixed value. */
+export function paintColor(paint, variables) {
+  const token = variables.get(paint?.boundVariables?.color?.id);
+  if (!token) return solidColor(paint);
+  const opacity = paint.opacity ?? 1;
+  return opacity === 1 ? token : `color-mix(in srgb, ${token} ${Number((opacity * 100).toFixed(1))}%, transparent)`;
+}
+
+/** Figma draws the last paint on top. */
 export function fillColor(node, variables) {
-  const fill = node.fills?.find((item) => item.type === 'SOLID' && item.visible !== false);
-  const id = fill?.boundVariables?.color?.id;
-  return (id && variables.get(id)) || solidColor(fill);
+  return paintColor(node.fills?.findLast((item) => item.type === 'SOLID' && item.visible !== false), variables);
 }
 
 /**
@@ -69,6 +78,10 @@ function observedVariables(root) {
       const value = solidColor(fill);
       if (value) record(fill.boundVariables?.color?.id, 'color', value, node);
     }
+    for (const stroke of node.strokes ?? []) {
+      const value = (stroke.opacity ?? 1) === 1 ? solidColor(stroke) : null;
+      if (value) record(stroke.boundVariables?.color?.id, 'color', value, node);
+    }
     for (const field of Object.keys(SPACING_PROPERTIES)) {
       record(node.boundVariables?.[field]?.id, 'dimension', `${Number((node[field] ?? 0).toFixed(2))}px`, node);
     }
@@ -120,7 +133,7 @@ export function unboundColors(root) {
   const found = [];
   function visit(node) {
     if (node.visible === false) return;
-    for (const fill of node.fills ?? []) {
+    for (const fill of [...(node.fills ?? []), ...(node.strokes ?? [])]) {
       const value = fill.visible === false || fill.boundVariables?.color?.id ? null : solidColor(fill);
       if (value) found.push({ node: `${node.name} (${node.id})`, value });
     }

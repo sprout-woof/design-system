@@ -10,7 +10,7 @@ export function catalogSource(pages) {
       project: entry.project_name,
       page: entry.page_name,
       props: entry.props ?? {},
-      event: entry.event ?? null,
+      events: entry.events ?? [],
       instances: (entry.instances ?? []).map(({ original_id, props }) => ({ id: `${entry.file_key}/${original_id}`, props })),
     };
     return `  { ...${JSON.stringify(data)}, component: page${index}.${entry.output.replace(/\.tsx$/, '')} },\n`;
@@ -31,8 +31,8 @@ export type CatalogEntry = {
   component: ComponentType<any>;
   /** Texts and options that the component accepts, with their Figma defaults. style is always accepted. */
   props: Record<string, string | string[]>;
-  /** The callback for the component's main interaction. onValueChange receives the value; the others receive the event. */
-  event: 'onClick' | 'onChange' | 'onValueChange' | null;
+  /** Callbacks for what the user does. onValueChange receives the value, onClick and onChange the event, and the others nothing. */
+  events: ('onClick' | 'onChange' | 'onValueChange' | 'onClose' | 'onAction' | 'onConfirm')[];
   /** Figma instances of this component, as the props that differ from it. */
   instances: { id: string; props: Record<string, unknown> }[];
 };
