@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convertNode } from '../scripts/figma/react.mjs';
-import { matchesComponent } from '../scripts/figma/reuse.mjs';
+import { renderKey } from '../scripts/figma/reuse.mjs';
 import { storySource } from '../scripts/figma/source.mjs';
 
 const text = (name, characters) => ({ name, characters, type: 'TEXT', id: name });
@@ -56,9 +56,9 @@ test('matches an unchanged semantic instance and converts an overridden instance
   instance.id = '2:1';
   instance.type = 'INSTANCE';
   instance.componentId = source.id;
-  assert.equal(matchesComponent(instance, source, new Map(), 'file123'), true);
+  assert.equal(renderKey(instance, new Map(), 'file123'), renderKey(source, new Map(), 'file123'));
   instance.children[2].children[0].characters = '보통';
-  assert.equal(matchesComponent(instance, source, new Map(), 'file123'), false);
+  assert.notEqual(renderKey(instance, new Map(), 'file123'), renderKey(source, new Map(), 'file123'));
   const converted = convertNode(instance);
   assert.equal(converted.name, 'SelectNativeInstance21');
   assert.match(converted.tsx, /value=\{"보통"\}/);

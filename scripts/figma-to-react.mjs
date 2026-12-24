@@ -8,7 +8,8 @@ import { hasNode, parseFigmaUrl, selectNodes } from './figma/nodes.mjs';
 import { convertNode } from './figma/react.mjs';
 import { tokenVariables } from './figma/tokens.mjs';
 import { tokenIssues } from './figma/validation.mjs';
-import { assertUniqueNames, manifestEntry, markUnchanged, writePages } from './figma/output.mjs';
+import { assertUniqueNames, manifestEntry, writePages } from './figma/output.mjs';
+import { markDuplicates } from './figma/reuse.mjs';
 
 function options(args) {
   const result = {};
@@ -82,19 +83,19 @@ export async function convertPayload({ payload, staleId = false, metadata = null
     });
   } else {
     assertUniqueNames(results);
-    markUnchanged(results, payload, tokenOutput.variables, sourceFileKey);
+    markDuplicates(results, payload, tokenOutput.variables, sourceFileKey);
     await mkdir(directory, { recursive: true });
-    await Promise.all(results.flatMap(({ name, unchanged, tsx, css }) => [[`${name}.tsx`, tsx], [`${name}.css`, css]]
-      .map(([file, content]) => unchanged ? rm(resolve(directory, file), { force: true }) : writeFile(resolve(directory, file), content))));
+    await Promise.all(results.flatMap(({ name, duplicateOf, tsx, css }) => [[`${name}.tsx`, tsx], [`${name}.css`, css]]
+      .map(([file, content]) => duplicateOf ? rm(resolve(directory, file), { force: true }) : writeFile(resolve(directory, file), content))));
     await writeFile(resolve(directory, 'tokens.css'), tokenOutput.css);
-    await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.filter(({ unchanged }) => !unchanged).map((result) => manifestEntry(result, sourceFileKey)), null, 2) + '\n');
+    await writeFile(resolve(directory, 'manifest.json'), JSON.stringify(results.filter(({ duplicateOf }) => !duplicateOf).map((result) => manifestEntry(result, sourceFileKey)), null, 2) + '\n');
   }
-  for (const { node, name, unchanged, directory: page } of results) {
-    console.log(unchanged
-      ? `Skipped ${node.name} ${node.id}: same as component ${node.componentId}`
+  for (const { node, name, duplicateOf, directory: page } of results) {
+    console.log(duplicateOf
+      ? `Skipped ${node.name} ${node.id}: same as ${duplicateOf}`
       : `Generated ${page ?? basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
   }
-  return results.filter(({ unchanged }) => !unchanged).map(({ node }) => node);
+  return results.filter(({ duplicateOf }) => !duplicateOf).map(({ node }) => node);
 }
 
 async function main() {

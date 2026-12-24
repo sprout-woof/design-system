@@ -71,6 +71,36 @@ test('skips instances that match their component, on the same page and on others
   assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Campaign', 'tokens.css']);
 });
 
+test('generates equal overrides once in the file, whichever part is converted', async (t) => {
+  const { convert, read, root, exists } = await sandbox(t);
+  const pages = [
+    page('5:1', 'Marketing', [instance('6:0', '2:5'), instance('6:1', '2:5', 'Changed')]),
+    page('0:1', 'Actions', [button('2:5'), instance('2:9', '2:5', 'Changed'), instance('2:10', '2:5', 'Other')]),
+    page('7:1', 'Campaign', [instance('8:1', '2:5', 'Changed')]),
+  ];
+  await convert(pages);
+  assert.deepEqual((await readdir(root)).sort(), ['Actions', 'Marketing', 'tokens.css']);
+  assert.deepEqual(JSON.parse(await read('Marketing/manifest.json')).map((entry) => entry.original_id), ['6:1']);
+  assert.deepEqual(JSON.parse(await read('Actions/manifest.json')).map((entry) => entry.original_id), ['2:5', '2:10']);
+  await convert(pages, ['7:1']);
+  assert.equal(await exists('Campaign'), false);
+  // Without the first instance, the next equal one is generated.
+  pages[0].children.pop();
+  await convert(pages);
+  assert.equal(await exists('Marketing'), false);
+  assert.equal(await exists('Actions/ButtonPrimaryInstance29.tsx'), true);
+});
+
+test('an unsupported instance on another page does not block a partial conversion', async (t) => {
+  const { convert, exists } = await sandbox(t);
+  const broken = instance('6:1', '2:5');
+  broken.children[0].interactions = [{ trigger: { type: 'ON_HOVER' }, actions: [{ type: 'NODE' }] }];
+  const pages = [page('0:1', 'Actions', [button('2:5'), instance('2:9', '2:5', 'Changed')]), page('5:1', 'Marketing', [broken])];
+  await convert(pages, ['0:1']);
+  assert.equal(await exists('Actions/ButtonPrimaryInstance29.tsx'), true);
+  await assert.rejects(async () => convert(pages, ['5:1']));
+});
+
 test('removes an instance whose override was reverted', async (t) => {
   const { convert, exists } = await sandbox(t);
   const pages = (label) => [page('0:1', 'Actions', [button('2:5')]), page('5:1', 'Marketing', [instance('6:1', '2:5', label)])];

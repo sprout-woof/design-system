@@ -1,8 +1,7 @@
 import { access, mkdir, readFile, readdir, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { reactName } from '../component-names.mjs';
-import { matchesComponent } from './reuse.mjs';
-import { findComponents } from './nodes.mjs';
+import { markDuplicates } from './reuse.mjs';
 import { pageForNode, storyOutputs, storySource } from './source.mjs';
 
 const FULL_FILE = 'convert the full Figma file';
@@ -125,16 +124,6 @@ async function assertPagesFreeInProject(project, fileKey, directories) {
   }
 }
 
-/** Mark instances that render the same as their source component anywhere in the payload; they need no output. */
-export function markUnchanged(results, payload, variables, fileKey) {
-  const nodes = [...findComponents(payload.document), ...results.map(({ node }) => node)];
-  const components = new Map(nodes.filter(({ type }) => type === 'COMPONENT').map((node) => [node.id, node]));
-  for (const result of results) {
-    const component = components.get(result.node.componentId);
-    result.unchanged = Boolean(component && matchesComponent(result.node, component, variables, fileKey));
-  }
-}
-
 export function assertUniqueNames(results) {
   const names = results.map(({ directory = '', name }) => `${directory}/${name}`);
   if (new Set(names).size !== names.length) {
@@ -165,8 +154,8 @@ export async function writePages({ out, projectDirectory, payload, results, vari
   }
   assertUniquePages(results.map(({ page, directory }) => ({ id: page.id, directory })));
   assertUniqueNames(results);
-  markUnchanged(results, payload, variables, fileKey);
-  const generated = results.filter(({ unchanged }) => !unchanged);
+  markDuplicates(results, payload, variables, fileKey);
+  const generated = results.filter(({ duplicateOf }) => !duplicateOf);
 
   const groups = new Map();
   for (const result of generated) {
@@ -187,7 +176,7 @@ export async function writePages({ out, projectDirectory, payload, results, vari
     throw new Error(`The Figma project of this file was renamed to "${projectName}"; ${FULL_FILE}`);
   }
   const { records, obsolete } = planOutput(await readManifests(oldRoot), incoming, completePages,
-    results.filter(({ unchanged }) => unchanged).map(({ node }) => node.id));
+    results.filter(({ duplicateOf }) => duplicateOf).map(({ node }) => node.id));
   const directories = new Set(records.map((record) => record.directory));
   await assertPagesFreeInProject(resolve(out, projectDirectory), fileKey, directories);
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { convertNode } from '../scripts/figma/react.mjs';
-import { matchesComponent } from '../scripts/figma/reuse.mjs';
+import { renderKey } from '../scripts/figma/reuse.mjs';
 import { storySource } from '../scripts/figma/source.mjs';
 
 function sample() {
@@ -47,9 +47,9 @@ test('an unchanged interactive instance matches its component despite its own la
   const instance = { ...structuredClone(component), id: '49:19', type: 'INSTANCE', componentId: component.id };
   const prefix = (node) => { for (const child of node.children ?? []) { child.id = `I49:19;${child.id}`; prefix(child); } };
   prefix(instance);
-  assert.equal(matchesComponent(instance, component, new Map(), 'file123'), true);
+  assert.equal(renderKey(instance, new Map(), 'file123'), renderKey(component, new Map(), 'file123'));
   instance.children[0].interactions[0].actions[0].variableValue.value = true;
-  assert.equal(matchesComponent(instance, component, new Map(), 'file123'), false);
+  assert.notEqual(renderKey(instance, new Map(), 'file123'), renderKey(component, new Map(), 'file123'));
 });
 
 test('rejects interactions that cannot be translated to visibility state', () => {
