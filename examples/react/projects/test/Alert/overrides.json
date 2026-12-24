@@ -1,0 +1,6 @@
+{
+  "alert-title:destructive": {
+    "text": "{color.primary}",
+    "background": "{color.secondary}"
+  }
+}
