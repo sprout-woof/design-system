@@ -30,7 +30,7 @@
     "validate:design": "node scripts/validate-components.mjs",
     "test": "node --test test/*.test.mjs",
     "storybook": "pnpm run examples && storybook dev -p 6006",
-    "storybook:build": "storybook build",
+    "storybook:build": "pnpm run examples && storybook build",
     "test:storybook": "pnpm run examples && vitest run --project storybook",
     "examples": "node scripts/named-behavior-examples.mjs"
   },

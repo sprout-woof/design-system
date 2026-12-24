@@ -20,9 +20,9 @@ pnpm test:storybook
 pnpm storybook:build
 ```
 
-`pnpm storybook`은 [이름으로 동작하는 컴포넌트](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)의 예제를 `Example/Behaviors`에 함께 보여 줍니다. 예제는 `generated/`에 만들고 커밋하지 않으므로 배포한 Storybook에는 나오지 않습니다.
+사이드바의 `React` 프로젝트에는 Figma에 아직 그리지 않은 [이름으로 동작하는 컴포넌트](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)를 모아 둡니다. Storybook을 실행하거나 빌드할 때 `pnpm examples`가 `generated/`에 만들며, Storybook에만 나오고 패키지로는 내보내지 않습니다.
 
-컴포넌트 스토리는 모두 Figma에서 자동 생성하며, 사이드바는 Figma 이름 그대로 `프로젝트 → 페이지 → 컴포넌트` 순입니다(예: `test/Sample/Button/Primary`). 직접 작성한 컴포넌트 스토리는 두지 않습니다. Docs에는 Figma 원본 링크와 Original·Instance 미리보기를 표시합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
+나머지 컴포넌트 스토리는 모두 Figma에서 자동 생성하며, 사이드바는 Figma 이름 그대로 `프로젝트 → 페이지 → 컴포넌트` 순입니다(예: `test/Sample/Button/Primary`). 직접 작성한 컴포넌트 스토리는 두지 않습니다. Docs에는 Figma 원본 링크와 Original·Instance 미리보기를 표시합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
 
 [Button/Primary 스토리](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)에서 원본과 인스턴스를 비교할 수 있습니다. `Instance 29-17`은 원본 `ButtonPrimary`에 인스턴스에서 바꾼 색을 `style`로 넘겨 렌더링합니다. 변환 결과가 원본이나 앞선 인스턴스와 같은 인스턴스는 어느 페이지에 있든 코드와 스토리를 만들지 않습니다. [manifest](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. 컴포넌트 이름과 HTML 의미의 대응은 [변환 매핑 문서](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)를 참고하세요.
 
