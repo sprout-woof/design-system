@@ -4,7 +4,8 @@ import { linkedToken, originalColors, tokenColors } from './colors.mjs';
 import { LIBRARY, readLibrary, ROOT } from './files.mjs';
 import { projectStories } from './story.mjs';
 
-const PROJECTS = `${LIBRARY}/projects`;
+const FIGMA = 'examples/figma';
+export const PROJECTS = `${LIBRARY}/projects`;
 
 const folders = async (path) => (await readdir(path, { withFileTypes: true }).catch((error) => {
   if (error.code === 'ENOENT') return [];
@@ -13,7 +14,7 @@ const folders = async (path) => (await readdir(path, { withFileTypes: true }).ca
 
 /** The name of a Figma project as it is in the sidebar. Its folder name may differ. */
 async function projectName(root, directory) {
-  const project = resolve(root, 'examples/figma', directory);
+  const project = resolve(root, FIGMA, directory);
   for (const file of await folders(project)) for (const page of await folders(resolve(project, file))) {
     const manifest = await readFile(resolve(project, file, page, 'manifest.json'), 'utf8').catch(() => null);
     const name = manifest && JSON.parse(manifest)[0]?.project_name;
@@ -24,17 +25,19 @@ async function projectName(root, directory) {
 
 async function writeStories(root, directory) {
   const [{ components }, name] = await Promise.all([readLibrary(root), projectName(root, directory)]);
-  await writeFile(resolve(root, PROJECTS, directory, 'React.stories.tsx'), projectStories(directory, name, components));
+  const path = resolve(root, PROJECTS, directory, 'React.stories.tsx');
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, projectStories(directory, name, components));
 }
 
-/** Show the current components in every project that uses the library. */
+/** Show the current components in every Figma project. A new project starts with the original colors. */
 export async function updateProjects(root) {
-  for (const directory of await folders(resolve(root, PROJECTS))) await writeStories(root, directory);
+  for (const directory of await folders(resolve(root, FIGMA))) await writeStories(root, directory);
 }
 
 /** Store what a project changes, and nothing else. colors: { primary: '{color.primary}', border: '#rrggbb' } */
 export async function saveColors(project, colors, { root = ROOT } = {}) {
-  if (!(await folders(resolve(root, 'examples/figma'))).includes(project)) throw new Error(`"${project}"은(는) 없는 프로젝트입니다.`);
+  if (!(await folders(resolve(root, FIGMA))).includes(project)) throw new Error(`"${project}"은(는) 없는 프로젝트입니다.`);
   const original = originalColors(await readFile(resolve(root, LIBRARY, 'theme.css'), 'utf8'));
   const tokens = tokenColors(JSON.parse(await readFile(resolve(root, 'design-data', project, 'tokens.json'), 'utf8').catch(() => '{}')));
   for (const [name, value] of Object.entries(colors)) {

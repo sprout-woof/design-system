@@ -3,7 +3,7 @@ import { addons } from 'storybook/preview-api';
 import css from '../../examples/react/theme.css?raw';
 import { useColors, withTheme } from '../../examples/react/theme';
 import { linkedToken, matchTokens, originalColors, resolveColors, tokenColors, tokenLink } from '../../scripts/react-library/colors.mjs';
-import { PUBLISH, REQUEST_STATE, SAVE, STATE, type LibraryState } from './constants';
+import { PROJECT_KEY, PUBLISH, REQUEST_STATE, SAVE, STATE, type LibraryState } from './constants';
 
 type Colors = Record<string, string>;
 interface StoryModule { default: { title: string }; Example: { render: () => ReactNode } }
@@ -19,7 +19,6 @@ const projects = [...new Set(Object.keys(import.meta.glob('../../examples/figma/
   tokens: tokenColors(tokenFiles[`../../design-data/${name}/tokens.json`]) as Colors,
   saved: changeFiles[`../../examples/react/projects/${name}/colors.json`] ?? {},
 }));
-const LAST = 'react-library/project';
 
 const LABELS: Record<string, string> = {
   background: '바탕', foreground: '기본 글자', card: '카드·배너 배경', popover: '떠 있는 창 배경', primary: '강조', secondary: '보조', muted: '흐린 배경',
@@ -54,11 +53,17 @@ const off: CSSProperties = { opacity: 0.45, cursor: 'default' };
 
 function Editor() {
   const channel = addons.getChannel();
-  const [name, setName] = useState(() => localStorage.getItem(LAST) ?? '');
+  const [name, setName] = useState(() => localStorage.getItem(PROJECT_KEY));
   const { name: project, tokens, saved } = projects.find((item) => item.name === name) ?? projects[0];
   // Everything the project changes, saved or not. null until something is edited.
   const [draft, setDraft] = useState<Colors | null>(null);
   const [state, setState] = useState<Partial<LibraryState>>({});
+  // The button of another project was pressed while this page is open.
+  useEffect(() => {
+    const follow = ({ key, newValue }: StorageEvent) => { if (key === PROJECT_KEY) { setName(newValue); setDraft(null); } };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, []);
   // Saving reloads this page, so ask how it went.
   useEffect(() => { channel.on(STATE, setState); channel.emit(REQUEST_STATE); return () => channel.off(STATE, setState); }, [channel]);
 
@@ -81,13 +86,8 @@ function Editor() {
     <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', height: '100vh', font: '14px/1.4 system-ui, sans-serif', color: '#1f2937', background: 'white' }}>
       <section aria-label="색상" style={{ display: 'flex', flexDirection: 'column', minHeight: 0, borderRight: '1px solid #e2e8f0', background: '#f8fafc' }}>
         <div style={{ padding: 16, display: 'grid', gap: 8, borderBottom: '1px solid #e2e8f0' }}>
-          <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>색상 수정</h1>
+          <h1 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>{project} · React 색상 수정</h1>
           <p style={{ margin: 0 }}>이 프로젝트의 React 컴포넌트에만 적용됩니다. 원본과 Figma는 바뀌지 않습니다.</p>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8 }}>프로젝트
-            <select value={project} disabled={changed.length > 0} style={{ ...button, flex: 1 }} onChange={(event) => { localStorage.setItem(LAST, event.target.value); setName(event.target.value); setDraft(null); }}>
-              {projects.map((item) => <option key={item.name}>{item.name}</option>)}
-            </select>
-          </label>
           <button type="button" style={button} onClick={() => change(matchTokens(Object.keys(original), tokens))}>이름이 같은 디자인 토큰에 연결</button>
         </div>
         <ul style={{ flex: 1, minHeight: 0, overflowY: 'auto', margin: 0, padding: '8px 16px', listStyle: 'none' }}>

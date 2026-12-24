@@ -31,7 +31,7 @@ pnpm react:add accordion tabs  # 추가
 
 이미 있는 파일은 덮어쓰지 않습니다. Storybook에만 나오며 패키지로는 내보내지 않습니다.
 
-`React` 프로젝트에는 원본을 두고, 각 프로젝트의 `React`(예: `test/React`)에는 그 프로젝트가 바꾼 색으로 보여 줍니다. 색은 로컬 Storybook의 `React/Colors`에서 프로젝트를 골라 고칩니다. 바꾼 색만 `examples/react/projects/<프로젝트>/colors.json`에 저장합니다.
+`React` 프로젝트에는 원본을 두고, 각 프로젝트의 `React`(예: `test/React`)에는 그 프로젝트가 바꾼 색으로 보여 줍니다. 색은 로컬 Storybook 사이드바에서 프로젝트 안의 `React` 오른쪽 수정(연필) 버튼을 눌러 고치며, 그 프로젝트의 디자인 토큰을 고를 수 있습니다. 바꾼 색만 `examples/react/projects/<프로젝트>/colors.json`에 저장합니다.
 
 - 디자인 토큰을 고르면 `{color.primary}`처럼 연결해 저장하므로, Figma 동기화로 토큰 색이 바뀌면 함께 바뀝니다. 토큰이 없어지면 원본 색으로 돌아갑니다.
 - 직접 고른 색은 `#rrggbb`로 저장하며 Figma와 관계없이 유지됩니다.

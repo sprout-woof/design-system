@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { matchTokens, resolveColors, tokenColors } from '../scripts/react-library/colors.mjs';
 import { addComponents, listComponents } from '../scripts/react-library/library.mjs';
-import { saveColors } from '../scripts/react-library/projects.mjs';
+import { saveColors, updateProjects } from '../scripts/react-library/projects.mjs';
 import { publishLibrary } from '../scripts/react-library/publish.mjs';
 
 const ui = (name, content, more = {}) => ({ name, files: [{ path: `registry/new-york-v4/ui/${name}.tsx`, content }], ...more });
@@ -84,6 +84,11 @@ test('a project stores only the colors it changes', async (t) => {
   await writeFile(join(root, 'examples/figma/shop/key/Page/manifest.json'), JSON.stringify([{ project_name: 'shop/kr' }]));
   await mkdir(join(root, 'design-data/shop'), { recursive: true });
   await writeFile(join(root, 'design-data/shop/tokens.json'), JSON.stringify({ color: { primary: { $value: '#2563EB' } } }));
+
+  // A new project shows the original colors, so it stores none.
+  await updateProjects(root);
+  assert.match(await file('projects/shop/React.stories.tsx'), /withProject\("shop"\)/);
+  await assert.rejects(file('projects/shop/colors.json'), /ENOENT/);
 
   await saveColors('shop', { border: '#00ff00', primary: '{color.primary}' }, { root });
   assert.equal(await file('projects/shop/colors.json'), '{\n  "primary": "{color.primary}",\n  "border": "#00ff00"\n}\n');

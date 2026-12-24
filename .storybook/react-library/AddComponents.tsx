@@ -1,12 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Form, Link, Modal } from 'storybook/internal/components';
-import { useChannel, useStorybookApi } from 'storybook/manager-api';
-import { ADD, COLORS_PAGE, LIST, PUBLISH, STATE, type LibraryState } from './constants';
+import { useChannel } from 'storybook/manager-api';
+import { ADD, LIST, PUBLISH, STATE, type LibraryState } from './constants';
 import { setDialogOpen, useDialogOpen } from './dialog';
 import { Preview } from './Preview';
 
 export function AddComponents() {
-  const api = useStorybookApi();
   const open = useDialogOpen();
   const [filter, setFilter] = useState('');
   const [viewed, setViewed] = useState<string | null>(null);
@@ -53,7 +52,6 @@ export function AddComponents() {
             {state.status === 'adding' ? '추가하는 중… 패키지를 설치하면 1분쯤 걸릴 수 있습니다.' : state.status === 'publishing' ? 'PR을 올리는 중…' : state.message}
             {state.url && <> <Link href={state.url} target="_blank" rel="noreferrer">PR 보기 ↗</Link></>}
           </div>
-          <Button ariaLabel={false} onClick={() => { setDialogOpen(false); api.selectStory(COLORS_PAGE); }}>색상 수정</Button>
           <Button ariaLabel={false} disabled={busy} onClick={() => emit(PUBLISH)}>공개 저장소에 PR 올리기</Button>
         </div>
       </Modal.Content>

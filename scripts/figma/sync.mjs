@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { fetchFigmaNode, figmaToken } from './source/api.mjs';
 import { findTokens, projectDirectory, projectPrefix } from './source/projects.mjs';
 import { compareTokens, unboundColors, updateTokenSource } from './source/tokens.mjs';
+import { PROJECTS, updateProjects } from '../react-library/projects.mjs';
 import { convertPayload } from './convert.mjs';
 
 const nodeUrl = (fileKey, id) => `https://www.figma.com/design/${fileKey}/?node-id=${id.replace(':', '-')}`;
@@ -179,7 +180,9 @@ async function main() {
   ]);
   const results = await syncFigma({ root, out: config.out, sources, others });
   if (added) await writeFile(configPath, configText(config));
-  const paths = ['design-data', 'figma-sync.config.json', config.out];
+  // A project that was just added gets the React components too.
+  await updateProjects(root);
+  const paths = ['design-data', 'figma-sync.config.json', config.out, PROJECTS];
   const files = execFileSync('git', ['-c', 'core.quotePath=false', 'status', '--porcelain', '--untracked-files=all', '--no-renames', '--', ...paths], { cwd: root, encoding: 'utf8' })
     .split('\n').filter(Boolean).map((line) => line.slice(3));
   const summary = syncSummary(results, files);

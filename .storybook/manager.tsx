@@ -2,7 +2,7 @@ import { addons, types } from 'storybook/manager-api';
 import { FigmaSync } from './figma-sync/FigmaSync';
 import { AddComponents } from './react-library/AddComponents';
 import { COLORS_PAGE } from './react-library/constants';
-import { renderLabel } from './react-library/SettingsButton';
+import { renderLabel } from './react-library/SidebarButtons';
 
 addons.register('figma-sync', () => {
   addons.add('figma-sync/tool', { type: types.TOOL, title: 'Figma 동기화', render: FigmaSync });

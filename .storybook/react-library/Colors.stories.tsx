@@ -4,7 +4,7 @@ import { ColorEditor } from './ColorEditor';
 /** The page that edits the colors of the React components. Only in the local Storybook, which can write files. */
 const meta = {
   title: 'React/Colors',
-  tags: ['!autodocs', '!manifest'],
+  tags: ['!dev', '!autodocs', '!manifest'],
   parameters: { layout: 'fullscreen', boundary: false, controls: { disable: true } },
 } satisfies Meta;
 export default meta;
