@@ -10,6 +10,10 @@ pnpm preview
 
 ## Storybook
 
+배포된 Storybook: https://sprout-woof.github.io/design-system/
+
+`main`에 병합하면 [`Deploy Storybook`](./.github/workflows/deploy-storybook.yml)이 자동으로 갱신하며, 누구나 볼 수 있습니다. Figma 토큰이나 GitHub 로그인을 쓰는 동기화 진행 표시와 프로젝트 목록 선택은 로컬 Storybook에서만 됩니다.
+
 ```bash
 pnpm storybook
 pnpm test:storybook
