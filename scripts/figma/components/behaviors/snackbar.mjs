@@ -14,6 +14,18 @@ export const AutoClose: Story = {
 };`;
 
 export default {
+  docs: {
+    summary: '화면 아래에 잠깐 나타났다 사라지는 알림입니다.',
+    accepts: '`duration`(밀리초, 기본 4000, 0이면 유지)과 `<div>`의 속성',
+    notes: [
+      '글자 레이어 `Message`가 필요합니다. `Close`와 `Action`은 넣으면 버튼이 됩니다.',
+      '모양은 Figma에 그린 그대로 나옵니다.',
+      '마우스를 올리거나 포커스가 있으면 사라지지 않습니다.',
+    ],
+    code: [
+      '다시 띄우려면 컴포넌트를 다시 렌더링합니다.',
+    ],
+  },
   overlay: true,
   text: ['Message', 'children'],
   buttons: ['Close', 'Action'],

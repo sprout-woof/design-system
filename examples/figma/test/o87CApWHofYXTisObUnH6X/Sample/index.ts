@@ -7,3 +7,4 @@ export { DetailsDefault, type DetailsDefaultProps } from './DetailsDefault.js';
 export { SelectDropdown, type SelectDropdownProps } from './SelectDropdown.js';
 export { RadioGroupDefault, type RadioGroupDefaultProps } from './RadioGroupDefault.js';
 export { VisibilityExample, type VisibilityExampleProps } from './VisibilityExample.js';
+export { ChatInputDefault, type ChatInputDefaultProps } from './ChatInputDefault.js';

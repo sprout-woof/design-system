@@ -1,5 +1,5 @@
 import { behaviorOf, isOverlay } from '../components/behaviors/index.mjs';
-import { isControl } from '../components/controls/index.mjs';
+import { hasFixedCss } from '../components/controls/index.mjs';
 import { pageDirectory } from '../output/files.mjs';
 import { componentEvents } from '../output/stories.mjs';
 import { reactName } from '../source/names.mjs';
@@ -24,7 +24,7 @@ function placedStyle(node, parent, variables, look) {
   const asRoot = styleFor(node, node, true, variables, button);
   const asChild = styleFor(node, parent, false, variables, button);
   // The fixed CSS of a control decides its height.
-  const added = asChild.filter((line) => !asRoot.includes(line) && !(isControl(node.name) && line.startsWith('height:')));
+  const added = asChild.filter((line) => !asRoot.includes(line) && !(hasFixedCss(node.name) && line.startsWith('height:')));
   const replaced = new Set(added.map(propertyOf));
   const child = new Set(asChild.map(propertyOf));
   // A size that follows the parent has no declaration of its own.
@@ -84,13 +84,14 @@ export function componentLibrary(payload, variables, fileKey, paged = false) {
       return {
         id: component.node.id,
         name: component.name,
+        figmaName: component.node.name,
         directory: component.directory,
         props,
         labels: rendered.labels,
         stringProps: rendered.stringProps,
         button: isButtonName.test(component.node.name),
         behavior: Boolean(behaviorOf(component.node)),
-        events: componentEvents(component.node),
+        events: componentEvents(component.node, original.events),
       };
     },
   };

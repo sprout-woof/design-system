@@ -4,6 +4,14 @@ export default {
   figmaName: 'Checkbox/Default',
   events: ['onChange'],
   texts: { label: ['Label'] },
+  docs: {
+    summary: '켜고 끄는 체크박스입니다.',
+    accepts: '`<input>`의 모든 속성. 예: `checked`, `defaultChecked`, `name`',
+    notes: [
+      '레이어는 `Box`와 `Label`만 둡니다.',
+      '색과 크기는 정해진 스타일을 씁니다. Figma에서 바꿔도 반영되지 않습니다.',
+    ],
+  },
   convert(node) {
     children(node, ['Box', 'Label']);
     one(node, 'Box');

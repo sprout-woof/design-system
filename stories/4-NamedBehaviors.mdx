@@ -1,0 +1,52 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+import { Layers } from '../.storybook/guide/blocks';
+
+<Meta title="Guides/이름으로 동작하는 컴포넌트" />
+
+# 이름으로 동작하는 컴포넌트
+
+알림이나 대화상자는 Figma에서 모양만 그리면 됩니다. 이름의 첫 구간을 보고 열기, 닫기 같은 동작을 붙입니다. 프로토타입 연결은 필요 없습니다.
+
+| 이름 | 꼭 있어야 하는 레이어 | 넣으면 동작하는 레이어 | 동작 |
+| --- | --- | --- | --- |
+| `Snackbar/…` | 글자 `Message` | `Close`, `Action` | 화면 아래에 나타났다가 4초 뒤 사라짐 |
+| `Banner/…` | `Close` | `Action` | 닫기를 누를 때까지 보임 |
+| `Dialog/…` | 글자 `Title` | `Close`, `Cancel`, `Confirm` | 뒤 화면을 막고 나타남 |
+| `Tooltip/…` | 글자 `Text` | 없음 | 마우스를 올리거나 키보드로 이동하면 나타남 |
+| `Calendar/…` | `Previous`, 글자 `Title`, `Next`, `Weekdays`, `Days` | `DaySelected`, `DayToday`, `DayOutside`, `DayDisabled` | 날짜 하나를 고름 |
+
+레이어 이름은 표와 똑같이 적습니다. 뒤 구간은 `Snackbar/Error`처럼 자유롭게 붙입니다.
+
+이 컴포넌트들은 아직 Figma 샘플이 없어 미리보기가 없습니다. Figma에 만들어 동기화하면 직접 눌러 볼 수 있는 미리보기가 생깁니다.
+
+## 따라 하기: 삭제 확인 대화상자
+
+<Layers items={[
+  { depth: 0, name: 'Dialog/Delete', kind: 'component' },
+  { depth: 1, name: 'Title', kind: 'text', note: '삭제할까요?', mark: true },
+  { depth: 1, name: 'Body', kind: 'text', note: '되돌릴 수 없습니다.' },
+  { depth: 1, name: 'Actions', kind: 'frame' },
+  { depth: 2, name: 'Cancel', kind: 'instance', note: 'Button/Secondary', mark: true },
+  { depth: 2, name: 'Confirm', kind: 'instance', note: 'Button/Primary', mark: true },
+]} />
+
+1. 세로 Auto layout 프레임을 만들고 이름을 `Dialog/Delete`로 붙입니다.
+2. 제목 글자의 레이어 이름을 `Title`로 바꿉니다. 이 이름이 없으면 변환되지 않습니다.
+3. 버튼 인스턴스 두 개를 넣고 레이어 이름을 `Cancel`과 `Confirm`으로 바꿉니다.
+4. 메인 컴포넌트로 만듭니다.
+
+색칠한 레이어만 이름을 똑같이 맞추면 됩니다. `Body`와 `Actions`의 이름은 자유롭게 정합니다.
+
+| 사용자가 하는 일 | 결과 |
+| --- | --- |
+| `Cancel`, 대화상자 바깥, Esc를 누름 | 대화상자를 닫음 |
+| `Confirm`을 누름 | 앱이 삭제 같은 일을 처리한 뒤 닫음 |
+
+## 알아 둘 것
+
+- `Confirm`과 `Action`을 누르면 무엇을 할지는 개발자가 정합니다. 원하는 동작을 함께 전달합니다.
+- `Close`에 글자가 없거나 `×`만 있으면 `×`로 그리고, 화면 낭독기에는 `닫기`라고 읽어 줍니다.
+- 달력은 한 주만 그려도 됩니다. 날짜는 직접 계산하고 모양만 Figma에서 읽습니다.
+- 대화상자 안에 입력창을 넣을 수 있습니다. [복합 컴포넌트](?path=/docs/guides-복합-컴포넌트--docs)와 같은 방법으로 인스턴스를 넣습니다.
+
+Figma에 그리지 않고 바로 쓰려면 각 프로젝트의 **React** 폴더에 있는 Dialog, Tooltip, Calendar를 고쳐 쓰는 방법도 있습니다.

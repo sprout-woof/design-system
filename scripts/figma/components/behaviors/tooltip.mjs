@@ -1,4 +1,14 @@
 export default {
+  docs: {
+    summary: '마우스를 올리거나 키보드로 이동하면 나타나는 설명입니다.',
+    accepts: '`children`(설명을 붙일 요소 하나)과 `placement`(`top`·`bottom`)',
+    notes: [
+      '글자 레이어 `Text`가 필요합니다.',
+      '모양은 Figma에 그린 그대로 나옵니다.',
+      'Esc를 누르면 닫힙니다.',
+    ],
+    child: '<button type="button">도움말</button>',
+  },
   overlay: true,
   text: ['Text', 'text'],
   buttons: [],

@@ -29,10 +29,13 @@ export type CatalogEntry = {
   project: string;
   page: string;
   component: ComponentType<any>;
-  /** Texts and options that the component accepts, with their Figma defaults. style is always accepted. */
+  /** Texts and options that the component accepts, with their Figma defaults. style is always accepted, and instances may also set the style props of inner elements. */
   props: Record<string, string | string[]>;
-  /** Callbacks for what the user does. onValueChange receives the value, onClick and onChange the event, and the others nothing. */
-  events: ('onClick' | 'onChange' | 'onValueChange' | 'onClose' | 'onAction' | 'onConfirm')[];
+  /**
+   * Callbacks for what the user does. onValueChange receives the value, onClick and onChange the event, and onClose, onAction,
+   * and onConfirm nothing. Those of a component inside have its name, such as onButtonClick, and receive the same.
+   */
+  events: \`on\${string}\`[];
   /** Figma instances of this component, as the props that differ from it. */
   instances: { id: string; props: Record<string, unknown> }[];
 };

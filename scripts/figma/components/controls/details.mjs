@@ -4,6 +4,17 @@ export default {
   figmaName: 'Details/Default',
   events: [],
   texts: { summary: ['Summary'], children: ['Content'] },
+  docs: {
+    summary: '누르면 펼쳐지는 설명입니다.',
+    accepts: '`<details>`의 모든 속성. 예: `open`',
+    notes: [
+      '레이어는 `Summary`와 `Content`만 둡니다.',
+      '너비는 Figma를 따르고, 색과 글꼴은 정해진 스타일을 씁니다.',
+    ],
+    code: [
+      '`summary`는 항상 보이는 제목, `children`은 펼쳤을 때 보이는 내용입니다.',
+    ],
+  },
   convert(node) {
     children(node, ['Summary', 'Content']);
     const props = { summary: label(one(node, 'Summary')), children: label(one(node, 'Content')) };

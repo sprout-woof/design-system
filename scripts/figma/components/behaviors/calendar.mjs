@@ -151,6 +151,18 @@ const addMonths = (text: string, months: number) => {
 export const daysJsx = (gridClass, dayClass) => `<div className="${gridClass}" ref={grid} onKeyDown={keyDown}>{dates.map((date) => <button key={date} className="${dayClass}" type="button" tabIndex={date === focused ? 0 : -1} aria-label={label(date)} aria-pressed={date === selected} aria-current={date === today ? 'date' : undefined} aria-disabled={isDisabled(date) || undefined} data-outside={date.slice(0, 7) !== month || undefined} onClick={() => choose(date)}>{Number(date.slice(8))}</button>)}</div>`;
 
 export default {
+  docs: {
+    summary: '날짜 하나를 고르는 한 달 달력입니다.',
+    accepts: '`value`, `defaultValue`, `min`, `max`, `isDateDisabled`, `name`, `locale`과 `<div>`의 속성',
+    notes: [
+      '`Previous`, 글자 `Title`, `Next`, 글자 7개가 든 `Weekdays`, `Day`가 든 `Days`가 필요합니다.',
+      '날짜는 직접 계산하므로 한 주만 그려도 됩니다. 선택한 날과 오늘은 `DaySelected`, `DayToday`로 그립니다.',
+      '방향키, Home·End, Page Up·Page Down으로 이동합니다.',
+    ],
+    code: [
+      '날짜 값은 `2026-01-15` 형식의 글자입니다.',
+    ],
+  },
   required: ['Previous', 'Next'],
   buttons: ['Previous', 'Next'],
   events: ['onValueChange'],

@@ -181,7 +181,7 @@ function rejectDuplicateNames(results, previous) {
   });
 }
 
-export function manifestEntry({ node, name, props = {}, instances = [], uses = [] }, fileKey, source = {}) {
+export function manifestEntry({ node, name, props = {}, instances = [], uses = [], events = [] }, fileKey, source = {}) {
   return {
     original_id: node.id,
     ...(node.type === 'INSTANCE' ? { component_original_id: node.componentId, overridden_fields: overriddenFields(node) } : {}),
@@ -191,7 +191,7 @@ export function manifestEntry({ node, name, props = {}, instances = [], uses = [
     name: node.name,
     output: `${name}.tsx`,
     ...(Object.keys(props).length ? { props } : {}),
-    ...(componentEvents(node).length ? { events: componentEvents(node) } : {}),
+    ...(componentEvents(node, events).length ? { events: componentEvents(node, events) } : {}),
     ...(uses.length ? { uses } : {}),
     ...(instances.length ? { instances: instances.map((instance) => ({ original_id: instance.node.id, overridden_fields: overriddenFields(instance.node), props: instance.props })) } : {}),
   };
@@ -279,7 +279,10 @@ export async function writePages({ failures = null, out, payload, results, varia
     files.set(`${result.directory}/${name}.css`, css);
   }
   for (const { page, entries, file } of stories) {
-    files.set(file, storySource({ entries, page, projectName, fileKey }));
+    files.set(file, storySource({
+      entries, page, projectName, fileKey, importPath: `@sprout-woof/design-system/${project}/${entries[0].directory}`,
+      find: (id) => library?.has(id) ? { node: library.node(id), page: pageForNode(payload, id) } : null,
+    }));
   }
   for (const directory of directories) {
     const manifest = records.filter((record) => record.directory === directory).map(({ entry }) => entry);

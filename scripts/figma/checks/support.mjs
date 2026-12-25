@@ -1,7 +1,7 @@
 import { behaviorOf } from '../components/behaviors/index.mjs';
 import { SHAPE_TYPES } from '../source/mappings.mjs';
 import { visibleTree } from '../source/nodes.mjs';
-import { isControl } from '../components/controls/index.mjs';
+import { hasFixedCss, isControl } from '../components/controls/index.mjs';
 import { isButtonName } from '../render/react.mjs';
 import { visiblePaints } from '../render/styles.mjs';
 
@@ -50,7 +50,7 @@ function layerWarnings(node, root, behavior) {
 /** linked holds the IDs of instances that render their component, which has its own list.
  * List what a component's generated code does not show, as { node, message }. Controls with fixed CSS are not inspected. */
 export function unsupported(node, linked = new Set()) {
-  if (isControl(node.name)) return [];
+  if (hasFixedCss(node.name)) return [];
   const behavior = behaviorOf(node);
   const found = [];
   function visit(current, root) {

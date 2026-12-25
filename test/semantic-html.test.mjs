@@ -4,9 +4,10 @@ import { convertNode } from '../scripts/figma/render/react.mjs';
 import { renderKey } from '../scripts/figma/render/reuse.mjs';
 import { storySource } from '../scripts/figma/output/stories.mjs';
 
-const text = (name, characters) => ({ name, characters, type: 'TEXT', id: name });
-const frame = (name, children = []) => ({ name, children, type: 'FRAME', id: name });
-const component = (name, children) => ({ name, children, type: 'COMPONENT', id: '1:1' });
+const absoluteBoundingBox = { x: 0, y: 0, width: 260, height: 44 };
+const text = (name, characters) => ({ name, characters, type: 'TEXT', id: name, absoluteBoundingBox });
+const frame = (name, children = []) => ({ name, children, type: 'FRAME', id: name, absoluteBoundingBox });
+const component = (name, children) => ({ name, children, type: 'COMPONENT', id: '1:1', absoluteBoundingBox });
 
 test('generates native HTML controls from Figma layer text', () => {
   const input = component('TextInput/Default', [text('Label', '사용자명'), frame('Field', [text('Placeholder', '입력하세요')])]);
@@ -72,7 +73,7 @@ test('preserves literal HTML entity text in input and option attributes', () => 
 
 test('scopes semantic instance CSS when the instance overrides its width', () => {
   const source = component('TextInput/Default', [text('Label', '이름'), frame('Field', [text('Placeholder', '입력')])]);
-  source.absoluteBoundingBox = { width: 260 };
+  source.absoluteBoundingBox = { x: 0, y: 0, width: 260, height: 84 };
   const instance = structuredClone(source);
   instance.id = '2:1';
   instance.type = 'INSTANCE';

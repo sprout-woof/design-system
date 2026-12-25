@@ -1,5 +1,6 @@
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
+import remarkGfm from 'remark-gfm';
 import { registerFigmaSync } from './figma-sync/server.ts';
 import { registerReactLibrary } from './react-library/server.ts';
 
@@ -26,7 +27,11 @@ const config: StorybookConfig = {
     '../examples/react/projects/**/*.stories.tsx',
     // Only for tests: every named behavior, made by pnpm examples and hidden from the sidebar.
     '../generated/examples/**/*.stories.tsx'],
-  addons: ['@storybook/addon-docs', '@storybook/addon-vitest'],
+  addons: [
+    // Tables in the guides.
+    { name: '@storybook/addon-docs', options: { mdxPluginOptions: { mdxCompileOptions: { remarkPlugins: [remarkGfm] } } } },
+    '@storybook/addon-vitest',
+  ],
   viteFinal: (vite) => ({ ...vite, plugins: [...(vite.plugins ?? []), tailwindcss()] }),
   experimental_indexers: withProjectTag,
   experimental_serverChannel: async (channel) => {
