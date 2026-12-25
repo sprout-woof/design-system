@@ -4,6 +4,7 @@ import { appendFile, mkdir, readFile, rm, rmdir, writeFile } from 'node:fs/promi
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fetchFigmaNode, figmaToken } from './source/api.mjs';
+import { readFigmaFile } from './source/file.mjs';
 import { findTokens, projectDirectory, projectPrefix } from './source/projects.mjs';
 import { addStyleTokens, compareTokens, unboundColors, updateTokenSource } from './source/tokens.mjs';
 import { LIBRARY } from '../react-library/files.mjs';
@@ -168,9 +169,9 @@ export async function readAll(reads) {
   return results.map(({ value }) => value);
 }
 
-async function readFigma(fileKey, token, paths) {
+async function named(fileKey, reading) {
   try {
-    return await Promise.all(paths.map((path) => fetchFigmaNode(`https://api.figma.com/v1/files/${fileKey}${path}`, token)));
+    return await reading;
   } catch (error) {
     throw new Error(`Cannot read Figma file ${fileKey}: ${error.message}`, { cause: error });
   }
@@ -186,13 +187,10 @@ async function main() {
   const config = added ? addFile(registered, added) : registered;
   const token = figmaToken();
   const [sources, others] = await readAll([
-    readAll(config.files.filter(({ fileKey }) => !added || fileKey === added).map(async ({ fileKey, strict }) => {
-      const [payload, metadata] = await readFigma(fileKey, token, ['', '/meta']);
-      return { fileKey, strict, payload, metadata: metadata.file };
-    })),
+    readAll(config.files.filter(({ fileKey }) => !added || fileKey === added).map(async ({ fileKey, strict }) => ({ fileKey, strict, ...await named(fileKey, readFigmaFile(fileKey, token)) }))),
     readAll(config.files.filter(({ fileKey }) => added && fileKey !== added).map(async ({ fileKey }) => {
-      const [metadata] = await readFigma(fileKey, token, ['/meta']);
-      return { fileKey, metadata: metadata.file };
+      const { file: metadata } = await named(fileKey, fetchFigmaNode(`https://api.figma.com/v1/files/${fileKey}/meta`, token));
+      return { fileKey, metadata };
     })),
   ]);
   const results = await syncFigma({ root, out: config.out, sources, others });
