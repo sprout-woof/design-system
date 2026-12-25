@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, readdir } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { TOKEN_STORIES, updateTokenStories } from '../scripts/figma/output/token-stories.mjs';
 
 async function stories(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
@@ -31,4 +33,18 @@ test('the React library only holds components added from its registry', async ()
   const { components } = JSON.parse(await readFile(join(directory, 'library.json'), 'utf8'));
   const demos = (await stories(directory)).filter((file) => !file.startsWith(join(directory, 'projects'))).map(async (file) => (await readFile(file, 'utf8')).match(/from '\.\/demos\/([a-z0-9-]+)'/)?.[1]);
   assert.deepEqual((await Promise.all(demos)).sort(), components);
+});
+
+test('every project with tokens has an up-to-date token page, and a removed project has none', async (t) => {
+  const repository = new URL('..', import.meta.url).pathname;
+  const root = await mkdtemp(join(tmpdir(), 'token-stories-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const path of ['design-data', 'examples/figma', TOKEN_STORIES]) await cp(join(repository, path), join(root, path), { recursive: true });
+  const pages = async (base) => Object.fromEntries(await Promise.all((await stories(join(base, TOKEN_STORIES))).map(async (file) => [file.slice(join(base, TOKEN_STORIES).length + 1).normalize('NFC'), await readFile(file, 'utf8')])));
+  const committed = await pages(repository);
+  await writeFile(join(root, TOKEN_STORIES, 'Gone.stories.tsx'), '');
+  await updateTokenStories(root);
+  assert.deepEqual(await pages(root), committed);
+  assert.match(committed['test.stories.tsx'], /title: "test\/디자인 토큰"[^]*ColorsStory[^]*SizesStory/);
+  assert.match(committed['풀멍.stories.tsx'], /TypographyStory/);
 });
