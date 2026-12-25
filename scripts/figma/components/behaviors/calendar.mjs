@@ -13,7 +13,7 @@ const STATES = [
   ['DaySelected', '[aria-pressed="true"]', ['outline: 2px solid currentColor;', 'outline-offset: -2px;']],
   ['DayDisabled', '[aria-disabled="true"]', ['opacity: 0.3;']],
 ];
-const LOOK = /^(?:color|background-color|border-[a-z]+|box-shadow|opacity|font-[a-z]+|line-height|letter-spacing|text-decoration):/;
+const LOOK = /^(?:color|background-color|border-[a-z]+|box-shadow|opacity|font(?:-[a-z]+)?|line-height|letter-spacing|text-decoration):/;
 
 /** Find the layers a calendar is built from. */
 function calendarParts(root) {

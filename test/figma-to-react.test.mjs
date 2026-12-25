@@ -135,7 +135,7 @@ test('rejects fixed color and spacing even when their values match tokens', asyn
   secondary.fills[0].boundVariables = {};
   delete secondary.boundVariables.paddingLeft;
   assert.deepEqual(tokenIssues(secondary, tokens.variables), [
-    'Button/Secondary (13:2): fill color must use a registered Figma Variable',
+    'Button/Secondary (13:2): fill color must use a registered Figma Variable or style',
   ]);
   assert.deepEqual(layoutIssues(secondary, tokens.variables), [
     'Button/Secondary (13:2): paddingLeft must use a registered Figma Variable',

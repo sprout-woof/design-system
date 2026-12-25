@@ -77,7 +77,7 @@ test('unregistered Variables and fixed colors are reported instead of becoming t
   const page = structuredClone(fixture.document);
   primaryOf(page).fills[0].boundVariables.color.id = 'VariableID:9:9';
   const { unregistered, changes } = compareTokens(JSON.parse(tokenSource), page, FILE);
-  assert.deepEqual(unregistered.map(({ variableId, node }) => [variableId, node]), [['VariableID:9:9', 'Button/Primary (2:5)']]);
+  assert.deepEqual(unregistered.map(({ id, node }) => [id, node]), [['VariableID:9:9', 'Button/Primary (2:5)']]);
   assert.deepEqual(changes, []);
 });
 
@@ -118,7 +118,7 @@ test('a new project needs only its file key and reports its Variables', async (t
   const { sync, file, exists } = await withTokens(t, { Sample: tokenSource });
   const [, shop] = await sync(sourceOf(structuredClone(fixture.document)), sourceOf(structuredClone(fixture.document), 'Shop', 'shopFile', []));
   assert.match(await file('out/Shop/shopFile/Sample/ButtonPrimary.css'), /background-color: #2563EB;/);
-  assert.ok(shop.unregistered.some(({ variableId }) => variableId === 'VariableID:4:3'));
+  assert.ok(shop.unregistered.some(({ id }) => id === 'VariableID:4:3'));
   assert.match(syncSummary([shop], []), /design-data\/Shop\/tokens\.json/);
   assert.equal(await exists('design-data/Shop'), false);
 });
@@ -200,6 +200,66 @@ test('reports removed and renamed components, because apps may still use them', 
     { component: 'Button/Primary (2:5)', message: 'import 이름이 Sample/ButtonPrimary에서 Sample/ButtonMain(으)로 바뀝니다' },
     { component: 'Button/Secondary (13:2)', message: '컴포넌트가 삭제됩니다' },
   ]);
+});
+
+const STYLE_TOKENS = `{
+  "color": {
+    "brand": { "$type": "color", "$value": "#2563EB", "$extensions": { "figma": { "fileKey": "${FILE}", "styleId": "10:1" } } }
+  },
+  "typography": {
+    "label": { "$type": "typography", "$value": { "fontFamily": "Inter", "fontSize": "16px", "fontWeight": 600, "lineHeight": "20px", "letterSpacing": "0px" }, "$extensions": { "figma": { "fileKey": "${FILE}", "styleId": "10:2" } } }
+  }
+}
+`;
+
+/** The fixture with styles instead of Variables on Button/Primary. */
+function styledSource(options = {}) {
+  const page = structuredClone(fixture.document);
+  const primary = primaryOf(page);
+  primary.fills = [{ type: 'SOLID', color: { ...rgb(options.color ?? '#2563EB'), a: 1 } }];
+  primary.styles = { fill: '10:1' };
+  const [label] = primary.children;
+  label.style = { ...label.style, fontFamily: 'Inter', fontSize: options.fontSize ?? 16, fontWeight: 600, lineHeightPx: 20, letterSpacing: 0 };
+  label.styles = { text: '10:2', fill: '10:3' };
+  const source = sourceOf(page, 'Sample', FILE, []);
+  source.payload.styles = {
+    '10:1': { name: 'brand', styleType: 'FILL', remote: false },
+    '10:2': { name: 'Label', styleType: 'TEXT', remote: false },
+    '10:3': { name: 'Library/White', styleType: 'FILL', remote: true },
+  };
+  return source;
+}
+
+test('styles become tokens, and an edit in Figma updates their values', async (t) => {
+  const { sync, file } = await withTokens(t, { Sample: STYLE_TOKENS });
+  const [same] = await sync(styledSource());
+  assert.deepEqual(same.changes, []);
+  const css = await file(`out/Sample/${FILE}/Sample/ButtonPrimary.css`);
+  assert.match(css, /background-color: var\(--sample__color-brand\);/);
+  assert.match(css, /font: var\(--sample__typography-label\);/);
+  assert.doesNotMatch(css, /font-(?:family|size|weight):|line-height:/);
+  assert.match(await file('out/Sample/tokens.css'), /--sample__typography-label: 600 16px\/20px "Inter", sans-serif;/);
+
+  const [edited] = await sync(styledSource({ color: '#112233', fontSize: 18 }));
+  assert.deepEqual(edited.changes.map(({ name }) => name), ['color.brand', 'typography.label']);
+  assert.equal(await file('design-data/Sample/tokens.json'), STYLE_TOKENS.replace('#2563EB', '#112233').replace('"16px"', '"18px"'));
+  assert.match(syncSummary([edited], []), /`Inter 16px 600 20px 0px` → `Inter 18px 600 20px 0px`/);
+});
+
+test('only styles of the file itself are offered as new tokens', () => {
+  const { payload } = styledSource();
+  const { unregistered } = compareTokens({}, payload.document, FILE, payload.styles);
+  assert.deepEqual(unregistered.filter(({ style }) => style).map(({ id, style }) => [id, style]), [['10:1', 'brand'], ['10:2', 'Label']]);
+});
+
+test('a file with tokensOnly updates tokens without writing components', async (t) => {
+  const { sync, file, exists } = await withTokens(t, { Sample: STYLE_TOKENS });
+  const [result] = await sync({ ...styledSource({ color: '#112233' }), tokensOnly: true });
+  assert.match(await file('design-data/Sample/tokens.json'), /#112233/);
+  assert.equal(await exists('out'), false);
+  assert.deepEqual([result.nodes, result.failures], [[], []]);
+  assert.throws(() => assertConfig({ out: 'out', files: [{ fileKey: 'abc', tokensOnly: true, strict: ['A'] }] }), /no "strict" components/);
+  assert.throws(() => assertConfig({ out: 'out', files: [{ fileKey: 'abc', project: ' ' }] }), /"project" of abc must be a name/);
 });
 
 const RUN = 'https://github.com/sprout-woof/design-system/actions/runs/42';

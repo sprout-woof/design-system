@@ -2,6 +2,8 @@ import { COUNTER_AXIS_ALIGNMENT, FILL_COLOR_PROPERTIES, LAYOUT_DIRECTIONS, PRIMA
 import { fillColor, paintColor, rgba } from '../source/tokens.mjs';
 
 const px = (value) => `${Number(value.toFixed(2))}px`;
+/** What a typography token sets with the CSS font shorthand. */
+const FONT_TOKEN_FIELDS = ['fontSize', 'fontWeight', 'lineHeightPx'];
 const SIDES = ['top', 'right', 'bottom', 'left'];
 const CORNERS = ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_RIGHT', 'BOTTOM_LEFT'];
 
@@ -58,12 +60,15 @@ function overflows(node) {
     && (child.x < box.x - 0.5 || child.y < box.y - 0.5 || child.x + child.width > box.x + box.width + 0.5 || child.y + child.height > box.y + box.height + 0.5));
 }
 
-function textStyle(node) {
+function textStyle(node, variables) {
   const font = node.style ?? {};
   const lines = [];
-  if (font.fontFamily) lines.push(`font-family: ${JSON.stringify(font.fontFamily)}, sans-serif;`);
+  const token = variables.get(node.styles?.text);
+  // The shorthand resets the other font properties, so it goes first.
+  if (token) lines.push(`font: ${token};`);
+  else if (font.fontFamily) lines.push(`font-family: ${JSON.stringify(font.fontFamily)}, sans-serif;`);
   for (const [field, cssField] of Object.entries(TEXT_STYLE_PROPERTIES)) {
-    if (font[field]) lines.push(`${cssField}: ${field === 'fontWeight' ? font[field] : px(font[field])};`);
+    if (font[field] && !(token && FONT_TOKEN_FIELDS.includes(field))) lines.push(`${cssField}: ${field === 'fontWeight' ? font[field] : px(font[field])};`);
   }
   if (font.italic) lines.push('font-style: italic;');
   if (TEXT_CASE[font.textCase]) lines.push(`text-transform: ${TEXT_CASE[font.textCase]};`);
@@ -126,6 +131,6 @@ export function styleFor(node, parent, root = false, variables = new Map(), butt
   }
   if ((node.opacity ?? 1) !== 1) lines.push(`opacity: ${Number(node.opacity.toFixed(3))};`);
   if (node.clipsContent && overflows(node)) lines.push('overflow: hidden;');
-  if (node.type === 'TEXT') lines.push(...textStyle(node));
+  if (node.type === 'TEXT') lines.push(...textStyle(node, variables));
   return lines;
 }

@@ -21,7 +21,9 @@
 | `counterAxisAlignItems` | `align-items` | 교차축의 `MIN`·`CENTER`·`MAX`·`BASELINE`을 대응한다. |
 | `itemSpacing`, `padding*` | `gap`, `padding-*` | 바인딩된 Variable ID가 토큰에 있으면 CSS `var(...)`를 사용한다. 없으면 Figma 숫자를 px로 쓴다. |
 | `boundVariables`의 채우기 색 ID | CSS `var(--<프로젝트>__...)` | `design-data/<프로젝트>/tokens.json`의 `$extensions.figma.fileKey`·`variableId`와 일치해야 한다. |
-| 단색 `fills` | `color` 또는 `background-color` | 텍스트는 `color`, 다른 노드는 `background-color`다. 매칭되는 Variable이 없으면 단색 RGB 값을 쓴다. |
+| `styles`의 색상 스타일 ID | CSS `var(--<프로젝트>__color-...)` | 같은 토큰 파일의 `$extensions.figma.styleId`와 일치해야 한다. 단색 하나로 된 스타일만 읽고, 등록된 Variable도 연결돼 있으면 Variable을 쓴다. |
+| `styles`의 텍스트 스타일 ID | `font: var(--<프로젝트>__typography-...)` | 글꼴·크기·굵기·줄 간격을 토큰으로 쓴다. 자간은 레이어의 값을 그대로 쓴다. |
+| 단색 `fills` | `color` 또는 `background-color` | 텍스트는 `color`, 다른 노드는 `background-color`다. 매칭되는 Variable이나 스타일이 없으면 단색 RGB 값을 쓴다. |
 | `cornerRadius`, `rectangleCornerRadii` | `border-radius` | 모서리마다 등록된 Variable이 있으면 CSS `var(...)`를 쓰고, 없으면 숫자를 px로 쓴다. |
 | `strokes`, `individualStrokeWeights` | `border-*` 또는 `box-shadow` | 테두리가 레이아웃 자리를 차지하면 `border`, 아니면 크기가 변하지 않도록 `box-shadow`로 그린다. |
 | 그림자 `effects`, `opacity` | `box-shadow`(글자는 `text-shadow`), `opacity` | 보이는 그림자만 옮긴다. |
@@ -31,7 +33,7 @@
 
 `--strict-layout`은 자식이 있는 노드에 가로·세로 Auto Layout을 요구하고, 절대 배치 자식과 Variable에 연결되지 않은 0이 아닌 간격·패딩을 보고한다. 일반 변환은 기존 절대 배치 샘플을 비교하기 위해 계속 허용한다.
 
-`--strict-design`은 이 레이아웃 검사와 함께 단색 채우기 및 0이 아닌 모서리 반경이 등록된 Figma Variable에 연결됐는지 검사한다. 값만 토큰과 같아도 Variable 연결이 없으면 오류로 보고한다.
+`--strict-design`은 이 레이아웃 검사와 함께 단색 채우기 및 0이 아닌 모서리 반경이 등록된 Figma Variable이나 색상 스타일(반경은 Variable만)에 연결됐는지 검사한다. 값만 토큰과 같아도 연결이 없으면 오류로 보고한다.
 
 현재 `GRID`, 이미지·그라데이션·SVG, variant, Variable 별칭·모드 추출은 대응하지 않는다. 프로토타입은 한 노드의 `ON_CLICK`과 Boolean `SET_VARIABLE`로 같은 컴포넌트 안의 레이어 표시 여부를 바꾸는 경우만 변환한다. 그 외 트리거·액션, 표시 대상이 없는 변수 변경, 표시 여부 변수에 묶인 클릭 노드, 중첩 인터랙티브 컨트롤, 중첩된 표시 여부 변수 연결은 변환 오류로 처리한다. 변환 오류가 난 컴포넌트는 동기화에서 건너뛰고 이전 결과를 유지하며, 그리지 못한 속성과 함께 PR 본문에 적는다. 인스턴스는 Figma가 반환한 현재 노드의 지원 속성을 원본과 비교하며, 모든 override 유형의 의미 변환을 보장하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
 
@@ -42,7 +44,7 @@ Figma URL로 변환하면 `<프로젝트>/<파일 키>/<페이지 이름>/`에 T
 - 페이지 이름은 영문 대문자로 시작하고 영문·숫자·공백만 쓴다. 폴더·import·CSS에는 공백을 뺀 이름을 쓰고(`Sample 2` → `Sample2`) Storybook에는 Figma 이름을 그대로 표시한다. 형식이 다르거나 한 파일에서 이름이 겹치면(대소문자나 공백만 다른 경우 포함) 페이지 ID를 표시하고 중단한다. Figma에서 이름을 바꾼 뒤 다시 변환한다.
 - Storybook은 `프로젝트/페이지/컴포넌트`로 분류한다. 같은 프로젝트의 다른 파일이 이미 쓰는 페이지 이름이면 중단한다. 프로젝트 이름은 Figma에서 읽고, 바뀌면 파일 전체를 변환할 때 폴더를 옮기고, 동기화할 때 토큰 파일도 옮긴다.
 - CSS 클래스에는 `figma-test__actions__button-primary`처럼 프로젝트와 페이지 이름을, CSS 변수에는 `--test__color-primary`처럼 프로젝트 이름을 넣는다. 프로젝트 이름은 소문자로 바꾸고 글자·숫자가 아닌 문자는 `-`로 바꾼다. 그 결과가 겹치는 프로젝트를 함께 동기화하면 중단한다.
-- Variable ID는 Figma 파일 안에서만 고유하므로 토큰에 파일 키를 함께 적고, 변환 중인 파일의 토큰만 연결한다.
+- Variable과 스타일 ID는 Figma 파일 안에서만 고유하므로 토큰에 파일 키를 함께 적고, 변환 중인 파일의 토큰만 연결한다.
 - 변환 결과가 원본과 같은 인스턴스는 같은 페이지든 다른 페이지든 만들지 않는다. 같은 원본을 똑같이 변경한 인스턴스가 여러 개면 파일에서 처음 나오는 것만 만든다. 그런 인스턴스만 있는 페이지는 폴더도 만들지 않는다.
 - 색·곡률·크기·글자만 바꾼 인스턴스는 놓인 페이지와 관계없이 원본 컴포넌트의 스토리에 표시한다. 그 인스턴스만 골라 변환하면 바뀌는 파일이 없으므로 원본이나 파일 전체를 변환한다.
 - 페이지의 원본 컴포넌트를 `index.ts`에 모으며, 패키지는 이를 `@sprout-woof/design-system/<프로젝트>/<페이지>`로 내보낸다.
