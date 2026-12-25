@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fetchFigmaNode, figmaToken } from './source/api.mjs';
 import { findTokens, projectDirectory, projectPrefix } from './source/projects.mjs';
-import { compareTokens, unboundColors, updateTokenSource } from './source/tokens.mjs';
+import { addStyleTokens, compareTokens, unboundColors, updateTokenSource } from './source/tokens.mjs';
 import { PROJECTS, updateProjects } from '../react-library/projects.mjs';
 import { convertPayload } from './convert.mjs';
 
@@ -17,12 +17,10 @@ export function assertConfig({ out, files }) {
   if (typeof out !== 'string' || !out) throw new Error('figma-sync.config.json: "out" is required');
   if (!Array.isArray(files) || !files.length) throw new Error('figma-sync.config.json: "files" must list at least one Figma file');
   const seen = new Set();
-  for (const { fileKey, project, tokensOnly, strict } of files) {
+  for (const { fileKey } of files) {
     if (!/^[A-Za-z0-9]+$/.test(fileKey ?? '')) throw new Error(`figma-sync.config.json: "${fileKey}" is not a Figma file key. Copy the part after figma.com/design/ in the file URL.`);
     if (seen.has(fileKey)) throw new Error(`figma-sync.config.json: file ${fileKey} is listed twice`);
     seen.add(fileKey);
-    if (project !== undefined && (typeof project !== 'string' || !project.trim())) throw new Error(`figma-sync.config.json: "project" of ${fileKey} must be a name`);
-    if (tokensOnly && strict?.length) throw new Error(`figma-sync.config.json: ${fileKey} has "tokensOnly", so it has no "strict" components`);
   }
 }
 
@@ -31,18 +29,18 @@ function assertUniqueProjects(sources) {
   const projects = new Map();
   for (const { metadata } of sources) {
     const name = metadata.folder_name;
-    if (!name) throw new Error(`Figma file "${metadata.name}" has no project; move it into a Figma project or set "project" in figma-sync.config.json`);
+    if (!name) throw new Error(`Figma file "${metadata.name}" has no project. Move it into a Figma project, and check that the account of the token can open that project`);
     const other = projects.get(projectPrefix(name));
     if (other && other !== name) throw new Error(`Figma projects "${other}" and "${name}" get the same CSS prefix "${projectPrefix(name)}". Rename one of them in Figma.`);
     projects.set(projectPrefix(name), name);
   }
 }
 
-async function syncFile({ root, out, fileKey, strict = [], tokensOnly = false, payload, metadata, projectFiles }) {
+async function syncFile({ root, out, fileKey, strict = [], payload, metadata, projectFiles }) {
   const { path, source, previousPath } = await findTokens(root, metadata.folder_name, projectFiles);
   const comparison = compareTokens(JSON.parse(source ?? '{}'), payload.document, fileKey, payload.styles);
-  const nextSource = source && updateTokenSource(source, comparison.changes);
-  const { nodes, failures, warnings, changes: breaking } = tokensOnly ? { nodes: [], failures: [], warnings: [], changes: [] } : await convertPayload({
+  const { source: nextSource, added, left: unregistered } = addStyleTokens(source && updateTokenSource(source, comparison.changes), comparison.unregistered, fileKey);
+  const { nodes, failures, warnings, changes: breaking } = await convertPayload({
     payload,
     metadata,
     figma: { fileKey },
@@ -61,15 +59,14 @@ async function syncFile({ root, out, fileKey, strict = [], tokensOnly = false, p
   }
   const colors = new Map(nodes.flatMap(unboundColors).map((item) => [item.node, item]));
   return {
-    ...comparison, nodes, failures, warnings, breaking, unbound: [...colors.values()], fileKey,
+    ...comparison, added, unregistered, nodes, failures, warnings, breaking, unbound: [...colors.values()], fileKey,
     projectName: metadata.folder_name, fileName: metadata.name,
     tokenFile: `design-data/${projectDirectory(metadata.folder_name)}/tokens.json`,
   };
 }
 
 /**
- * Update the tokens and every generated component of each source { fileKey, strict, tokensOnly, payload, metadata }.
- * With tokensOnly the components of that file are left out.
+ * Update the tokens and every generated component of each source { fileKey, strict, payload, metadata }.
  * others are registered files { fileKey, metadata } that this run leaves alone but must not clash with.
  */
 export async function syncFigma({ root, out, sources, others = [] }) {
@@ -88,7 +85,7 @@ export async function syncFigma({ root, out, sources, others = [] }) {
   return results;
 }
 
-function fileSummary({ projectName, fileName, fileKey, tokenFile, changes, unused, unregistered, nodes, unbound, failures, warnings, breaking }) {
+function fileSummary({ projectName, fileName, fileKey, tokenFile, changes, added, unused, unregistered, nodes, unbound, failures, warnings, breaking }) {
   return `## ${projectName} / ${fileName}
 
 ### 변환하지 못한 컴포넌트
@@ -109,13 +106,19 @@ ${list(warnings.map(({ component, node, message }) => `${component}${node === co
 
 ${list(changes.map(({ name, value, next }) => `\`${name}\`: \`${valueText(value)}\` → \`${valueText(next)}\``), '없음')}
 
+### 새 토큰
+
+이름은 Figma 스타일 이름에서 만들었다. 병합한 뒤에는 Figma에서 스타일 이름을 바꿔도 토큰 이름은 그대로 둔다.
+
+${list(added.map(({ name, style, value }) => `\`${name}\` (${style}): \`${valueText(value)}\``), '없음')}
+
 ### 원본 노드
 
 ${list(nodes.map(({ id, name, type }) => `[${name} \`${id}\`](${nodeUrl(fileKey, id)}) ${type}`), '없음')}
 
 ### 확인할 점
 
-**등록되지 않은 Variable·스타일** (토큰으로 옮기지 않음. \`${tokenFile}\`에 이름을 붙여 등록)
+**등록되지 않은 Variable·스타일** (토큰으로 옮기지 않음. \`${tokenFile}\`에 이름을 붙여 등록. 스타일은 이름이 이미 쓰이거나 값이 여러 개일 때만 나온다)
 
 ${list(unregistered.map(({ id, style, value, node }) => `${style ? `${style} ` : ''}\`${id}\` = \`${valueText(value)}\`: ${node}`), '없음')}
 
@@ -155,9 +158,6 @@ export function addFile(config, fileKey) {
   return next;
 }
 
-/** Figma gives no project for a file in drafts, or in a project that the token cannot see. */
-const withProject = (metadata, project) => ({ ...metadata, folder_name: metadata.folder_name || project });
-
 async function readFigma(fileKey, token, paths) {
   try {
     return await Promise.all(paths.map((path) => fetchFigmaNode(`https://api.figma.com/v1/files/${fileKey}${path}`, token)));
@@ -176,13 +176,13 @@ async function main() {
   const config = added ? addFile(registered, added) : registered;
   const token = figmaToken();
   const [sources, others] = await Promise.all([
-    Promise.all(config.files.filter(({ fileKey }) => !added || fileKey === added).map(async ({ fileKey, strict, tokensOnly, project }) => {
+    Promise.all(config.files.filter(({ fileKey }) => !added || fileKey === added).map(async ({ fileKey, strict }) => {
       const [payload, metadata] = await readFigma(fileKey, token, ['', '/meta']);
-      return { fileKey, strict, tokensOnly, payload, metadata: withProject(metadata.file, project) };
+      return { fileKey, strict, payload, metadata: metadata.file };
     })),
-    Promise.all(config.files.filter(({ fileKey }) => added && fileKey !== added).map(async ({ fileKey, project }) => {
+    Promise.all(config.files.filter(({ fileKey }) => added && fileKey !== added).map(async ({ fileKey }) => {
       const [metadata] = await readFigma(fileKey, token, ['/meta']);
-      return { fileKey, metadata: withProject(metadata.file, project) };
+      return { fileKey, metadata: metadata.file };
     })),
   ]);
   const results = await syncFigma({ root, out: config.out, sources, others });

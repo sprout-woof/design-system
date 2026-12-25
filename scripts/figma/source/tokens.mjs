@@ -161,13 +161,47 @@ export function compareTokens(tokens, root, fileKey, styles = {}) {
     if (!same(uses[0].value, token.value)) changes.push({ ...token, next: uses[0].value });
   }
   const known = new Set(linked.map((token) => token.id));
-  const unregistered = [...observed].filter(([id]) => !known.has(id)).map(([id, uses]) => ({ id, ...uses[0], ...(styles[id] ? { style: styles[id].name } : {}) }));
+  const unregistered = [...observed].filter(([id]) => !known.has(id)).map(([id, uses]) => ({ id, ...uses[0], ...(styles[id] ? { style: styles[id].name, mixed: uses.some((use) => !same(use.value, uses[0].value)) } : {}) }));
   return { changes, unused, unregistered };
 }
 
 /** A value as it is written on the token's line. */
-export const tokenValueText = (value) => typeof value === 'string' ? JSON.stringify(value)
-  : `{ ${Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${JSON.stringify(item)}`).join(', ')} }`;
+export const tokenValueText = (value) => value && typeof value === 'object' && !Array.isArray(value)
+  ? `{ ${Object.entries(value).map(([key, item]) => `${JSON.stringify(key)}: ${tokenValueText(item)}`).join(', ')} }`
+  : JSON.stringify(value);
+
+/** A token file with one token on each line, as updateTokenSource needs it. */
+function tokenFileText(tokens) {
+  const print = (entry, indent) => !entry || typeof entry !== 'object' || entry.$type ? tokenValueText(entry)
+    : `{\n${Object.entries(entry).map(([key, item]) => `${indent}  ${JSON.stringify(key)}: ${print(item, `${indent}  `)}`).join(',\n')}\n${indent}}`;
+  return `${print(tokens, '')}\n`;
+}
+
+/** Primary/500 becomes primary-500. */
+const styleTokenName = (style) => style.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+
+/**
+ * Add a token for every style in unregistered, named after the style. source is null when the project has no tokens yet.
+ * A style stays unregistered when its name is taken or when it has more than one value.
+ */
+export function addStyleTokens(source, unregistered, fileKey) {
+  const tokens = JSON.parse(source ?? '{}');
+  const added = [];
+  const left = [];
+  for (const item of unregistered) {
+    const name = item.style && !item.mixed ? styleTokenName(item.style) : '';
+    const group = Object.hasOwn(tokens, item.type) ? tokens[item.type] : {};
+    if (!name || Object.hasOwn(group, name) || added.some((other) => other.type === item.type && other.key === name)) left.push(item);
+    else added.push({ ...item, key: name, name: `${item.type}.${name}` });
+  }
+  if (!added.length) return { source, added, left };
+  added.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+  for (const { type, key, value, id } of added) {
+    tokens[type] ??= {};
+    tokens[type][key] = { $type: type, $value: value, $extensions: { figma: { fileKey, styleId: id } } };
+  }
+  return { source: tokenFileText(tokens), added, left };
+}
 
 /** Replace values in the token file's text so its formatting and order stay as written. */
 export function updateTokenSource(source, changes) {

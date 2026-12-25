@@ -37,7 +37,10 @@ export function hasNode(payload, id) {
   return Boolean(findById(payload.document ?? payload, id));
 }
 
-export function selectNodes(payload, id, name, staleId = false) {
+/** With allowNone a file without components gives an empty list instead of an error. */
+export function selectNodes(payload, id, name, staleId = false, allowNone = false) {
+  // A component of a library belongs to another file, so placing it here does not make it part of this project.
+  const find = (root) => findComponents(root).filter(({ type, componentId }) => type !== 'INSTANCE' || !payload.components?.[componentId]?.remote);
   const node = payload.nodes
     ? (id ? payload.nodes[id]?.document : Object.values(payload.nodes)[0]?.document)
     : payload.document ?? payload;
@@ -46,12 +49,12 @@ export function selectNodes(payload, id, name, staleId = false) {
   const candidates = selected && ROOT_NODE_TYPES.includes(selected.type) && !staleId
     ? [selected]
     : selected && !staleId
-    ? findComponents(selected)
+    ? find(selected)
     : ROOT_NODE_TYPES.includes(node?.type) && !staleId
     ? [node]
-    : findComponents(node);
+    : find(node);
   const matches = name ? candidates.filter((candidate) => candidate.name === name) : candidates;
-  if (!matches.length) throw new Error(`No matching component found${name ? ` for name ${name}` : ''}`);
+  if (!matches.length && !allowNone) throw new Error(`No matching component found${name ? ` for name ${name}` : ''}`);
   if (staleId && matches.length > 1 && !name) {
     throw new Error(`Node ${id} no longer exists. Found multiple components; pass --name:\n${matches.map((item) => `  ${item.id}  ${item.name}`).join('\n')}`);
   }

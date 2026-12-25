@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSync } from '../.storybook/figma-sync/server.ts';
 import { assertConfig, attention, syncFigma, syncSummary } from '../scripts/figma/sync.mjs';
-import { compareTokens, updateTokenSource } from '../scripts/figma/source/tokens.mjs';
+import { addStyleTokens, compareTokens, updateTokenSource } from '../scripts/figma/source/tokens.mjs';
 import publishFigmaSync from '../scripts/figma/publish-sync.mjs';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
@@ -252,14 +252,76 @@ test('only styles of the file itself are offered as new tokens', () => {
   assert.deepEqual(unregistered.filter(({ style }) => style).map(({ id, style }) => [id, style]), [['10:1', 'brand'], ['10:2', 'Label']]);
 });
 
-test('a file with tokensOnly updates tokens without writing components', async (t) => {
+/** Only swatches in plain frames, and a component of a library. */
+function sourceWithoutComponents() {
+  const source = styledSource({ color: '#112233' });
+  const [page] = source.payload.document.children;
+  const swatch = { ...primaryOf(page), type: 'FRAME' };
+  page.children = [swatch, { ...structuredClone(swatch), id: '80:1', name: 'token', type: 'INSTANCE', componentId: '80:9' }];
+  source.payload.components = { '80:9': { name: 'token', remote: true } };
+  return source;
+}
+
+test('a file without its own components only updates tokens', async (t) => {
   const { sync, file, exists } = await withTokens(t, { Sample: STYLE_TOKENS });
-  const [result] = await sync({ ...styledSource({ color: '#112233' }), tokensOnly: true });
+  const [result] = await sync(sourceWithoutComponents());
   assert.match(await file('design-data/Sample/tokens.json'), /#112233/);
   assert.equal(await exists('out'), false);
   assert.deepEqual([result.nodes, result.failures], [[], []]);
-  assert.throws(() => assertConfig({ out: 'out', files: [{ fileKey: 'abc', tokensOnly: true, strict: ['A'] }] }), /no "strict" components/);
-  assert.throws(() => assertConfig({ out: 'out', files: [{ fileKey: 'abc', project: ' ' }] }), /"project" of abc must be a name/);
+  // The first components need no other setting, also inside a plain frame.
+  const source = styledSource({ color: '#112233' });
+  const [page] = source.payload.document.children;
+  page.children = [{ ...page, id: '90:1', name: '정리용 배경', type: 'FRAME', fills: [], children: page.children }];
+  const [next] = await sync(source);
+  assert.deepEqual(next.failures, []);
+  assert.ok(await exists(`out/Sample/${FILE}/Sample/ButtonPrimary.tsx`));
+  assert.ok(await exists(`out/Sample/${FILE}/Sample/ButtonSecondary.tsx`));
+});
+
+test('removing every component in Figma removes the output and reports it', async (t) => {
+  const { sync, exists } = await withTokens(t, { Sample: STYLE_TOKENS });
+  await sync(styledSource());
+  const [result] = await sync(sourceWithoutComponents());
+  assert.ok(result.breaking.some(({ component }) => component === 'Button/Primary (2:5)'));
+  assert.equal(await exists('out/Sample'), false);
+});
+
+test('a file without components keeps the shared tokens.css of its project current', async (t) => {
+  const { sync, file } = await withTokens(t, { Sample: STYLE_TOKENS.replace(FILE, 'second') });
+  await sync(sourceOf(structuredClone(fixture.document), 'Sample', FILE, []), { ...sourceWithoutComponents(), fileKey: 'second' });
+  assert.match(await file('out/Sample/tokens.css'), /--sample__color-brand: #112233;/);
+});
+
+test('new styles of a project become tokens named after them', async (t) => {
+  const { sync, file } = await withTokens(t, {});
+  const source = styledSource();
+  source.payload.styles['10:1'].name = 'Primary/500';
+  const [first] = await sync(source);
+  assert.deepEqual(first.added.map(({ name }) => name), ['color.primary-500', 'typography.label']);
+  assert.ok(first.unregistered.every(({ style }) => !style));
+  const written = await file('design-data/Sample/tokens.json');
+  assert.equal(written, STYLE_TOKENS.replace('"brand"', '"primary-500"'));
+  assert.match(await file(`out/Sample/${FILE}/Sample/ButtonPrimary.css`), /var\(--sample__color-primary-500\)/);
+  assert.match(syncSummary([first], []), /### 새 토큰[^]*`color\.primary-500` \(Primary\/500\): `#2563EB`/);
+
+  // A registered name stays when the style is renamed in Figma.
+  source.payload.styles['10:1'].name = 'Brand/Main';
+  const [again] = await sync(source);
+  assert.deepEqual([again.added, again.changes], [[], []]);
+  assert.equal(await file('design-data/Sample/tokens.json'), written);
+});
+
+test('adding a style keeps the other lines, and an unclear style is only reported', async () => {
+  const style = (id, name, extra = {}) => ({ id, style: name, type: 'color', value: '#112233', node: 'x (1:1)', ...extra });
+  const { source, added, left } = addStyleTokens(tokenSource, [style('1:1', 'Primary'), style('1:2', 'New/Red'), style('1:3', 'new red'), style('1:4', 'Mode', { mixed: true }), style('1:5', '//'), { ...style('VariableID:1:6'), style: undefined }], FILE);
+  assert.deepEqual(added.map(({ name }) => name), ['color.new-red']);
+  assert.deepEqual(left.map(({ id }) => id), ['1:1', '1:3', '1:4', '1:5', 'VariableID:1:6']);
+  assert.deepEqual(tokenSource.split('\n').filter((line) => !source.includes(line.replace(/,$/, ''))), []);
+  for (const project of ['test', '풀멍']) {
+    const text = await read(`../design-data/${project}/tokens.json`);
+    const lines = new Set(addStyleTokens(text, [style('1:2', 'Zz/New')], FILE).source.split('\n').map((line) => line.replace(/,$/, '')));
+    assert.deepEqual(text.split('\n').filter((line) => !lines.has(line.replace(/,$/, ''))), []);
+  }
 });
 
 const RUN = 'https://github.com/sprout-woof/design-system/actions/runs/42';
