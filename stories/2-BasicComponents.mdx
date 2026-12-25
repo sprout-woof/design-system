@@ -51,16 +51,22 @@ import * as Details from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/D
 
 <Layers items={[{ depth: 0, name: 'TextInput/Default', kind: 'component' }, { depth: 1, name: 'Label', kind: 'text', note: '이름' }, { depth: 1, name: 'Field', kind: 'frame' }, { depth: 2, name: 'Placeholder', kind: 'text', note: '이름을 입력하세요' }]} />
 
-**너비를 늘리려면** `Field`의 너비를 **Fill container**로 둡니다. Fixed로 두면 입력창을 넓혀도 입력칸은 그대로입니다. 점선이 입력창의 전체 너비입니다.
+### 입력창의 너비 늘리기
+
+`Field`의 너비를 **Fill container**로 둡니다. Fixed로 두면 입력창을 넓혀도 입력칸은 그대로입니다. 점선이 입력창의 전체 너비입니다.
 
 <Row>
   <Figure caption="Field가 Fixed: 입력칸이 늘어나지 않음" tone="bad"><TextInputDefault style={{ width: 360, alignItems: 'flex-start', outline: '1px dashed #64748b', outlineOffset: 6 }} /></Figure>
   <Figure caption="Field가 Fill: 너비에 맞춰 늘어남" tone="good"><TextInputDefault style={{ width: 360, alignItems: 'flex-start', outline: '1px dashed #64748b', outlineOffset: 6 }} fieldStyle={{ width: '100%' }} /></Figure>
 </Row>
 
-**라벨을 숨기려면** `Label` 레이어를 지우지 말고 눈 아이콘으로 숨깁니다. 지우면 변환되지 않습니다. 숨긴 글자는 시각장애인용 화면 낭독기가 읽습니다.
+### 라벨 숨기기
 
-**라벨의 위치**는 Figma의 정렬을 따릅니다. 이 샘플은 가운데 정렬입니다.
+`Label` 레이어를 지우지 말고 눈 아이콘으로 숨깁니다. 지우면 변환되지 않습니다. 숨긴 글자는 시각장애인용 화면 낭독기가 읽습니다.
+
+### 라벨의 위치
+
+Figma의 정렬을 따릅니다. 이 샘플은 가운데 정렬입니다.
 
 ## 체크박스와 라디오
 

@@ -22,8 +22,9 @@ function Guide() {
       <Markdown>## Figma에서 만드는 법</Markdown>
       <Layers items={guide.layers} />
       <Markdown>{guide.designer.join('\n')}</Markdown>
+      <Markdown>## 개발자용</Markdown>
       <details className="guide-developer">
-        <summary>개발자용: 코드에서 쓰는 법</summary>
+        <summary>코드에서 쓰는 법 펼치기</summary>
         <Markdown>{guide.developer.join('\n')}</Markdown>
       </details>
     </>
@@ -36,6 +37,8 @@ const preview: Preview = {
   parameters: {
     controls: { expanded: true },
     docs: {
+      // The menu next to a page, to go straight to one part.
+      toc: { title: '이 페이지에서', headingSelector: 'h2, h3:not(.guide-developer *)' },
       page: () => (
         <>
           <Name />
