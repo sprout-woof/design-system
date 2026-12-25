@@ -6,7 +6,7 @@ export function tokenIssues(node, variables) {
     for (const fill of current.fills ?? []) {
       if (fill.type !== 'SOLID' || fill.visible === false) continue;
       if (!variables.has(fill.boundVariables?.color?.id)) {
-        issues.push(`${current.name} (${current.id}): fill color must use a registered Figma Variable`);
+        issues.push(`${current.name} (${current.id}): fill color must use a registered Figma Variable or style`);
       }
     }
     if (current.cornerRadius > 0) {

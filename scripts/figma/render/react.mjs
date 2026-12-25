@@ -14,7 +14,7 @@ function cssName(name) {
 }
 
 // Text styles that a label inherits when they are set on its button.
-const INHERITED = /^(?:color|font-[a-z]+|line-height|letter-spacing|text-transform|white-space):/;
+const INHERITED = /^(?:color|font(?:-[a-z]+)?|line-height|letter-spacing|text-transform|white-space):/;
 // Names that a text layer cannot use as a prop, because React, HTML, or the generated code already uses them.
 const RESERVED = new Set(['key', 'ref', 'open', 'close', 'duration', 'placement', 'paused', 'latest', 'root', 'titleId', 'pressOutside', ...ICON_LABELS, 'children', 'className', 'style', 'id', 'props', 'visibility', 'setVisibility', 'current', 'event',
   'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete', 'do', 'else', 'enum', 'export', 'extends', 'false', 'finally', 'for', 'function', 'if', 'import', 'in', 'instanceof', 'new', 'null', 'return', 'super', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'var', 'void', 'while', 'with', 'yield', 'let', 'static', 'await', 'implements', 'interface', 'package', 'private', 'protected', 'public', 'undefined', 'arguments', 'eval']);
