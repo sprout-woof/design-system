@@ -6,7 +6,7 @@ import { withProject } from '../../../theme';
 const meta = {
   title: "test/React/Calendar",
   decorators: [withProject("test", 'Calendar')],
-  parameters: { reactProject: "test" },
+  parameters: { reactProject: "test", docs: { description: { component: 'shadcn/ui: https://ui.shadcn.com/docs/components/radix/calendar' } } },
 } satisfies Meta;
 export default meta;
 

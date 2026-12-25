@@ -2,32 +2,32 @@ import React, { useEffect, useState } from 'react';
 import { Button, Form, Link, Modal } from 'storybook/internal/components';
 import { useChannel } from 'storybook/manager-api';
 import { ADD, LIST, PUBLISH, STATE, type LibraryState } from './constants';
-import { setDialogOpen, useDialogOpen } from './dialog';
+import { openDialog, useDialogProject } from './dialog';
 import { Preview } from './Preview';
 
 export function AddComponents() {
-  const open = useDialogOpen();
+  const project = useDialogProject();
   const [filter, setFilter] = useState('');
   const [viewed, setViewed] = useState<string | null>(null);
   const [state, setState] = useState<LibraryState>({ status: 'loading', components: [] });
   const emit = useChannel({ [STATE]: setState });
   useEffect(() => {
-    if (!open) return;
+    if (!project) return;
     setFilter('');
     setViewed(null);
-    emit(LIST);
-  }, [open]);
+    emit(LIST, project);
+  }, [project]);
   const busy = ['loading', 'adding', 'saving', 'publishing'].includes(state.status);
   const shown = state.components.filter(({ name }) => name.includes(filter.trim().toLowerCase().replace(/\s+/g, '-')));
   // Something is always on view: what was pressed, or else the first in the list.
   const current = shown.find(({ name }) => name === viewed) ?? shown[0];
 
   return (
-    <Modal ariaLabel="React 컴포넌트 추가" width={960} open={open} onOpenChange={setDialogOpen}>
+    <Modal ariaLabel="React 컴포넌트 추가" width={960} open={project !== null} onOpenChange={(open) => { if (!open) openDialog(null); }}>
       <Modal.Content>
         <Modal.Header>
-          <Modal.Title>React 컴포넌트 추가</Modal.Title>
-          <Modal.Description>shadcn/ui 컴포넌트를 미리 보고, 필요한 것을 추가하세요.</Modal.Description>
+          <Modal.Title>{project}에 React 컴포넌트 추가</Modal.Title>
+          <Modal.Description>shadcn/ui 컴포넌트를 미리 보고, 필요한 것을 추가하세요. 이 프로젝트에만 추가됩니다.</Modal.Description>
         </Modal.Header>
         <div style={{ display: 'grid', gridTemplateColumns: '200px 1fr', gap: 16, height: 'min(480px, 60vh)' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0 }}>
@@ -44,7 +44,7 @@ export function AddComponents() {
             </ul>
           </div>
           {current
-            ? <Preview component={current} adding={state.status === 'adding'} disabled={busy} onAdd={() => { setViewed(current.name); emit(ADD, [current.name]); }} />
+            ? <Preview component={current} adding={state.status === 'adding'} disabled={busy} onAdd={() => { setViewed(current.name); emit(ADD, { project, names: [current.name] }); }} />
             : <p>{state.status === 'loading' ? '목록을 불러오는 중…' : state.components.length ? '찾는 이름의 컴포넌트가 없습니다.' : null}</p>}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

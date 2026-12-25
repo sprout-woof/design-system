@@ -20,7 +20,10 @@ const withProjectTag: NonNullable<StorybookConfig['experimental_indexers']> = as
 
 const config: StorybookConfig = {
   framework: '@storybook/react-vite',
-  stories: ['../stories/**/*.stories.tsx', '../stories/**/*.mdx', '../examples/**/*.stories.tsx',
+  stories: ['../stories/**/*.stories.tsx', '../stories/**/*.mdx', 
+    '../examples/figma/**/*.stories.tsx', '../examples/tokens/*.stories.tsx',
+    // The stories next to projects/ are the originals that these show.
+    '../examples/react/projects/**/*.stories.tsx',
     // Only for tests: every named behavior, made by pnpm examples and hidden from the sidebar.
     '../generated/examples/**/*.stories.tsx'],
   addons: ['@storybook/addon-docs', '@storybook/addon-vitest'],

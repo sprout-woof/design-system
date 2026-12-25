@@ -34,6 +34,7 @@ async function workspace(t) {
   const root = await mkdtemp(join(tmpdir(), 'react-library-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, 'examples/react/ui'), { recursive: true });
+  await mkdir(join(root, 'design-data/shop'), { recursive: true });
   await writeFile(join(root, 'package.json'), JSON.stringify({ devDependencies: { cn: '1', '@storybook/react-vite': '1' } }));
   await writeFile(join(root, 'examples/react/library.json'), JSON.stringify({ components: [] }));
   const installed = [];
@@ -42,38 +43,63 @@ async function workspace(t) {
 
 test('adds a component with what it uses, its example and only the missing packages', async (t) => {
   const { options, installed, file } = await workspace(t);
-  assert.deepEqual(await addComponents(['dialog'], options), ['dialog']);
+  assert.deepEqual(await addComponents('shop', ['dialog'], options), ['dialog']);
   assert.deepEqual(installed, ['radix-ui@^1']);
   assert.match(await file('ui/dialog.tsx'), /from "\.\.\/ui\/button"/);
   assert.match(await file('ui/button.tsx'), /from "cn"/);
   assert.match(await file('demos/dialog.tsx'), /from "\.\.\/ui\/dialog"/);
   assert.match(await file('Dialog.stories.tsx'), /title: 'React\/Dialog'/);
-  assert.deepEqual(JSON.parse(await file('library.json')).components, ['dialog']);
-  assert.deepEqual((await listComponents(options)).filter(({ added }) => added).map(({ name }) => name), ['dialog']);
-  assert.deepEqual(await addComponents(['dialog'], options), []);
+  assert.deepEqual(JSON.parse(await file('library.json')), { components: ['dialog'], defaults: [], projects: { shop: ['dialog'] } });
+  assert.deepEqual((await listComponents('shop', options)).filter(({ added }) => added).map(({ name }) => name), ['dialog']);
+  assert.deepEqual(await addComponents('shop', ['dialog'], options), []);
 });
 
 test('keeps files that were edited and wraps an example in its provider', async (t) => {
   const { root, options, file } = await workspace(t);
   await writeFile(join(root, 'examples/react/ui/tooltip.tsx'), 'edited');
-  await addComponents(['tooltip'], options);
+  await addComponents('shop', ['tooltip'], options);
   assert.equal(await file('ui/tooltip.tsx'), 'edited');
   assert.match(await file('Tooltip.stories.tsx'), /<TooltipProvider><Demo \/><\/TooltipProvider>/);
 });
 
+test('each project has its own components, and they share one copy of the code', async (t) => {
+  const { root, options, installed, file } = await workspace(t);
+  await mkdir(join(root, 'examples/figma/blog'), { recursive: true });
+  await addComponents('shop', ['dialog'], options);
+  await assert.rejects(file('projects/blog/Dialog/Dialog.stories.tsx'), /ENOENT/);
+  await assert.rejects(addInstance('blog', 'Dialog', 'x', { root }), /없는 컴포넌트/);
+
+  // The code is already here, so nothing is copied or installed again.
+  await writeFile(join(root, 'examples/react/ui/dialog.tsx'), 'edited');
+  assert.deepEqual(await addComponents('blog', ['dialog', 'tooltip'], options), ['dialog', 'tooltip']);
+  assert.equal(await file('ui/dialog.tsx'), 'edited');
+  assert.deepEqual(installed, ['radix-ui@^1']);
+  assert.match(await file('projects/blog/Dialog/Dialog.stories.tsx'), /title: "blog\/React\/Dialog"/);
+  assert.deepEqual(JSON.parse(await file('library.json')).projects, { blog: ['dialog', 'tooltip'], shop: ['dialog'] });
+
+  // A new project starts with the defaults only, not with what other projects added.
+  await writeFile(join(root, 'examples/react/library.json'), JSON.stringify({ ...JSON.parse(await file('library.json')), defaults: ['dialog'] }));
+  await mkdir(join(root, 'design-data/new'));
+  await updateProjects(root);
+  assert.deepEqual(JSON.parse(await file('library.json')).projects.new, ['dialog']);
+  assert.match(await file('projects/new/Dialog/Dialog.stories.tsx'), /new\/React\/Dialog/);
+  await assert.rejects(file('projects/new/Tooltip/Tooltip.stories.tsx'), /ENOENT/);
+  await assert.rejects(addComponents('gone', ['dialog'], options), /없는 프로젝트/);
+});
+
 test('writes and installs nothing when a component cannot be used', async (t) => {
   const { options, installed, file } = await workspace(t);
-  await assert.rejects(addComponents(['../x'], options), /추가할 수 없습니다/);
-  await assert.rejects(addComponents(['chart'], options), /추가할 수 없습니다/);
-  await assert.rejects(addComponents(['link'], options), /"next"/);
-  await assert.rejects(addComponents(['odd'], options), /올바른 패키지 이름/);
+  await assert.rejects(addComponents('shop', ['../x'], options), /추가할 수 없습니다/);
+  await assert.rejects(addComponents('shop', ['chart'], options), /추가할 수 없습니다/);
+  await assert.rejects(addComponents('shop', ['link'], options), /"next"/);
+  await assert.rejects(addComponents('shop', ['odd'], options), /올바른 패키지 이름/);
   assert.deepEqual(installed, []);
   await assert.rejects(file('ui/link.tsx'), /ENOENT/);
 });
 
 test('every component links to its docs, and to an example when the site has one', async (t) => {
   const { options } = await workspace(t);
-  const list = await listComponents({ ...options, read: async () => [{ name: 'dialog' }, { name: 'sidebar' }] });
+  const list = await listComponents('shop', { ...options, read: async () => [{ name: 'dialog' }, { name: 'sidebar' }] });
   assert.deepEqual(list.map(({ docs, preview }) => [docs, preview]), [
     ['https://ui.shadcn.com/docs/components/radix/dialog', 'https://ui.shadcn.com/view/new-york-v4/dialog-demo'],
     ['https://ui.shadcn.com/docs/components/radix/sidebar', null],
@@ -89,7 +115,7 @@ test('a project stores only what it changes', async (t) => {
   await writeFile(join(root, 'design-data/shop/tokens.json'), JSON.stringify({ color: { primary: { $value: '#2563EB' } } }));
 
   // A new project shows the original look, so it stores none.
-  await addComponents(['dialog'], options);
+  await addComponents('shop', ['dialog'], options);
   assert.match(await file('projects/shop/Dialog/Dialog.stories.tsx'), /title: "shop／kr\/React\/Dialog"[^]*withProject\("shop", 'Dialog'\)[^]*Original: StoryObj = \{ render: Example\.render, play: Example\.play \}/);
   await updateProjects(root);
   await assert.rejects(file('projects/shop/theme.json'), /ENOENT/);
@@ -131,7 +157,7 @@ test('an instance stores only what differs from its component', async (t) => {
   const { root, options, file } = await workspace(t);
   await writeFile(join(root, 'examples/react/theme.css'), ':root {\n  --primary: black;\n}\n');
   await mkdir(join(root, 'examples/figma/shop'), { recursive: true });
-  await addComponents(['dialog'], options);
+  await addComponents('shop', ['dialog'], options);
   const stories = () => file('projects/shop/Dialog/Dialog.stories.tsx');
 
   assert.equal(await addInstance('shop', 'Dialog', '  삭제  확인 ', { root }), 'instance-1');
@@ -223,7 +249,7 @@ test('changes made on the published site reach the files through an issue', asyn
   const { root, options, file } = await workspace(t);
   await writeFile(join(root, 'examples/react/theme.css'), ':root {\n  --primary: black;\n  --border: gray;\n}\n');
   await mkdir(join(root, 'examples/figma/shop'), { recursive: true });
-  await addComponents(['dialog'], options);
+  await addComponents('shop', ['dialog'], options);
   await addInstance('shop', 'Dialog', 'old', { root });
   await addInstance('shop', 'Dialog', 'gone', { root });
   await saveOverrides('shop', { theme: { primary: '#111111' }, components: { Dialog: { 'dialog-title': { text: '#222222', size: '20px' } } } }, { root });

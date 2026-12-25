@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { mergePatch } from './changes.mjs';
-import { LIBRARY, readLibrary, ROOT } from './files.mjs';
+import { LIBRARY, readLibrary, ROOT, writeLibrary } from './files.mjs';
 import { cleanName, cleanParts, cleanTheme, originalColors, tokenColors } from './overrides.mjs';
 import { pascal, projectStory } from './story.mjs';
 
@@ -12,6 +12,12 @@ const folders = async (path) => (await readdir(path, { withFileTypes: true }).ca
   if (error.code === 'ENOENT') return [];
   throw error;
 })).filter((item) => item.isDirectory()).map(({ name }) => name).sort();
+
+/** Every project, by folder name. One with only tokens has no Figma components yet. */
+export async function projectFolders(root) {
+  const found = await Promise.all(['design-data', FIGMA].map((path) => folders(resolve(root, path))));
+  return [...new Set(found.flat().map((name) => name.normalize('NFC')))].sort();
+}
 
 /** The name of a Figma project as it is in the sidebar. Its folder name may differ. */
 export async function projectName(root, directory) {
@@ -39,8 +45,8 @@ async function readInstances(root, project, component) {
 }
 
 async function writeStories(root, directory) {
-  const [{ components }, name] = await Promise.all([readLibrary(root), projectName(root, directory)]);
-  for (const component of components) {
+  const [{ projects }, name] = await Promise.all([readLibrary(root), projectName(root, directory)]);
+  for (const component of projects[directory] ?? []) {
     const folder = resolve(root, PROJECTS, directory, pascal(component));
     const path = resolve(folder, `${pascal(component)}.stories.tsx`);
     const text = projectStory(directory, name, component, await readInstances(root, directory, pascal(component)));
@@ -51,15 +57,24 @@ async function writeStories(root, directory) {
   }
 }
 
+const projectComponents = async (root, project) => ((await readLibrary(root)).projects[project] ?? []).map(pascal);
+
 async function checkPlace(root, project, components) {
-  if (!(await folders(resolve(root, FIGMA))).includes(project)) throw new Error(`"${project}"은(는) 없는 프로젝트입니다.`);
-  const known = (await readLibrary(root)).components.map(pascal);
+  if (!(await projectFolders(root)).includes(project)) throw new Error(`"${project}"은(는) 없는 프로젝트입니다.`);
+  const known = await projectComponents(root, project);
   for (const component of components) if (!known.includes(component)) throw new Error(`"${component}"은(는) 없는 컴포넌트입니다.`);
 }
 
-/** Show the current components in every Figma project. A new project starts with the original look. */
+/** Write the stories of every project. A new project starts with the default components in their original look. */
 export async function updateProjects(root) {
-  for (const directory of await folders(resolve(root, FIGMA))) await writeStories(root, directory);
+  const directories = await projectFolders(root);
+  const library = await readLibrary(root);
+  const added = directories.filter((directory) => !Object.hasOwn(library.projects, directory));
+  if (added.length) {
+    const projects = { ...library.projects, ...Object.fromEntries(added.map((directory) => [directory, library.defaults])) };
+    await writeLibrary(root, { ...library, projects: Object.fromEntries(Object.entries(projects).sort(([a], [b]) => a < b ? -1 : 1)) });
+  }
+  for (const directory of directories) await writeStories(root, directory);
 }
 
 /** Store what a project changes, and nothing else. A component or instance that is not named stays as it is. */
@@ -123,7 +138,7 @@ const readJson = async (path) => JSON.parse(await readFile(path, 'utf8').catch((
 export async function applyChanges(project, patch, { root = ROOT } = {}) {
   await checkPlace(root, project, []);
   const current = { theme: await readJson(resolve(root, PROJECTS, project, 'theme.json')), components: {} };
-  for (const component of (await readLibrary(root)).components.map(pascal)) {
+  for (const component of await projectComponents(root, project)) {
     current.components[component] = await readJson(resolve(root, PROJECTS, project, component, 'overrides.json'));
     for (const { id, parts } of await readInstances(root, project, component)) current.components[`${component}/${id}`] = parts;
   }

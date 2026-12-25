@@ -6,7 +6,7 @@ import { withProject } from '../../../theme';
 const meta = {
   title: "test/React/Sonner",
   decorators: [withProject("test", 'Sonner')],
-  parameters: { reactProject: "test" },
+  parameters: { reactProject: "test", docs: { description: { component: 'shadcn/ui: https://ui.shadcn.com/docs/components/radix/sonner' } } },
 } satisfies Meta;
 export default meta;
 

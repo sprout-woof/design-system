@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { fetchFigmaNode, figmaToken } from './source/api.mjs';
 import { findTokens, projectDirectory, projectPrefix } from './source/projects.mjs';
 import { addStyleTokens, compareTokens, unboundColors, updateTokenSource } from './source/tokens.mjs';
+import { LIBRARY } from '../react-library/files.mjs';
 import { PROJECTS, updateProjects } from '../react-library/projects.mjs';
 import { convertPayload } from './convert.mjs';
 import { TOKEN_STORIES, updateTokenStories } from './output/token-stories.mjs';
@@ -199,7 +200,7 @@ async function main() {
   // A project that was just added gets the React components too.
   await updateProjects(root);
   await updateTokenStories(root);
-  const paths = ['design-data', 'figma-sync.config.json', config.out, PROJECTS, TOKEN_STORIES];
+  const paths = ['design-data', 'figma-sync.config.json', config.out, `${LIBRARY}/library.json`, PROJECTS, TOKEN_STORIES];
   const files = execFileSync('git', ['-c', 'core.quotePath=false', 'status', '--porcelain', '--untracked-files=all', '--no-renames', '--', ...paths], { cwd: root, encoding: 'utf8' })
     .split('\n').filter(Boolean).map((line) => line.slice(3));
   const summary = syncSummary(results, files);

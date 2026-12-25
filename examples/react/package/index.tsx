@@ -25,9 +25,9 @@ export interface ReactDesign {
 const pascal = (name: string) => name.replace(/(?:^|-)([a-z0-9])/g, (_, letter: string) => letter.toUpperCase());
 
 /** Every component as each project designed it, and its instances. */
-export const reactCatalog: ReactDesign[] = Object.keys(tokens).sort().flatMap((project) => library.components.flatMap((component) => {
-  const { components = {}, instances = {} } = saved[project] ?? {};
-  const design = (key: string, instance: string | null, name: string): ReactDesign => ({ project, component, instance, name, overrides: mergedParts(components, key) });
+export const reactCatalog: ReactDesign[] = Object.entries(library.projects).flatMap(([project, components]) => components.flatMap((component) => {
+  const { components: parts = {}, instances = {} } = saved[project] ?? {};
+  const design = (key: string, instance: string | null, name: string): ReactDesign => ({ project, component, instance, name, overrides: mergedParts(parts, key) });
   return [
     design(pascal(component), null, 'Original'),
     ...Object.entries(instances).filter(([key]) => key.startsWith(`${pascal(component)}/`)).map(([key, name]) => design(key, key.split('/')[1], name)),

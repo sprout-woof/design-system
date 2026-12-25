@@ -12,7 +12,7 @@ const OPENED = ['alert-dialog', 'dialog', 'drawer', 'sheet', 'sonner'];
 
 export const pascal = (name) => name.replace(/(?:^|-)([a-z0-9])/g, (_, letter) => letter.toUpperCase());
 
-/** The story of a component. used: names of every component its example needs. */
+/** The original of a component, which only the stories of the projects show. used: names of every component its example needs. */
 export function story(name, used) {
   const providers = Object.keys(PROVIDERS).filter((provider) => used.has(provider));
   const element = providers.reduce((inner, provider) => PROVIDERS[provider].wrap(inner), '<Demo />');
@@ -23,7 +23,6 @@ ${providers.map((provider) => `import { ${PROVIDERS[provider].name} } from './ui
 const meta = {
   title: 'React/${pascal(name)}',
   decorators: [withTheme],
-  parameters: { docs: { description: { component: 'shadcn/ui: ${docsUrl(name)}' } } },
 } satisfies Meta;
 export default meta;
 
@@ -43,7 +42,7 @@ import { withProject } from '../../../theme';
 const meta = {
   title: ${JSON.stringify(`${project.replaceAll('/', '／').trim()}/React/${component}`)},
   decorators: [withProject(${JSON.stringify(directory)}, '${component}')],
-  parameters: { reactProject: ${JSON.stringify(directory)} },
+  parameters: { reactProject: ${JSON.stringify(directory)}, docs: { description: { component: 'shadcn/ui: ${docsUrl(name)}' } } },
 } satisfies Meta;
 export default meta;
 

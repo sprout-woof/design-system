@@ -5,7 +5,6 @@ import { withTheme } from './theme';
 const meta = {
   title: 'React/Calendar',
   decorators: [withTheme],
-  parameters: { docs: { description: { component: 'shadcn/ui: https://ui.shadcn.com/docs/components/radix/calendar' } } },
 } satisfies Meta;
 export default meta;
 

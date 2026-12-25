@@ -6,7 +6,7 @@ import { withProject } from '../../../theme';
 const meta = {
   title: "test/React/Tooltip",
   decorators: [withProject("test", 'Tooltip')],
-  parameters: { reactProject: "test" },
+  parameters: { reactProject: "test", docs: { description: { component: 'shadcn/ui: https://ui.shadcn.com/docs/components/radix/tooltip' } } },
 } satisfies Meta;
 export default meta;
 

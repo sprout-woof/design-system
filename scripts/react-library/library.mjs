@@ -3,16 +3,22 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { LIBRARY, readLibrary, ROOT, writeLibrary } from './files.mjs';
-import { updateProjects } from './projects.mjs';
+import { projectFolders, updateProjects } from './projects.mjs';
 import { docsUrl, localImports, previewUrl, readRegistry, STYLE, UNAVAILABLE } from './registry.mjs';
 import { pascal, story } from './story.mjs';
 
 const run = promisify(execFile);
-/** Every component that can be added, whether it already is, and where to see it. */
-export async function listComponents({ root = ROOT, read = readRegistry } = {}) {
-  const [index, { components }] = await Promise.all([read('index'), readLibrary(root)]);
+async function checkProject(root, project) {
+  const projects = await projectFolders(root);
+  if (!projects.includes(project)) throw new Error(`"${project ?? ''}"은(는) 없는 프로젝트입니다. 프로젝트: ${projects.join(', ')}`);
+}
+
+/** Every component that can be added, whether the project already has it, and where to see it. */
+export async function listComponents(project, { root = ROOT, read = readRegistry } = {}) {
+  await checkProject(root, project);
+  const [index, { projects }] = await Promise.all([read('index'), readLibrary(root)]);
   return index.map(({ name }) => name).filter((name) => /^[a-z0-9-]+$/.test(name) && !UNAVAILABLE.has(name))
-    .map((name) => ({ name, added: components.includes(name), docs: docsUrl(name), preview: previewUrl(name) }));
+    .map((name) => ({ name, added: (projects[project] ?? []).includes(name), docs: docsUrl(name), preview: previewUrl(name) }));
 }
 
 function packages(source) {
@@ -23,15 +29,18 @@ function packages(source) {
 const installPackages = (root) => (specs) => run('pnpm', ['add', ...specs], { cwd: root });
 
 /**
- * Copy components, what they use, and their examples into examples/react, and install the npm packages they import.
- * Files that already exist stay as they are, because they may have been edited.
+ * Show components in a project. Those that no project had yet are first copied into examples/react with what they use and their examples,
+ * and the npm packages they import are installed. Files that already exist stay as they are, because they may have been edited.
  */
-export async function addComponents(names, { root = ROOT, read = readRegistry, install = installPackages(root) } = {}) {
+export async function addComponents(project, names, { root = ROOT, read = readRegistry, install = installPackages(root) } = {}) {
+  const available = new Set((await listComponents(project, { root, read })).map(({ name }) => name));
+  // Gives a project that is not in the list yet its first components.
+  await updateProjects(root);
   const library = await readLibrary(root);
-  const available = new Set((await listComponents({ root, read })).map(({ name }) => name));
-  const wanted = [...new Set(names)].filter((name) => !library.components.includes(name));
-  for (const name of wanted) if (!available.has(name)) throw new Error(`shadcn/ui에서 "${name}"을(를) 추가할 수 없습니다.`);
-  if (!wanted.length) return [];
+  const added = [...new Set(names)].filter((name) => !library.projects[project].includes(name));
+  const wanted = added.filter((name) => !library.components.includes(name));
+  for (const name of added) if (!available.has(name)) throw new Error(`shadcn/ui에서 "${name}"을(를) 추가할 수 없습니다.`);
+  if (!added.length) return [];
 
   const files = new Map();
   const versions = new Map();
@@ -86,7 +95,8 @@ export async function addComponents(names, { root = ROOT, read = readRegistry, i
     await writeFile(path, source, { flag: 'wx' }).catch((error) => { if (error.code !== 'EEXIST') throw error; });
   }
   library.components = [...library.components, ...wanted].sort();
+  library.projects[project] = [...library.projects[project], ...added].sort();
   await writeLibrary(root, library);
   await updateProjects(root);
-  return wanted;
+  return added;
 }
