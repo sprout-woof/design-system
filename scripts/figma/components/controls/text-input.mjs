@@ -41,6 +41,17 @@ export default {
   events: ['onChange'],
   texts: { label: ['Label'], placeholder: ['Field', 'Placeholder'] },
   drawn: true,
+  docs: {
+    summary: '한 줄 글자를 입력하는 칸입니다.',
+    accepts: '`<input>`의 모든 속성. 예: `value`, `disabled`, `name`, `type="email"`',
+    notes: [
+      '레이어는 `Label`과 `Field`, `Field` 안의 `Placeholder`만 둡니다. 하나라도 없거나 다른 레이어가 있으면 변환하지 않습니다.',
+      '색, 테두리, 모서리, 여백, 글꼴은 Figma에서 읽습니다. 입력한 글자는 `Label`의 색을 씁니다.',
+      '바깥 너비에 맞춰 늘어나게 하려면 `Field`의 너비를 Fill로 둡니다.',
+      '라벨을 보이지 않게 하려면 `Label` 레이어를 숨깁니다. 화면 낭독기는 계속 읽으므로 글자는 알맞게 적어 둡니다.',
+      '코드에서 라벨은 `labelStyle`, 입력칸은 `fieldStyle`로 모양을 바꿉니다.',
+    ],
+  },
   convert(node, variables) {
     children(node, ['Label', 'Field']);
     const field = one(node, 'Field');

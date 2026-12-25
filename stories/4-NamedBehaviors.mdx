@@ -1,0 +1,48 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Guides/이름으로 동작하는 컴포넌트" />
+
+# 이름으로 동작하는 컴포넌트
+
+알림이나 대화상자는 Figma에서 모양만 그리면 됩니다. 이름의 첫 구간을 보고 열기, 닫기 같은 동작을 붙입니다. 프로토타입 연결은 필요 없습니다.
+
+| 이름 | 꼭 있어야 하는 레이어 | 넣으면 동작하는 레이어 | 동작 |
+| --- | --- | --- | --- |
+| `Snackbar/…` | 글자 `Message` | `Close`, `Action` | 화면 아래에 나타났다가 4초 뒤 사라짐 |
+| `Banner/…` | `Close` | `Action` | 닫기를 누를 때까지 보임 |
+| `Dialog/…` | 글자 `Title` | `Close`, `Cancel`, `Confirm` | 뒤 화면을 막고 나타남 |
+| `Tooltip/…` | 글자 `Text` | 없음 | 마우스를 올리거나 키보드로 이동하면 나타남 |
+| `Calendar/…` | `Previous`, 글자 `Title`, `Next`, `Weekdays`, `Days` | `DaySelected`, `DayToday`, `DayOutside`, `DayDisabled` | 날짜 하나를 고름 |
+
+레이어 이름은 표와 똑같이 적습니다. 뒤 구간은 `Snackbar/Error`처럼 자유롭게 붙입니다.
+
+이 컴포넌트들은 아직 Figma 샘플이 없어 미리보기가 없습니다. Figma에 만들어 동기화하면 다른 샘플처럼 미리보기와 사용법이 생깁니다.
+
+## 따라 하기: 삭제 확인 대화상자
+
+```text
+Dialog/Delete
+├─ Title (글자, "삭제할까요?")
+├─ Body (글자, "되돌릴 수 없습니다.")
+└─ Actions (프레임)
+   ├─ Cancel (Button/Secondary의 인스턴스)
+   └─ Confirm (Button/Primary의 인스턴스)
+```
+
+버튼 인스턴스의 **레이어 이름**을 `Cancel`과 `Confirm`으로 바꾸면 버튼에 동작이 붙습니다. `Actions` 같은 묶음 프레임의 이름은 자유롭게 정합니다.
+
+```tsx
+const [open, setOpen] = useState(false);
+
+<DialogDelete open={open} onClose={() => setOpen(false)} onConfirm={async () => { await remove(); setOpen(false); }} />
+```
+
+## 알아 둘 것
+
+- `Confirm`과 `Action`은 눌렸다는 것만 알려 줍니다. 닫는 것은 코드에서 정합니다.
+- `Close`에 글자가 없거나 `×`만 있으면 `×`로 그리고, 화면 낭독기에는 `닫기`라고 읽어 줍니다.
+- 한 번 닫힌 스낵바와 배너를 다시 띄우려면 컴포넌트를 다시 렌더링합니다.
+- 달력은 한 주만 그려도 됩니다. 날짜는 직접 계산하고 모양만 Figma에서 읽습니다.
+- 대화상자 안에 입력창을 넣으면 `onTextInputChange`로 입력값을 받습니다.
+
+Figma에 그리지 않고 바로 쓰려면 각 프로젝트의 **React** 폴더에 있는 Dialog, Tooltip, Calendar를 고쳐 쓰는 방법도 있습니다.

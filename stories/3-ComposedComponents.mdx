@@ -1,0 +1,100 @@
+import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import * as Button from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories';
+import * as TextInput from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/TextInputDefault.stories';
+import * as Visibility from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/VisibilityExample.stories';
+
+<Meta title="Guides/복합 컴포넌트" />
+
+# 복합 컴포넌트
+
+이미 만든 컴포넌트의 **인스턴스**를 넣어 새 컴포넌트를 만드는 방법입니다. 채팅 입력창처럼 입력창과 버튼이 늘 함께 다니면 하나로 묶습니다.
+
+코드에서도 원본을 불러와 쓰므로, `Button/Primary`를 고치면 그 버튼을 넣은 컴포넌트가 모두 함께 바뀝니다.
+
+## 실제 샘플
+
+[Visibility/Example](?path=/docs/test-sample-visibility-example--docs)은 `Button/Primary` 두 개와 `Button/Secondary` 하나를 조립한 컴포넌트입니다. **Hide target**을 누르면 아래 버튼이 사라집니다.
+
+<Canvas of={Visibility.Original} />
+
+## 따라 하기: 채팅 입력창
+
+입력창과 전송 버튼을 묶어 `ChatInput/Default`를 만듭니다. 재료는 이 두 샘플입니다.
+
+<Canvas of={TextInput.Original} />
+<Canvas of={Button.Original} />
+
+### 1. 입력창이 늘어나게 준비합니다
+
+`TextInput/Default` 메인 컴포넌트에서 `Field`의 너비를 **Fill**로 바꿉니다. 샘플은 260px로 고정돼 있어, 그대로 쓰면 바깥이 넓어져도 입력칸이 늘어나지 않습니다.
+
+### 2. 인스턴스를 넣습니다
+
+1. 가로 Auto Layout 프레임을 만들고 이름을 `ChatInput/Default`로 붙입니다.
+2. `TextInput/Default`와 `Button/Primary`의 인스턴스를 차례로 넣습니다. 복사한 뒤 **Detach**하지 않습니다.
+3. 입력창 인스턴스의 너비를 **Fill**로 둡니다.
+4. 프레임을 메인 컴포넌트로 만듭니다.
+
+```text
+ChatInput/Default
+├─ TextInput/Default (인스턴스)
+└─ Button/Primary (인스턴스)
+```
+
+### 3. 글자와 모양을 바꿉니다
+
+- 입력창의 안내 글자를 `메시지 입력`으로, 버튼의 글자를 `보내기`로 바꿉니다.
+- 입력창의 `Label`은 숨깁니다. 글자는 화면 낭독기가 읽으므로 `메시지`처럼 적어 둡니다.
+- 인스턴스의 배경색, 모서리, 크기는 바꿔도 됩니다. 입력창은 `Field`의 모양도 바꿀 수 있습니다.
+
+### 4. 동기화하고 코드에서 씁니다
+
+입력과 클릭은 안에 있는 컴포넌트의 이름이 붙은 이벤트로 받습니다.
+
+```tsx
+const [text, setText] = useState('');
+
+<ChatInputDefault
+  onTextInputChange={(event) => setText(event.target.value)}
+  onButtonClick={() => send(text)}
+/>
+```
+
+## 이벤트 이름
+
+| Figma | 코드에서 받는 이벤트 |
+| --- | --- |
+| `TextInput/Default` 하나 | `onTextInputChange` |
+| `Button/Primary` 하나 | `onButtonClick` |
+| `Checkbox/Default` 하나 | `onCheckboxChange` |
+| `Select/Dropdown` 하나 | `onSelectValueChange` |
+| 버튼 두 개, 레이어 이름이 `AttachButton`과 `SendButton` | `onAttachButtonClick`, `onSendButtonClick` |
+| 버튼 두 개, 레이어 이름이 둘 다 `Button/Primary` | 만들지 않음 |
+
+- 버튼이 두 개 이상이면 **인스턴스 레이어의 이름**을 영문으로 다르게 붙입니다.
+- 버튼을 하나에서 둘로 늘리면 `onButtonClick`이 `onSendButtonClick`처럼 바뀝니다. 코드도 함께 고칩니다.
+- 위 샘플의 **Hide target**과 **Show target**은 이름이 같아 이벤트가 없습니다. 보이고 숨기는 동작은 컴포넌트 안에서 처리합니다.
+
+## 글자 바꾸기
+
+안에 있는 글자는 바깥 컴포넌트의 값으로도 바꿉니다. 이름은 **글자 레이어의 이름**에서 만듭니다. 예를 들어 `Placeholder`는 `placeholder`가 됩니다.
+
+버튼이 두 개면 글자 레이어의 이름이 겹쳐 글자가 고정됩니다. 만들어진 이름은 컴포넌트의 Docs에 있는 **받는 값**에서 확인합니다.
+
+## 원본을 쓰지 못하는 경우
+
+다음은 모양만 복사합니다. 버튼은 눌렀을 때의 이벤트를 받을 수 있지만, 입력창 같은 요소는 동작하지 않습니다.
+
+- 인스턴스의 **안쪽 레이어**를 바꾼 경우. 안쪽 프레임의 색이나 여백을 바꾸거나 레이어를 숨긴 것이 예입니다. 글자 내용, 버튼의 글자색, 입력창의 `Label`·`Field` 모양은 바꿔도 됩니다.
+- 입력창의 **안내 글자 색**을 바꾼 경우
+- 원본이 다른 Figma 파일에 있는 경우
+- `Snackbar`, `Dialog`, `Tooltip`처럼 화면 위에 뜨는 컴포넌트를 넣은 경우
+
+모양을 자주 바꿔야 한다면 인스턴스를 고치지 말고 `Button/Secondary`처럼 새 메인 컴포넌트를 만듭니다.
+
+## 묶을지 따로 둘지
+
+- **묶습니다**: 가로로 나란히 놓이거나 늘 함께 쓰는 것. 예: 입력창과 전송 버튼
+- **따로 둡니다**: 위아래로 쌓기만 하면 되는 것. 예: 제목, 목록, 하단 버튼
+
+묶을 때 바깥 여백은 넣지 않습니다. 자세한 기준은 [Component Layout](?path=/docs/guides-component-layout--docs)에 있습니다.

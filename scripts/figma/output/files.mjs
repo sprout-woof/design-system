@@ -279,7 +279,10 @@ export async function writePages({ failures = null, out, payload, results, varia
     files.set(`${result.directory}/${name}.css`, css);
   }
   for (const { page, entries, file } of stories) {
-    files.set(file, storySource({ entries, page, projectName, fileKey }));
+    files.set(file, storySource({
+      entries, page, projectName, fileKey, importPath: `@sprout-woof/design-system/${project}/${entries[0].directory}`,
+      find: (id) => library?.has(id) ? { node: library.node(id), page: pageForNode(payload, id) } : null,
+    }));
   }
   for (const directory of directories) {
     const manifest = records.filter((record) => record.directory === directory).map(({ entry }) => entry);

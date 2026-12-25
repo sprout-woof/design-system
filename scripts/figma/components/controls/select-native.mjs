@@ -4,6 +4,17 @@ export default {
   figmaName: 'Select/Native',
   events: ['onChange'],
   texts: { label: ['Label'], placeholder: ['Field', 'Placeholder'] },
+  docs: {
+    summary: '브라우저 기본 선택 상자입니다. 휴대폰에서는 운영체제의 선택 화면이 열립니다.',
+    accepts: '`<select>`의 속성(`multiple` 제외). 예: `value`, `defaultValue`, `name`',
+    notes: [
+      '레이어는 `Label`, `Field`, `Options`를 두고 `Field` 안에 `Placeholder`를 넣습니다.',
+      '`Options` 안의 `Option` 글자가 선택지입니다. 닫힌 모습으로 그리려면 `Options`를 숨겨 두면 됩니다.',
+      '선택지의 글자는 서로 달라야 합니다.',
+      '`options`에는 글자(`"카드"`)나 값과 글자(`{ value: "card", label: "카드" }`)를 넣습니다.',
+      '너비는 Figma를 따르고, 색과 글꼴은 정해진 스타일을 씁니다.',
+    ],
+  },
   convert(node) {
     children(node, ['Label', 'Field', 'Options']);
     const field = one(node, 'Field');

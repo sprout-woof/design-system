@@ -1,4 +1,5 @@
 import { reactName } from '../source/names.mjs';
+import { componentDocs } from './docs.mjs';
 import { behaviorOf, behaviorStory } from '../components/behaviors/index.mjs';
 import { controlFor } from '../components/controls/index.mjs';
 import { visibilityInteractions } from '../render/interactions.mjs';
@@ -54,17 +55,28 @@ export function storyOutputs(groups) {
   return outputs;
 }
 
-export function storySource({ entries, page, projectName, fileKey }) {
+const storyTitle = ({ node, page, projectName }) => [projectName, page.name, ...node.name.split('/')].map(titleSegment).join('/');
+
+/** The ID that Storybook gives to a title. */
+export const storyId = (story) => storyTitle(story).toLowerCase().replace(/[ ’–—―′¿'`~!@#$%^&*()_|+\-=?;:",.<>{}[\]\\/]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+
+/** find(id) finds the node and page of a component inside, and importPath is where the package exports this page. */
+export function storySource({ entries, page, projectName, fileKey, find = () => null, importPath = null }) {
   const node = entries[0].node;
-  const title = [
-    titleSegment(projectName),
-    titleSegment(page.name),
-    ...node.name.split('/').map(titleSegment),
-  ].join('/');
+  const title = storyTitle({ node, page, projectName });
   const original = entries.find((entry) => entry.node.type !== 'INSTANCE');
   const component = (original ?? entries[0]).name;
   const behavior = original && behaviorStory(original.node, component);
   const sourceUrl = original ? `https://www.figma.com/design/${fileKey}/?node-id=${original.node.id.replace(':', '-')}` : null;
+  const docs = original && componentDocs({
+    node: original.node, name: original.name, props: original.props, events: componentEvents(original.node, original.events), inner: original.events, importPath,
+    nameOf: (id) => find(id)?.node.name,
+    used: (original.uses ?? []).flatMap((id) => find(id) ?? []).map((item) => ({ name: item.node.name, id: storyId({ ...item, projectName }) })),
+  });
+  // The Figma texts as args, so that people can change them in Controls.
+  const texts = Object.entries(original?.props ?? {});
+  const args = [...texts.map(([prop, value]) => `${prop}: ${JSON.stringify(value)}`), ...(behavior?.args ? [behavior.args] : [])].join(', ');
+  const controls = texts.map(([prop, value]) => `${prop}: { control: '${Array.isArray(value) ? 'object' : 'text'}' }`).join(', ');
   const imports = entries.map(({ name }) => `import { ${name} } from './${name}';`).join('\n');
   const targets = new Map();
   function collectTargets(current) {
@@ -120,7 +132,10 @@ ${imports}
 const meta = {
   title: ${JSON.stringify(title)},
   component: ${component},
-${behavior ? `  args: { ${behavior.args} },\n${behavior.render}` : ''}  parameters: { docs: { description: { component: ${JSON.stringify(sourceUrl ? `Figma source: ${sourceUrl}` : 'Figma instance') } } } },
+${args ? `  args: { ${args} },\n` : ''}${controls ? `  argTypes: { ${controls} },\n` : ''}${behavior?.render ?? ''}  parameters: {
+    docs: { description: { component: ${JSON.stringify(docs ? `${docs.summary}\n\n[Figma에서 열기](${sourceUrl})` : 'Figma instance')} } },${docs ? `
+    guide: ${JSON.stringify(docs.guide, null, 2).replaceAll('\n', '\n    ')},` : ''}
+  },
 } satisfies Meta<typeof ${component}>;
 export default meta;
 type Story = StoryObj<typeof meta>;

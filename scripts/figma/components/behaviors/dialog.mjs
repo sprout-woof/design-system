@@ -1,6 +1,17 @@
 import { callbacks, press } from './shared.mjs';
 
 export default {
+  docs: {
+    summary: '뒤 화면을 막고 나타나는 대화상자입니다.',
+    accepts: '`open`과 `<dialog>`의 속성',
+    notes: [
+      '글자 레이어 `Title`이 필요합니다. `Close`, `Cancel`, `Confirm`은 넣으면 버튼이 됩니다.',
+      '모양은 Figma에 그린 그대로 나옵니다.',
+      '`open`이 `true`일 때 보입니다. `onClose`에서 `open`을 `false`로 바꿔야 닫힙니다.',
+      '`onConfirm`은 알리기만 하고 닫지 않습니다.',
+    ],
+    extra: ['open'],
+  },
   overlay: true,
   text: ['Title', 'title'],
   buttons: ['Close', 'Cancel', 'Confirm'],

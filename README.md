@@ -57,7 +57,7 @@ git pull --ff-only
 
 ### Figma 컴포넌트
 
-나머지 컴포넌트 스토리는 모두 Figma에서 자동 생성하며, 사이드바는 Figma 이름 그대로 `프로젝트 → 페이지 → 컴포넌트` 순입니다(예: `test/Sample/Button/Primary`). 직접 작성한 컴포넌트 스토리는 두지 않습니다. Docs에는 Figma 원본 링크와 Original·Instance 미리보기를 표시합니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
+나머지 컴포넌트 스토리는 모두 Figma에서 자동 생성하며, 사이드바는 Figma 이름 그대로 `프로젝트 → 페이지 → 컴포넌트` 순입니다(예: `test/Sample/Button/Primary`). 직접 작성한 컴포넌트 스토리는 두지 않습니다. Docs에는 Figma 원본 링크, Original·Instance 미리보기, 레이어 구조, 코드에서 쓰는 법, 받는 값과 이벤트를 표시합니다. 만드는 방법은 Storybook의 `Guides`에 단계별로 적었습니다. Original에 마우스를 올리면 컴포넌트 경계가 점선으로 표시됩니다. 하단 Testing 위젯에서 각 스토리의 렌더링과 지원하는 상호작용을 검사합니다. `pnpm test:storybook`은 Chromium을 사용하므로 처음 실행할 때 `pnpm exec playwright install chromium`으로 브라우저를 설치합니다. PR CI에서도 같은 검사를 실행합니다.
 
 [Button/Primary 스토리](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories.tsx)에서 원본과 인스턴스를 비교할 수 있습니다. `Instance 29-17`은 원본 `ButtonPrimary`에 인스턴스에서 바꾼 색을 `style`로 넘겨 렌더링합니다. 변환 결과가 원본이나 앞선 인스턴스와 같은 인스턴스는 어느 페이지에 있든 코드와 스토리를 만들지 않습니다. [manifest](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/manifest.json)에 원본 컴포넌트 ID와 변경 필드를 기록합니다. 컴포넌트 이름과 HTML 의미의 대응은 [변환 매핑 문서](./docs/figma-react-mapping.md#컴포넌트-이름과-html-의미)를 참고하세요.
 
@@ -131,7 +131,7 @@ Figma 속성과 React/CSS의 대응 기준은 [변환 매핑 문서](./docs/figm
 | `scripts/react-library/` | shadcn/ui 컴포넌트 추가 |
 | `scripts/ci/` | PR 검사와 리뷰 |
 
-지원할 컴포넌트를 늘릴 때는 `components/`에 파일 하나를 만들고 같은 폴더의 `index.mjs` 목록에 등록합니다. 코드, 이벤트, 스토리 검사를 그 파일에 함께 둡니다.
+지원할 컴포넌트를 늘릴 때는 `components/`에 파일 하나를 만들고 같은 폴더의 `index.mjs` 목록에 등록합니다. 코드, 이벤트, 스토리 검사, Storybook 설명(`docs`)을 그 파일에 함께 둡니다.
 
 macOS에서는 Keychain에 토큰을 저장할 수 있습니다. 터미널에서 `security add-generic-password -a "$USER" -s sprout-figma-token -U -w`를 실행하고, 프롬프트가 나타나면 토큰을 입력합니다. 스크립트는 환경변수가 없을 때 Keychain에서 읽습니다. `-w` 뒤에 토큰을 명령 인자로 쓰지 않습니다.
 
