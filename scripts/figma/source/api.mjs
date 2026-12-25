@@ -10,10 +10,22 @@ export function figmaToken() {
   return token;
 }
 
+/** Figma explains a refusal in the body: { status, err } or { error, message }. */
+export function figmaError(status, body, retryAfter = null) {
+  let reason = null;
+  try {
+    const { err, message } = JSON.parse(body);
+    reason = [err, message].find((value) => typeof value === 'string' && value);
+  } catch { /* Not JSON, such as the page of a proxy, which explains nothing. */ }
+  const seconds = Number(retryAfter);
+  const retry = seconds > 0 ? `. Try again after ${new Date(Date.now() + seconds * 1000).toISOString()}` : '';
+  return new Error(`Figma API returned HTTP ${status}${reason ? `: ${reason.replace(/\s+/g, ' ').slice(0, 300)}` : ''}${retry}`);
+}
+
 export async function fetchFigmaNode(endpoint, token) {
   try {
     const response = await fetch(endpoint, { headers: { 'X-Figma-Token': token } });
-    if (!response.ok) throw new Error(`Figma API returned HTTP ${response.status}`);
+    if (!response.ok) throw figmaError(response.status, await response.text(), response.headers.get('retry-after'));
     return await response.json();
   } catch (error) {
     if (error.message !== 'fetch failed') throw error;
@@ -35,6 +47,6 @@ export async function fetchFigmaNode(endpoint, token) {
   });
   const split = output.lastIndexOf('\n');
   const status = Number(output.slice(split + 1));
-  if (status !== 200) throw new Error(`Figma API returned HTTP ${status}: ${output.slice(0, split).slice(0, 300)}`);
+  if (status !== 200) throw figmaError(status, output.slice(0, split));
   return JSON.parse(output.slice(0, split));
 }

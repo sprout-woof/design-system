@@ -158,6 +158,14 @@ export function addFile(config, fileKey) {
   return next;
 }
 
+/** Wait for every file, so one run reports all files that cannot be read. */
+export async function readAll(reads) {
+  const results = await Promise.allSettled(reads);
+  const failed = results.filter(({ status }) => status === 'rejected').map(({ reason }) => reason.message);
+  if (failed.length) throw new Error(failed.join('\n'));
+  return results.map(({ value }) => value);
+}
+
 async function readFigma(fileKey, token, paths) {
   try {
     return await Promise.all(paths.map((path) => fetchFigmaNode(`https://api.figma.com/v1/files/${fileKey}${path}`, token)));
@@ -175,12 +183,12 @@ async function main() {
   const added = process.env.FIGMA_ADD_FILE?.trim() || null;
   const config = added ? addFile(registered, added) : registered;
   const token = figmaToken();
-  const [sources, others] = await Promise.all([
-    Promise.all(config.files.filter(({ fileKey }) => !added || fileKey === added).map(async ({ fileKey, strict }) => {
+  const [sources, others] = await readAll([
+    readAll(config.files.filter(({ fileKey }) => !added || fileKey === added).map(async ({ fileKey, strict }) => {
       const [payload, metadata] = await readFigma(fileKey, token, ['', '/meta']);
       return { fileKey, strict, payload, metadata: metadata.file };
     })),
-    Promise.all(config.files.filter(({ fileKey }) => added && fileKey !== added).map(async ({ fileKey }) => {
+    readAll(config.files.filter(({ fileKey }) => added && fileKey !== added).map(async ({ fileKey }) => {
       const [metadata] = await readFigma(fileKey, token, ['/meta']);
       return { fileKey, metadata: metadata.file };
     })),
