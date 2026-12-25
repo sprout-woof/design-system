@@ -194,7 +194,7 @@ Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저�
 
 Figma 스타일은 `variableId` 대신 `styleId`로 연결합니다. 텍스트 스타일은 `typography` 토큰으로 적습니다. 예시는 [풀멍 토큰](./design-data/풀멍/tokens.json)에 있습니다. 외부 라이브러리의 스타일은 읽지 않습니다.
 
-컴포넌트 없이 토큰만 가져올 파일은 `figma-sync.config.json`에 `"tokensOnly": true`를 적습니다. Figma가 프로젝트를 알려 주지 않는 파일(초안 등)은 `"project": "이름"`으로 정합니다.
+컴포넌트가 없는 파일은 토큰만 갱신하고, 컴포넌트를 만들면 다음 동기화부터 함께 변환합니다. 일반 프레임으로 만든 견본과 외부 라이브러리 컴포넌트의 인스턴스는 변환하지 않습니다. Figma가 프로젝트를 알려 주지 않는 파일(초안 등)은 `figma-sync.config.json`에 `"project": "이름"`을 적습니다. 적은 이름은 Figma의 프로젝트 이름보다 우선합니다.
 
 `design-system`은 공개 저장소이므로 추가한 프로젝트의 이름과 디자인을 누구나 볼 수 있습니다. 목록은 로컬 Storybook 서버가 `FIGMA_ACCESS_TOKEN`이나 Keychain의 토큰으로 읽고, 토큰을 브라우저로 보내지 않습니다. 정적으로 배포한 Storybook에서는 GitHub Actions의 **Run workflow**에 파일 키를 넣어 추가합니다. 여러 프로젝트를 추가할 때는 앞의 추가 PR을 병합한 뒤 다음 프로젝트를 추가해야 충돌하지 않습니다.
 

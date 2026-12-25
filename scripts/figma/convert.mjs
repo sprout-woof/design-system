@@ -42,7 +42,7 @@ async function loadPayload(args, figma) {
 /**
  * Convert nodes of one Figma payload and write them under out.
  * With metadata the output goes to <project>/<file key>/<page>/; without it, directly to out.
- * With skipFailures a component that cannot be converted is reported in failures instead of stopping the others.
+ * With skipFailures a file may have no components, and a component that cannot be converted is reported in failures instead of stopping the others.
  */
 export async function convertPayload({ payload: source, staleId = false, metadata = null, figma = null, name, out, strictLayout, strictDesign, strictNames = [], tokens, skipFailures = false }) {
   const sourceFileKey = figma?.fileKey ?? null;
@@ -50,7 +50,7 @@ export async function convertPayload({ payload: source, staleId = false, metadat
   if (metadata && !projectName) throw new Error('Figma file has no project; move it into a Figma project');
   const tokenOutput = tokenVariables(tokens, { fileKey: sourceFileKey, ...(projectName ? { prefix: projectPrefix(projectName) } : {}) });
   const payload = source.document ? { ...source, document: linkStyles(source.document, tokenOutput.variables) } : source;
-  const nodes = selectNodes(payload, figma?.nodeId, name, staleId);
+  const nodes = selectNodes(payload, figma?.nodeId, name, staleId, skipFailures);
   const missing = strictNames.filter((strictName) => !nodes.some((node) => node.name === strictName));
   if (missing.length) throw new Error(`Strict components were not found in Figma: ${missing.join(', ')}`);
   if (strictLayout || strictDesign || strictNames.length) {

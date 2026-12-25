@@ -251,6 +251,18 @@ export async function writePages({ failures = null, out, payload, results, varia
   const directories = new Set(records.map((record) => record.directory));
   await assertPagesFreeInProject(resolve(out, project), fileKey, directories);
 
+  if (!records.length) {
+    // Nothing to show yet, or everything was removed in Figma. The project may still have other files.
+    if (previous.length) {
+      await Promise.all(obsolete.map((file) => rm(resolve(oldRoot, file), { force: true })));
+      await Promise.all([...new Set(obsolete.map((file) => dirname(file)))].map((directory) => removeIfEmpty(resolve(oldRoot, directory))));
+      await removeIfEmpty(oldRoot);
+      await removeProjectIfEmpty(dirname(oldRoot));
+    }
+    if (await exists(resolve(out, project))) await writeFile(resolve(out, project, 'tokens.css'), tokensCss);
+    return breakingChanges(previous, records);
+  }
+
   const files = new Map([['../tokens.css', tokensCss]]);
   for (const result of generated) {
     const { name, tsx, css } = scopeToPage(result, projectPrefix(projectName), result.directory);
