@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { projectFolders } from '../scripts/react-library/projects.mjs';
 import { TOKEN_STORIES, updateTokenStories } from '../scripts/figma/output/token-stories.mjs';
 
 async function stories(directory) {
@@ -30,9 +31,11 @@ test('every Storybook sample outside the React library renders a component gener
 
 test('the React library only holds components added from its registry', async () => {
   const directory = new URL('../examples/react/', import.meta.url).pathname;
-  const { components } = JSON.parse(await readFile(join(directory, 'library.json'), 'utf8'));
+  const { components, projects } = JSON.parse(await readFile(join(directory, 'library.json'), 'utf8'));
   const demos = (await stories(directory)).filter((file) => !file.startsWith(join(directory, 'projects'))).map(async (file) => (await readFile(file, 'utf8')).match(/from '\.\/demos\/([a-z0-9-]+)'/)?.[1]);
   assert.deepEqual((await Promise.all(demos)).sort(), components);
+  assert.deepEqual(Object.keys(projects), await projectFolders(new URL('..', import.meta.url).pathname));
+  for (const names of Object.values(projects)) assert.deepEqual(names.filter((name) => !components.includes(name)), []);
 });
 
 test('every project with tokens has an up-to-date token page, and a removed project has none', async (t) => {

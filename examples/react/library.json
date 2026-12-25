@@ -1,10 +1,33 @@
 {
   "source": "https://ui.shadcn.com",
+  "defaults": [
+    "alert",
+    "calendar",
+    "dialog",
+    "sonner",
+    "tooltip"
+  ],
   "components": [
     "alert",
     "calendar",
     "dialog",
     "sonner",
     "tooltip"
-  ]
+  ],
+  "projects": {
+    "test": [
+      "alert",
+      "calendar",
+      "dialog",
+      "sonner",
+      "tooltip"
+    ],
+    "풀멍": [
+      "alert",
+      "calendar",
+      "dialog",
+      "sonner",
+      "tooltip"
+    ]
+  }
 }

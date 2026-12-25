@@ -25,15 +25,17 @@ export function registerReactLibrary(channel: Channel) {
     try { await task(); } catch (error) { update({ status: 'failed', message: reason(error) }); } finally { busy = false; }
   };
   channel.on(REQUEST_STATE, () => channel.emit(STATE, state));
-  channel.on(LIST, () => void work(async () => {
-    update({ status: 'loading' });
-    update({ status: 'ready', components: await listComponents() });
+  channel.on(LIST, (project) => void work(async () => {
+    if (typeof project !== 'string') return;
+    update({ status: 'loading', components: [] });
+    update({ status: 'ready', components: await listComponents(project) });
   }));
-  channel.on(ADD, (names) => void work(async () => {
-    if (!Array.isArray(names) || !names.every((name) => typeof name === 'string')) return;
+  channel.on(ADD, (value) => void work(async () => {
+    const { project, names } = (value ?? {}) as { project?: unknown; names?: unknown };
+    if (typeof project !== 'string' || !Array.isArray(names) || !names.every((name) => typeof name === 'string')) return;
     update({ status: 'adding' });
-    const added = await addComponents(names);
-    update({ status: 'ready', components: await listComponents(), message: `추가했습니다: ${added.join(', ')}` });
+    const added = await addComponents(project, names);
+    update({ status: 'ready', components: await listComponents(project), message: `추가했습니다: ${added.join(', ')}` });
   }));
   channel.on(SAVE, (value) => void work(async () => {
     const { project, overrides } = (value ?? {}) as { project?: unknown; overrides?: Overrides };

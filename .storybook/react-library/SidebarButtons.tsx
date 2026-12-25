@@ -2,7 +2,7 @@ import { CogIcon, EditIcon } from '@storybook/icons';
 import React, { type ReactNode, type SyntheticEvent } from 'react';
 import type { API } from 'storybook/manager-api';
 import { isStatic, PANEL } from './constants';
-import { setDialogOpen } from './dialog';
+import { openDialog } from './dialog';
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
 
@@ -24,14 +24,17 @@ function SidebarButton({ label, onPress, children }: { label: string; onPress: (
   );
 }
 
-/** Adds a button to the original library (add components) and to each component of a project (change how it looks). */
+/** Adds a button to the React folder of each project (add components) and to each component of a project (change how it looks). */
 export function renderLabel(item: { type: string; id: string; name: string; importPath?: string; children?: string[] }, api: API, context?: { location: string }) {
   if (context?.location === 'bottom-bar') return item.name;
-  if (item.type === 'root' && item.id === 'react') {
-    if (isStatic) return item.name;
+  if (item.type === 'group' && item.name === 'React') {
+    const [child] = item.children ?? [];
+    const first = child ? api.resolveStory(child) as { importPath?: string } | undefined : undefined;
+    const project = first?.importPath?.match(/\/examples\/react\/projects\/([^/]+)\//)?.[1];
+    if (isStatic || !project) return item.name;
     // The dialog belongs to the toolbar, which may be hidden.
-    const add = () => { api.toggleToolbar(true); setDialogOpen(true); };
-    return <>{item.name}<SidebarButton label="React 컴포넌트 추가" onPress={add}><CogIcon size={14} /></SidebarButton></>;
+    const add = () => { api.toggleToolbar(true); openDialog(project); };
+    return <>{item.name}<SidebarButton label={`${project} React 컴포넌트 추가`} onPress={add}><CogIcon size={14} /></SidebarButton></>;
   }
   const place = item.type === 'component' && item.importPath?.match(/\/(examples\/react\/projects\/([^/]+)\/([^/]+)\/)/);
   if (!place) return item.name;
