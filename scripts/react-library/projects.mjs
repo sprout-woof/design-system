@@ -14,7 +14,7 @@ const folders = async (path) => (await readdir(path, { withFileTypes: true }).ca
 })).filter((item) => item.isDirectory()).map(({ name }) => name).sort();
 
 /** The name of a Figma project as it is in the sidebar. Its folder name may differ. */
-async function projectName(root, directory) {
+export async function projectName(root, directory) {
   const project = resolve(root, FIGMA, directory);
   for (const file of await folders(project)) for (const page of await folders(resolve(project, file))) {
     const manifest = await readFile(resolve(project, file, page, 'manifest.json'), 'utf8').catch(() => null);
