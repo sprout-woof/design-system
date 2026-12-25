@@ -20,6 +20,8 @@ pnpm test:storybook
 pnpm storybook:build
 ```
 
+검색창 오른쪽 필터에서 `프로젝트: 이름`을 고르면 그 프로젝트만 볼 수 있습니다. 새 프로젝트는 자동으로 추가됩니다.
+
 ### 디자인 토큰
 
 프로젝트마다 `디자인 토큰`에서 색상, 글꼴, 간격과 반경을 볼 수 있습니다. 값은 `design-data/<프로젝트>/tokens.json`에서 읽고, 페이지(`examples/tokens/<프로젝트>.stories.tsx`)는 Figma 동기화가 만들므로 직접 고치지 않습니다. Pretendard는 웹 글꼴로 불러오고, 다른 글꼴은 보는 컴퓨터에 없으면 기본 글꼴로 보입니다.
