@@ -5,7 +5,8 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSync } from '../.storybook/figma-sync/server.ts';
-import { assertConfig, attention, syncFigma, syncSummary } from '../scripts/figma/sync.mjs';
+import { figmaError } from '../scripts/figma/source/api.mjs';
+import { assertConfig, attention, readAll, syncFigma, syncSummary } from '../scripts/figma/sync.mjs';
 import { addStyleTokens, compareTokens, updateTokenSource } from '../scripts/figma/source/tokens.mjs';
 import publishFigmaSync from '../scripts/figma/publish-sync.mjs';
 
@@ -322,6 +323,15 @@ test('adding a style keeps the other lines, and an unclear style is only reporte
     const lines = new Set(addStyleTokens(text, [style('1:2', 'Zz/New')], FILE).source.split('\n').map((line) => line.replace(/,$/, '')));
     assert.deepEqual(text.split('\n').filter((line) => !lines.has(line.replace(/,$/, ''))), []);
   }
+});
+
+test('a failed read says why, for every file', async () => {
+  assert.equal(figmaError(403, '{"status":403,"err":"Invalid token"}').message, 'Figma API returned HTTP 403: Invalid token');
+  assert.equal(figmaError(403, '{"error":true,"message":"Invalid scope"}').message, 'Figma API returned HTTP 403: Invalid scope');
+  assert.equal(figmaError(502, '<html>').message, 'Figma API returned HTTP 502');
+  assert.match(figmaError(429, '{"err":"Rate limit exceeded"}', '3600').message, /HTTP 429: Rate limit exceeded\. Try again after \d{4}-\d\d-\d\dT/);
+  await assert.rejects(readAll([Promise.reject(new Error('file a')), Promise.resolve(1), Promise.reject(new Error('file b'))]), { message: 'file a\nfile b' });
+  assert.deepEqual(await readAll([Promise.resolve(1), 2]), [1, 2]);
 });
 
 const RUN = 'https://github.com/sprout-woof/design-system/actions/runs/42';
