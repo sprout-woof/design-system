@@ -7,7 +7,7 @@
 | `COMPONENT`·`FRAME`·`INSTANCE` | React 함수 1개 | 루트로 선택할 수 있는 노드 타입이다. |
 | 이름 `Button/Primary` | `ButtonPrimary` 함수 | `/`로 나눈 PascalCase 구간을 이어 붙인다. |
 | 이름이 `Button`으로 시작 | `<button type="button">` | 아래의 세트 규칙과 일치하지 않는 다른 루트는 `<div>`, 텍스트는 `<span>`이다. |
-| `TextInput/Default` | `<label>` + `<input type="text">` | `Label`과 `Field/Placeholder` 텍스트를 읽는다. |
+| `TextInput/Default` | `<label>` + `<input type="text">` | `Label`과 `Field/Placeholder` 텍스트와 모양을 읽는다. |
 | `Checkbox/Default` | `<label>` + `<input type="checkbox">` | `Box`와 `Label` 레이어를 요구한다. |
 | `Select/Native` | `<label>` + `<select>/<option>` | `Label`, `Field/Placeholder`, 숨김 `Options/Option` 텍스트를 읽는다. 옵션이 없으면 변환 오류다. |
 | `Details/Default` | `<details>/<summary>` | `Summary`와 `Content` 텍스트를 읽는다. |
@@ -61,7 +61,7 @@ Figma의 글자를 기본값으로 쓰고, 넘긴 값만 바뀐다. `className`�
 | 컴포넌트 | 글자·선택지 | 값과 이벤트 |
 | --- | --- | --- |
 | 이름이 `Button`으로 시작 | `children`(글자 레이어가 하나일 때) | `<button>`의 모든 속성 |
-| `TextInput/Default` | `label`, `placeholder` | `<input>`의 모든 속성 |
+| `TextInput/Default` | `label`, `placeholder` | `<input>`의 모든 속성, `labelStyle`, `fieldStyle` |
 | `Checkbox/Default` | `label` | `<input>`의 모든 속성 |
 | `Select/Native` | `label`, `placeholder`, `options` | `<select>`의 속성(`multiple` 제외) |
 | `Select/Dropdown` | `label`, `placeholder`, `options` | `value`, `defaultValue`, `onValueChange`, `name`, `disabled` |
@@ -83,14 +83,16 @@ Figma의 글자를 기본값으로 쓰고, 넘긴 값만 바뀐다. `className`�
 다른 컴포넌트의 인스턴스를 넣어 만든 컴포넌트는 원본을 import하고 바뀐 글자와 스타일만 넘긴다. 원본 코드가 바뀌면 함께 바뀌고, 안에 넣은 입력창에도 입력할 수 있다. Storybook에서는 바깥 컴포넌트에만 나오며, 원본의 인스턴스 스토리로는 만들지 않는다. 사용한 원본의 ID는 manifest의 `uses`에 기록한다.
 
 ```tsx
-<TextInputDefault placeholder={placeholder} style={{ flex: '1 1 0', minWidth: '0', width: 'auto' }} />
-<ButtonPrimary style={{ backgroundColor: '#E61A1A' }}>{label}</ButtonPrimary>
+<TextInputDefault placeholder={placeholder} style={{ flex: '1 1 0', minWidth: '0', width: 'auto' }} onChange={onTextInputChange} />
+<ButtonPrimary style={{ backgroundColor: '#E61A1A' }} onClick={onButtonClick}>{label}</ButtonPrimary>
 ```
 
 - 인스턴스 레이어의 이름은 바꿔도 된다. `Dialog`의 `Confirm`처럼 동작을 정하는 이름을 붙인 버튼 인스턴스도 원본을 쓴다.
 - 안쪽 글자는 바깥 컴포넌트의 props로도 받는다. 이름 규칙은 [위](#컴포넌트가-받는-값)와 같으므로, 버튼 두 개의 글자 레이어가 모두 `Label`이면 props로 만들지 않고 글자를 고정한다.
-- 다음은 원본을 쓰지 않고 모양을 복사한다. 안쪽 레이어의 모양을 바꾼 인스턴스, 원본이 이 파일에 없거나 변환되지 않은 인스턴스, 화면 위에 뜨는 `Snackbar`·`Dialog`·`Tooltip`, 버튼·달력·툴팁 안의 인스턴스, 표시 여부나 클릭 동작이 연결된 레이어가 안에 있는 인스턴스. 앱에 영향이 있는 경우는 동기화 결과의 "Figma와 다르게 나오는 부분"에 적는다.
-- 안쪽 컴포넌트의 입력·클릭을 바깥 컴포넌트의 이벤트로 내보내는 기능은 아직 없다. `Dialog`의 `Confirm`처럼 이름으로 정한 동작과 표시 여부를 바꾸는 클릭만 연결된다.
+- 다음은 원본을 쓰지 않고 모양을 복사한다. 안쪽 레이어의 모양을 바꾼 인스턴스(`TextInput/Default`의 `Label`과 `Field`는 제외), 원본이 이 파일에 없거나 변환되지 않은 인스턴스, 화면 위에 뜨는 `Snackbar`·`Dialog`·`Tooltip`, 버튼·달력·툴팁 안의 인스턴스, 표시 여부나 클릭 동작이 연결된 레이어가 안에 있는 인스턴스. 앱에 영향이 있는 경우는 동기화 결과의 "Figma와 다르게 나오는 부분"에 적는다.
+- 안쪽 컴포넌트의 이벤트는 바깥 컴포넌트의 props로 받는다. 이름은 안쪽 컴포넌트 이름의 첫 구간과 이벤트를 이어 만들고(`TextInput/Default`의 `onChange` → `onTextInputChange`), 받는 값은 원래 이벤트와 같다. 모양을 복사한 버튼의 클릭도 받는다.
+- 첫 구간이 같은 컴포넌트가 여러 개면 레이어 이름을 쓴다(`SendButton` → `onSendButtonClick`). 레이어 이름도 겹치거나 영문이 아니면 이벤트를 만들지 않고 동기화 결과에 적는다. 같은 종류를 더 넣거나 레이어 이름을 바꾸면 이벤트 이름도 바뀐다.
+- `Dialog`의 `Confirm`처럼 이름으로 정한 버튼은 `onConfirm` 같은 원래 이벤트를 쓴다.
 - 컴포넌트 하나만 변환해도 그 안에서 쓰는 원본을 함께 변환한다. 원본의 이름을 바꾸거나 지울 때 이전 출력이 그 원본을 쓰고 있으면 중단하므로 파일 전체를 변환한다.
 
 ## 이름으로 동작하는 컴포넌트
@@ -115,7 +117,7 @@ Figma의 글자를 기본값으로 쓰고, 넘긴 값만 바뀐다. `className`�
 
 Figma 컴포넌트 이름의 첫 구간에는 `Button`, `TextInput`, `Checkbox`, `Select`, `RadioGroup`처럼 용도를 적는다. 뒤 구간은 `Primary`, `Native`, `Dropdown`, `Default` 등 디자인 변형과 동작 방식을 나타낸다. `Select/Native`는 브라우저 기본 `<select>`, `Select/Dropdown`은 Trigger와 Options로 구성된 선택형 목록, `RadioGroup/Default`는 보이는 라디오 항목들의 묶음이다. 선택형 목록과 정보 펼침 영역을 모두 `Dropdown`으로 이름 짓지 않는다. 위 이름과 레이어 계약에 맞는 샘플은 Figma 노드에서 HTML 컨트롤로 변환한다. 그 외 루트는 `<div>`로 만든다.
 
-Storybook의 TextInput·Checkbox·Select/Native·Details는 각각 [Figma 컴포넌트 샘플](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=18-2)의 노드에서 생성한다. `Select/Native`의 옵션은 닫힌 디자인을 유지하기 위해 숨긴 `Options` 레이어에서 읽는다. [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15)과 [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27)도 Figma 레이어의 텍스트와 세트 구조를 읽어 생성한다. 현재 의미 컨트롤들의 CSS는 샘플 디자인에 맞춘 고정 스타일이며, 레이어의 색·크기 변경을 모두 자동 반영하지 않는다. 링크 목적지와 이동 action은 앱 DB에서 관리한다.
+Storybook의 TextInput·Checkbox·Select/Native·Details는 각각 [Figma 컴포넌트 샘플](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=18-2)의 노드에서 생성한다. `Select/Native`의 옵션은 닫힌 디자인을 유지하기 위해 숨긴 `Options` 레이어에서 읽는다. [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15)과 [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27)도 Figma 레이어의 텍스트와 세트 구조를 읽어 생성한다. `TextInput/Default`는 색, 테두리, 모서리, 여백, 글꼴을 Figma 레이어에서 읽는다. Figma에는 안내 글자만 있으므로 입력한 글자는 `Label`의 색을 쓴다. `Label`을 숨기면 화면에는 보이지 않고 화면 낭독기만 읽는다. 바깥 크기에 맞춰 입력칸도 늘어나게 하려면 `Field`의 너비를 Fill로 둔다. 나머지 의미 컨트롤의 CSS는 샘플 디자인에 맞춘 고정 스타일이며, 레이어의 색·크기 변경을 모두 자동 반영하지 않는다. 링크 목적지와 이동 action은 앱 DB에서 관리한다.
 
 [Visibility/Example](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=45-17)은 기존 Button/Primary 인스턴스 두 개의 클릭으로 Boolean 변수를 변경하고, 그 변수에 연결된 Button/Secondary 인스턴스를 숨기거나 다시 보인다. 파일 변환 시 React·CSS와 Storybook 동작 검사를 함께 생성한다.
 

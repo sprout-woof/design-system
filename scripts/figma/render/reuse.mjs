@@ -4,13 +4,13 @@ import { convertNode } from './react.mjs';
 
 /** What a node renders, without what differs for every node such as its ID. */
 function render(node, variables, fileKey, library) {
-  const { props, style, fixed } = convertNode(node, variables, false, fileKey, reactName(node.name), library);
+  const { props, style, parts, fixed } = convertNode(node, variables, false, fileKey, reactName(node.name), library);
   const prefix = node.type === 'INSTANCE' ? `I${node.id};` : 'I';
-  return { props, style, fixed: fixed.replaceAll(`data-figma-node-id="${prefix}`, 'data-figma-node-id="') };
+  return { props, style, parts, fixed: fixed.replaceAll(`data-figma-node-id="${prefix}`, 'data-figma-node-id="') };
 }
 
-const keyOf = (node, { props, style, fixed }) =>
-  JSON.stringify([node.type === 'INSTANCE' ? node.componentId : node.id, node.name, props, style, fixed]);
+const keyOf = (node, { props, style, parts, fixed }) =>
+  JSON.stringify([node.type === 'INSTANCE' ? node.componentId : node.id, node.name, props, style, parts, fixed]);
 
 /** Equal keys mean the same component rendered the same way. */
 export function renderKey(node, variables, fileKey) {
@@ -23,19 +23,26 @@ const camelCase = (property) => property.replace(/-([a-z])/g, (_, letter) => let
 // Values that undo a declaration of the component that the instance no longer has, such as rounded corners set to 0.
 const RESET = { width: 'auto', 'border-radius': '0', gap: '0', 'padding-top': '0', 'padding-right': '0', 'padding-bottom': '0', 'padding-left': '0', 'background-color': 'transparent', 'box-shadow': 'none', opacity: '1', height: 'auto', overflow: 'visible' };
 
-/** Props that make the component render like the instance, or null when a nested layer differs. */
-export function overrideProps(instance, component) {
-  if (instance.fixed !== component.fixed) return null;
-  const from = declarations(component.style);
-  const to = declarations(instance.style);
+/** Declarations that turn the style of the component into that of the instance, or null when one cannot be undone. */
+function changedStyle(instance, component) {
+  const from = declarations(component);
+  const to = declarations(instance);
   for (const property of from.keys()) {
     if (to.has(property)) continue;
     if (!RESET[property]) return null;
     to.set(property, RESET[property]);
   }
-  const style = Object.fromEntries([...to].filter(([property, value]) => from.get(property) !== value).map(([property, value]) => [camelCase(property), value]));
+  return Object.fromEntries([...to].filter(([property, value]) => from.get(property) !== value).map(([property, value]) => [camelCase(property), value]));
+}
+
+/** Props that make the component render like the instance, or null when a nested layer differs. */
+export function overrideProps(instance, component) {
+  if (instance.fixed !== component.fixed) return null;
+  const styles = { style: changedStyle(instance.style, component.style) };
+  for (const [prop, own] of Object.entries(component.parts ?? {})) styles[prop] = changedStyle(instance.parts[prop], own);
+  if (Object.values(styles).includes(null)) return null;
   const props = Object.fromEntries(Object.entries(instance.props).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(component.props[name])));
-  return { ...props, ...(Object.keys(style).length ? { style } : {}) };
+  return { ...props, ...Object.fromEntries(Object.entries(styles).filter(([, style]) => Object.keys(style).length)) };
 }
 
 /**

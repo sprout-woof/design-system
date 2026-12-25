@@ -26,6 +26,29 @@ const RESERVED = new Set(['key', 'ref', 'open', 'close', 'duration', 'placement'
 const containsNode = (node, id) => node.id === id || (node.children ?? []).some((child) => containsNode(child, id));
 const texts = (node) => node.type === 'TEXT' ? [node] : (node.children ?? []).flatMap(texts);
 
+// Stands in the JSX for an event attribute. Figma texts are written as JSON, so they never contain it.
+const eventMark = (index) => `\0${index}\0`;
+
+/** SendButton for a layer named SendButton, Send Button, or send-button, and null for one that is no name in code. */
+function eventOwner(name) {
+  const joined = name.split(/[/ _-]+/).filter(Boolean).map((word) => word[0].toUpperCase() + word.slice(1)).join('');
+  return /^[A-Z][A-Za-z0-9]*$/.test(joined) ? joined : null;
+}
+
+/**
+ * Name the prop that passes on each event: the kind of component and the event, such as onButtonClick.
+ * Components of the same kind are told apart by their layer names. An order would change when a layer moves.
+ */
+function nameEvents(events, taken) {
+  const propOf = (name, { event }) => eventOwner(name) && `on${eventOwner(name)}${event.slice(2)}`;
+  const count = (name) => events.filter((event) => event.name === name).length;
+  for (const event of events) event.name = propOf(event.component.split('/')[0], event);
+  const shared = events.filter(({ name }) => !name || count(name) > 1);
+  for (const event of shared) event.name = propOf(event.layer.name, event);
+  const unclear = events.filter(({ name }) => !name || count(name) > 1 || taken.has(name));
+  for (const event of unclear) event.name = null;
+}
+
 /** Map text layers to props. A button's only label is its children; otherwise a layer's own unique name is the prop. */
 function textProps(node, button, fixed = new Map()) {
   const layers = texts(node).filter(({ id }) => !fixed.has(id));
@@ -52,11 +75,13 @@ function escapeText(value) {
  * props (Figma texts), style (declarations of the root element), and fixed (everything else).
  * With a library, instances inside the node render their component. uses holds the IDs of those components, linked the IDs
  * of those instances, and notes what to tell the designer about the instances, as { node, message }.
+ * events lists what the user can do in those instances, in layer order: { name: the prop that passes it on or null when no
+ * name tells it apart, component: Figma name, event: the prop of that component }.
  */
 export function convertNode(figmaNode, variables = new Map(), strictLayout = false, fileKey = null, outputName = null, library = null) {
   if (!figmaNode || !ROOT_NODE_TYPES.includes(figmaNode.type)) throw new Error('Select a Figma component or frame');
   if (strictLayout) validateLayout(figmaNode, variables);
-  const semantic = convertSemantic(figmaNode, fileKey);
+  const semantic = convertSemantic(figmaNode, fileKey, variables);
   // Select/Native keeps its options in a hidden layer; every other component shows only what Figma shows.
   const node = semantic ? figmaNode : visibleTree(figmaNode);
   const name = outputName ?? reactName(node.name) + (node.type === 'INSTANCE' ? `Instance${node.id.replace(/[^A-Za-z0-9]/g, '')}` : '');
@@ -94,6 +119,7 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
   const imports = new Map();
   const linked = new Set();
   const notes = [];
+  const events = [];
   // Select/Native reads a hidden layer, so its instances need the layers that are not drawn too.
   const sources = new Map();
   const collect = (layer) => { sources.set(layer.id, layer); layer.children?.forEach(collect); };
@@ -121,7 +147,7 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
     const pressed = role || clicks.has(current.id);
     const usable = component && (!pressed || component.button) && !(component.behavior && current.boundVariables?.visible);
     if (usable) return component;
-    notes.push({ node: `${current.name} (${current.id})`, message: '원본 컴포넌트가 받는 값으로 나타낼 수 없어 모양을 복사했습니다. 원본의 동작은 포함되지 않습니다' });
+    notes.push({ node: `${current.name} (${current.id})`, message: `원본 컴포넌트가 받는 값으로 나타낼 수 없어 모양을 복사했습니다${isButtonName.test(library.node(current.componentId).name) ? '' : '. 원본의 동작은 포함되지 않습니다'}` });
     return null;
   }
 
@@ -146,6 +172,16 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
     const tag = importName(component);
     const props = [...passed].map(([prop, value]) => ` ${prop}={${value}}`).join('');
     return content ? `<${tag}${props}${attributes}>{${content}}</${tag}>` : `<${tag}${props}${attributes} />`;
+  }
+
+  /** Pass on what the user does in an instance. The attribute is added at the end, because its name depends on the other instances. */
+  function passOn(current, component, change) {
+    const figmaName = component?.figmaName ?? library.node(current.componentId)?.name ?? current.name;
+    return (component?.events ?? ['onClick']).map((event) => {
+      const type = `ComponentProps<${component ? `typeof ${importName(component)}` : "'button'"}>['${event}']`;
+      events.push({ name: null, component: figmaName, event, type, layer: current, change });
+      return eventMark(events.length - 1);
+    }).join('');
   }
 
   function render(current, parent, root = false, insideButton = false) {
@@ -183,7 +219,9 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
     const tag = isButton ? 'button' : root && code ? code.element : insideButton || current.type === 'TEXT' || code?.element === 'span' ? 'span' : 'div';
     const actions = clicks.get(current.id);
     const change = actions && `setVisibility((current) => ({ ...current, ${actions.map(({ variableId, value }) => `${JSON.stringify(variableId)}: ${value}`).join(', ')} }))`;
-    const click = role ? ` onClick={${press}}${disabled}`
+    // A button without a role in a named behavior is reported as a mistake instead.
+    const passes = library && !root && !role && (component ? component.events.length && !(behavior && component.button) : !insideButton && !behavior && isButton && isButtonName.test(current.name));
+    const click = passes ? passOn(current, component, change) : role ? ` onClick={${press}}${disabled}`
       : !actions ? '' : root ? ` onClick={(event) => { ${change}; props.onClick?.(event); }}` : ` onClick={() => ${change}}`;
     const visibleVariable = current.boundVariables?.visible?.id;
     const bound = visibleVariable && targets.has(visibleVariable);
@@ -198,13 +236,19 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
       : ` className="${className}"${type}${titleId}${spoken}${idAttribute}${click}`;
     const content = isMonth ? code.title : current.type !== 'TEXT' ? `${children}${root ? code?.after ?? '' : ''}` : labels.has(current) ? `{${labels.get(current)}}` : escapeText(current.characters);
     const element = component ? referenceJsx(component, current, `${idAttribute}${click}`) : `<${tag}${attributes}>${content}</${tag}>`;
-    if (component?.events.length && !click) notes.push({ node: `${current.name} (${current.id})`, message: '이 안에서의 입력·클릭은 아직 앱으로 전달되지 않습니다' });
     if (!bound) return element;
     const conditional = `visibility[${JSON.stringify(visibleVariable)}] && ${element}`;
     return root ? conditional : `{${conditional}}`;
   }
 
-  const drawn = render(node, node, true);
+  const marked = render(node, node, true);
+  nameEvents(events, new Set([...labels.values(), ...behavior?.events ?? []]));
+  const drawn = events.reduce((source, { name: prop, event, change }, index) => source.replace(eventMark(index), () =>
+    change ? ` onClick={${prop ? `(event) => { ${change}; ${prop}?.(event); }` : `() => ${change}`}}` : prop ? ` ${event}={${prop}}` : ''), marked);
+  for (const layer of new Set(events.filter(({ name: prop, change }) => !prop && !change).map(({ layer }) => layer))) {
+    notes.push({ node: `${layer.name} (${layer.id})`, message: '이름이 같은 컴포넌트가 여러 개라 입력·클릭을 앱으로 전달하지 않습니다. 레이어 이름을 SendButton처럼 영문으로 서로 다르게 바꾸세요' });
+  }
+  const passed = events.filter(({ name: prop }) => prop);
   const jsx = code?.wrap ? code.wrap(drawn) : drawn;
   const props = Object.fromEntries([...labels].map(([layer, prop]) => [prop, layer.characters ?? '']));
   for (const { icon } of behavior?.buttons.values() ?? []) if (icon) props[icon.prop] = icon.label;
@@ -212,17 +256,17 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
   const own = Object.keys(props).filter((prop) => prop !== 'children');
   // Without a label prop the children come from Figma and cannot be replaced.
   const behaviorProps = (code?.types ?? []).map((type) => type.slice(0, type.search(/\??:/)));
-  const omitted = [...('children' in props ? [] : ['children']), ...own, ...behaviorProps.filter((prop) => prop !== 'children'), ...(code?.element === 'dialog' ? ['ref'] : []), ...(code?.element === 'span' ? ['id'] : [])];
+  const omitted = [...('children' in props ? [] : ['children']), ...own, ...passed.map(({ name: prop }) => prop), ...behaviorProps.filter((prop) => prop !== 'children'), ...(code?.element === 'dialog' ? ['ref'] : []), ...(code?.element === 'span' ? ['id'] : [])];
   const htmlProps = omitted.length ? `Omit<ComponentProps<'${element}'>, ${omitted.map((prop) => `'${prop}'`).join(' | ')}>` : `ComponentProps<'${element}'>`;
   const isString = (prop) => ICON_LABELS.includes(prop) || stringProps.has(prop);
-  const members = [...own.map((prop) => `${prop}?: ${isString(prop) ? 'string' : 'ReactNode'}`), ...(code?.types ?? [])];
+  const members = [...own.map((prop) => `${prop}?: ${isString(prop) ? 'string' : 'ReactNode'}`), ...passed.map(({ name: prop, type }) => `${prop}?: ${type}`), ...(code?.types ?? [])];
   const types = `export type ${name}Props = ${htmlProps}${members.length ? ` & { ${members.join('; ')} }` : ''};\n`;
   const typeImports = ['ComponentProps', ...(own.some((prop) => !isString(prop)) ? ['ReactNode'] : []), ...(code?.typeImports ?? [])];
   const values = code?.values ?? (targets.size ? ['useState'] : []);
   const reactImport = values.length
     ? `import { ${values.join(', ')}, ${typeImports.map((type) => `type ${type}`).join(', ')} } from 'react';`
     : `import type { ${typeImports.join(', ')} } from 'react';`;
-  const parameters = ['className', ...Object.entries(props).map(([prop, value]) => `${prop} = ${JSON.stringify(value)}`), ...(code?.parameters ?? []), '...props'].join(', ');
+  const parameters = ['className', ...Object.entries(props).map(([prop, value]) => `${prop} = ${JSON.stringify(value)}`), ...passed.map(({ name: prop }) => prop), ...(code?.parameters ?? []), '...props'].join(', ');
   const source = fileKey ? ` Source: https://www.figma.com/design/${fileKey}/?node-id=${node.id.replace(':', '-')}.` : '';
   const state = code?.state ?? (targets.size ? `  const [visibility, setVisibility] = useState<Record<string, boolean>>(${JSON.stringify(Object.fromEntries(targets))});\n` : '');
   const componentImports = [...imports.values()].map((component) =>
@@ -231,5 +275,6 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
   const css = (list) => list.map(({ className, style }) => `.${className} {\n${style.map((line) => `  ${line}`).join('\n')}\n}`).join('\n\n');
   const extra = `${stateCss}${code?.css ? `\n\n${code.css}` : ''}`;
   return { name, tsx, css: `@import './tokens.css';\n\n${css(rules)}${extra}\n`, props, style: rules[0].style, fixed: `${state}${jsx}\n${css(rules.slice(1))}${stateCss}`,
-    labels: new Map([...labels].map(([layer, prop]) => [layer.id, prop])), stringProps, uses: [...imports.keys()], linked, notes };
+    labels: new Map([...labels].map(([layer, prop]) => [layer.id, prop])), stringProps, uses: [...imports.keys()], linked, notes,
+    events: events.map(({ name: prop, component, event }) => ({ name: prop, component, event })) };
 }

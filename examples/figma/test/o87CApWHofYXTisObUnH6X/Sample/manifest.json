@@ -186,6 +186,9 @@
     "props": {
       "secondary": "Target disappears"
     },
+    "events": [
+      "onButtonSecondaryClick"
+    ],
     "uses": [
       "2:5",
       "13:2"

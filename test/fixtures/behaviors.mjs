@@ -39,12 +39,16 @@ export const calendar = () => component('85:1', 'Calendar/Default', [
     cell('85:17', 'Day/Default', '4', 0, 1),
   ], { itemSpacing: 4, paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 }),
 ], { ...box(0, 0, 308, 340), layoutMode: 'VERTICAL', layoutSizingHorizontal: 'FIXED', layoutSizingVertical: 'FIXED', paddingTop: 16, paddingBottom: 16, fills: [solid(1, 1, 1)], strokes: [solid(0.85, 0.85, 0.85)], strokeWeight: 1, strokeAlign: 'INSIDE' });
-/** A component made of instances of two others. */
+/** A chat input made of instances of two others. Its input hides the label and has a rounder field. */
 export const composed = () => {
+  const dark = [solid(0.12, 0.16, 0.22)];
+  const field = (prefix, placeholder, rest = {}) => frame(`${prefix}87:3`, 'Field', [text(`${prefix}87:4`, 'Placeholder', placeholder, { fills: [solid(0.4, 0.45, 0.54)] })],
+    { fills: [solid(1, 1, 1)], strokes: [solid(0.58, 0.64, 0.72)], strokeWeight: 1, strokeAlign: 'INSIDE', cornerRadius: 8, layoutSizingHorizontal: 'FILL', ...rest });
   const primary = component('86:1', 'Button/Primary', [text('86:2', 'Label', 'Button')]);
-  const input = component('87:1', 'TextInput/Default', [text('87:2', 'Label', '이름'), frame('87:3', 'Field', [text('87:4', 'Placeholder', '입력하세요')])], { layoutMode: 'VERTICAL', layoutSizingHorizontal: 'FIXED' });
+  const input = component('87:1', 'TextInput/Default', [text('87:2', 'Label', '이름', { fills: dark }), field('', '입력하세요')],
+    { fills: [], layoutMode: 'VERTICAL', counterAxisAlignItems: 'MIN', layoutSizingHorizontal: 'FIXED', paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 });
   return [primary, input, component('88:1', 'ChatInput/Default', [
-    { ...input, id: '88:2', type: 'INSTANCE', componentId: '87:1', layoutSizingHorizontal: 'FILL', children: [text('I88:2;87:2', 'Label', '메시지'), frame('I88:2;87:3', 'Field', [text('I88:2;87:4', 'Placeholder', '메시지 입력')])] },
+    { ...input, id: '88:2', type: 'INSTANCE', componentId: '87:1', layoutSizingHorizontal: 'FILL', children: [text('I88:2;87:2', 'Label', '메시지', { fills: dark, visible: false }), field('I88:2;', '메시지 입력', { cornerRadius: 22 })] },
     { ...primary, id: '88:3', type: 'INSTANCE', componentId: '86:1', fills: [solid(0.14, 0.39, 0.92)], children: [text('I88:3;86:2', 'Label', '보내기')] },
   ], { ...box(0, 0, 480, 88), layoutSizingHorizontal: 'FIXED', fills: [solid(1, 1, 1)] })];
 };

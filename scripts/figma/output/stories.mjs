@@ -24,11 +24,22 @@ const BUTTON_PLAY = "    const button = within(canvasElement).getByRole('button'
 /** What a story does to check a component without a named behavior. */
 const playFor = (node) => controlFor(node.name)?.play(node) ?? (isButton(node.name) ? BUTTON_PLAY : '');
 
-/** The callbacks through which a component reports what the user does. */
-export function componentEvents(node) {
-  const behavior = behaviorOf(node);
-  if (behavior) return behavior.events;
-  return controlFor(node.name)?.events ?? (isButton(node.name) ? ['onClick'] : []);
+/** The callbacks through which a component reports what the user does. inner holds the events that convertNode passes on. */
+export function componentEvents(node, inner = []) {
+  const own = behaviorOf(node)?.events ?? controlFor(node.name)?.events ?? (isButton(node.name) ? ['onClick'] : []);
+  return [...own, ...inner.flatMap(({ name }) => name ?? [])];
+}
+
+/** Use the buttons and text inputs inside a component one by one. Others need steps of their own, so then nothing is checked. */
+function innerPlay(events) {
+  const roles = events.map(({ component, event }) => event === 'onClick' ? 'button' : component === 'TextInput/Default' ? 'textbox' : null);
+  if (roles.includes(null)) return '';
+  return events.map(({ name }, index) => {
+    if (!name) return '';
+    const role = roles[index];
+    const element = `within(canvasElement).getAllByRole('${role}')[${roles.slice(0, index).filter((other) => other === role).length}]`;
+    return `    await userEvent.${role === 'button' ? `click(${element}` : `type(${element}, 'Sprout'`});\n    await expect(args.${name}).toHaveBeenCalled();`;
+  }).filter(Boolean).join('\n');
 }
 
 export function storyOutputs(groups) {
@@ -72,11 +83,14 @@ export function storySource({ entries, page, projectName, fileKey }) {
     ...actions.flatMap(({ variableId, value }) => (targets.get(variableId) ?? []).map((targetId) =>
       `    await expect(canvasElement.querySelector(${JSON.stringify(selector(targetId))}))${value ? '.not' : ''}.toBeNull();`)),
   ]).join('\n');
+  const inner = original && !behavior ? original.events ?? [] : [];
   const spy = original && !behavior && componentEvents(original.node)[0];
+  const spies = original && !behavior ? componentEvents(original.node, inner) : [];
   const checks = behavior ? behavior.play : original ? [
     playFor(original.node),
     spy ? `    await expect(args.${spy}).toHaveBeenCalled();` : '',
     visibilityChecks,
+    clicks.size ? '' : innerPlay(inner),
   ].filter(Boolean).join('\n') : '';
   const instanceStory = (item, content) => {
     const instanceUrl = `https://www.figma.com/design/${fileKey}/?node-id=${item.id.replace(':', '-')}`;
@@ -91,8 +105,8 @@ export function storySource({ entries, page, projectName, fileKey }) {
   const stories = entries.flatMap(({ node: item, name, instances = [] }) => {
     if (item.type === 'INSTANCE') return [instanceStory(item, `render: () => <${name} />`)];
     return [
-      checks
-        ? `export const Original: Story = {\n${spy ? `  args: { ${spy}: fn() },\n` : ''}  play: async ({ ${/\bargs\./.test(checks) ? 'args, ' : ''}${/\bcanvasElement\b/.test(checks) ? 'canvasElement' : ''} }) => {\n${checks}\n  },\n};`
+      checks || spies.length
+        ? `export const Original: Story = {\n${spies.length ? `  args: { ${spies.map((name) => `${name}: fn()`).join(', ')} },\n` : ''}${!checks ? '};' : `  play: async ({ ${/\bargs\./.test(checks) ? 'args, ' : ''}${/\bcanvasElement\b/.test(checks) ? 'canvasElement' : ''} }) => {\n${checks}\n  },\n};`}`
         : 'export const Original: Story = {};',
       // The component itself with the instance's changes as props.
       ...instances.map((instance) => instanceStory(instance.node, `args: ${JSON.stringify(instance.props)}`)),
@@ -100,7 +114,7 @@ export function storySource({ entries, page, projectName, fileKey }) {
   }).join('\n\n') + (behavior?.extra ?? '');
   const used = ['expect', 'fn', 'userEvent', 'waitFor', 'within'].filter((name) => new RegExp(`\\b${name}\\(|\\b${name}\\.`).test(`${checks}${stories}${behavior?.args ?? ''}`));
   return `import type { Meta, StoryObj } from '@storybook/react-vite';
-${behavior?.imports ?? ''}${checks ? `import { ${used.join(', ')} } from 'storybook/test';\n` : ''}
+${behavior?.imports ?? ''}${used.length ? `import { ${used.join(', ')} } from 'storybook/test';\n` : ''}
 ${imports}
 
 const meta = {

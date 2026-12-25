@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent } from 'storybook/test';
+import { expect, fn, userEvent } from 'storybook/test';
 
 import { VisibilityExample } from './VisibilityExample';
 
@@ -12,6 +12,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Original: Story = {
+  args: { onButtonSecondaryClick: fn() },
   play: async ({ canvasElement }) => {
     const button0 = canvasElement.querySelector<HTMLButtonElement>("[data-figma-node-id=\"45:19\"]");
     if (!button0) throw new Error("Missing Figma action node 45:19");

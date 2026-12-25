@@ -181,7 +181,7 @@ function rejectDuplicateNames(results, previous) {
   });
 }
 
-export function manifestEntry({ node, name, props = {}, instances = [], uses = [] }, fileKey, source = {}) {
+export function manifestEntry({ node, name, props = {}, instances = [], uses = [], events = [] }, fileKey, source = {}) {
   return {
     original_id: node.id,
     ...(node.type === 'INSTANCE' ? { component_original_id: node.componentId, overridden_fields: overriddenFields(node) } : {}),
@@ -191,7 +191,7 @@ export function manifestEntry({ node, name, props = {}, instances = [], uses = [
     name: node.name,
     output: `${name}.tsx`,
     ...(Object.keys(props).length ? { props } : {}),
-    ...(componentEvents(node).length ? { events: componentEvents(node) } : {}),
+    ...(componentEvents(node, events).length ? { events: componentEvents(node, events) } : {}),
     ...(uses.length ? { uses } : {}),
     ...(instances.length ? { instances: instances.map((instance) => ({ original_id: instance.node.id, overridden_fields: overriddenFields(instance.node), props: instance.props })) } : {}),
   };
