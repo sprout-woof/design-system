@@ -1,4 +1,5 @@
 export default {
+  overlay: true,
   text: ['Text', 'text'],
   buttons: [],
   events: [],

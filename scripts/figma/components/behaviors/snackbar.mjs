@@ -14,6 +14,7 @@ export const AutoClose: Story = {
 };`;
 
 export default {
+  overlay: true,
   text: ['Message', 'children'],
   buttons: ['Close', 'Action'],
   code({ events }) {

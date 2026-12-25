@@ -3,6 +3,7 @@ import { children, label, one, rootClass, text, width } from './shared.mjs';
 export default {
   figmaName: 'TextInput/Default',
   events: ['onChange'],
+  texts: { label: ['Label'], placeholder: ['Field', 'Placeholder'] },
   convert(node) {
     children(node, ['Label', 'Field']);
     const field = one(node, 'Field');

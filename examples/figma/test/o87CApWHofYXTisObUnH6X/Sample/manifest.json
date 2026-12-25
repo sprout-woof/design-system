@@ -185,6 +185,10 @@
     "output": "VisibilityExample.tsx",
     "props": {
       "secondary": "Target disappears"
-    }
+    },
+    "uses": [
+      "2:5",
+      "13:2"
+    ]
   }
 ]

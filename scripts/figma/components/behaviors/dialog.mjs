@@ -1,6 +1,7 @@
 import { callbacks, press } from './shared.mjs';
 
 export default {
+  overlay: true,
   text: ['Title', 'title'],
   buttons: ['Close', 'Cancel', 'Confirm'],
   code({ events }, root) {

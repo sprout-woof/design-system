@@ -10,6 +10,7 @@ import { press } from './shared.mjs';
  * Components whose look comes from Figma and whose behavior comes from the first part of their name.
  * To add one, write a file like the others and list it here.
  * text: layer that must exist as text, and its prop. buttons: layer names that become working buttons.
+ * overlay: it appears over the page, so inside another component it is only drawn.
  * events: callbacks, when they do not follow from the buttons. code: what surrounds the drawn layers. story: how to check it.
  */
 const KINDS = { Snackbar: snackbar, Banner: banner, Dialog: dialog, Tooltip: tooltip, Calendar: calendar };
@@ -24,6 +25,12 @@ export const ICON_LABELS = Object.values(ICONS).map(({ prop }) => prop);
 
 const all = (node) => (node.children ?? []).flatMap((child) => [child, ...all(child)]);
 const textsIn = (node) => [node, ...all(node)].filter(({ type }) => type === 'TEXT');
+
+/** Whether a component with this name appears over the page. */
+export function isOverlay(name) {
+  const kind = name.split('/')[0];
+  return Object.hasOwn(KINDS, kind) && Boolean(KINDS[kind].overlay);
+}
 
 /** The behavior of a Figma node such as Snackbar/Default, or null. Throws when a layer it needs is missing. */
 export function behaviorOf(node) {

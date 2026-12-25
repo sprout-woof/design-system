@@ -3,6 +3,7 @@ import { children, label, one, rootClass, text, width } from './shared.mjs';
 export default {
   figmaName: 'Details/Default',
   events: [],
+  texts: { summary: ['Summary'], children: ['Content'] },
   convert(node) {
     children(node, ['Summary', 'Content']);
     const props = { summary: label(one(node, 'Summary')), children: label(one(node, 'Content')) };

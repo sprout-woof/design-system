@@ -3,6 +3,7 @@ import { children, label, one, rootClass, text } from './shared.mjs';
 export default {
   figmaName: 'Checkbox/Default',
   events: ['onChange'],
+  texts: { label: ['Label'] },
   convert(node) {
     children(node, ['Box', 'Label']);
     one(node, 'Box');
