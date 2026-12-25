@@ -10,7 +10,7 @@ import { one } from './shared.mjs';
  * Controls whose layers have a fixed meaning. To add one, write a file like the others and list it here.
  * convert returns its props with the Figma texts as defaults, its code, and the root style that Figma decides (style)
  * apart from the fixed CSS. texts: the path of layer names to the text of each prop that holds one.
- * docs: what its page in Storybook says, see componentDocs.
+ * docs: what its page in Storybook says, see componentDocs: notes are for designers and code for developers.
  * drawn: the inner layers come from Figma too. Then convert also returns parts, the declarations that each style prop of an
  * inner element can change, and fixed, the rest of what its layers decide.
  */

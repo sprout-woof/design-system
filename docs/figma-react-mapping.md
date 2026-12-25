@@ -56,7 +56,7 @@ Figma URL로 변환하면 `<프로젝트>/<파일 키>/<페이지 이름>/`에 T
 
 ## Storybook 문서
 
-원본 컴포넌트의 Docs에는 레이어 구조, 코드에서 쓰는 법, 받는 값, 이벤트를 자동으로 적는다. 내용은 스토리의 `parameters.guide`에 있고 `scripts/figma/output/docs.mjs`가 만든다. 컴포넌트 종류별 설명은 `scripts/figma/components/`의 각 파일에 있는 `docs`에 적는다. 사람이 쓰는 안내는 `stories/*.mdx`에 있으며, 미리보기는 생성된 스토리를 가져와 쓴다. Figma에서 그 샘플의 이름을 바꾸거나 지우면 가이드의 import도 고친다.
+원본 컴포넌트의 Docs에는 디자이너가 볼 레이어 구조, 지킬 것, 바꿀 수 있는 글자를 자동으로 적고, 코드에서 쓰는 법은 접힌 `개발자용`에 둔다. 내용은 스토리의 `parameters.guide`에 있고 `scripts/figma/output/docs.mjs`가 만든다. 컴포넌트 종류별 설명은 `scripts/figma/components/`의 각 파일에 있는 `docs`에 적는다(`notes`는 디자이너용, `code`는 개발자용). 사람이 쓰는 안내는 `stories/*.mdx`에 있으며, 디자이너가 읽으므로 코드를 넣지 않는다. 미리보기는 생성된 스토리와 컴포넌트를 가져와 쓴다. `stories/ChatInput.tsx`는 샘플을 조립한 가이드용 그림이며 패키지로 내보내지 않는다. Figma에서 그 샘플의 이름을 바꾸거나 지우면 가이드의 import도 고친다.
 
 ## 컴포넌트가 받는 값
 

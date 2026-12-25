@@ -10,9 +10,11 @@ export default {
     notes: [
       '레이어는 `Label`, `Trigger`, `Options`를 둡니다. `Trigger` 안에는 `SelectedValue`와 `Chevron`, 각 `Option` 안에는 `Label`을 넣습니다.',
       '선택지의 글자는 서로 달라야 합니다.',
-      '`options`에는 글자(`"카드"`)나 값과 글자(`{ value: "card", label: "카드" }`)를 넣습니다.',
       '방향키, Home·End, Enter, Esc로도 고를 수 있습니다.',
       '색과 크기는 정해진 스타일을 씁니다. Figma에서 바꿔도 반영되지 않습니다.',
+    ],
+    code: [
+      '`options`에는 글자(`"카드"`)나 값과 글자(`{ value: "card", label: "카드" }`)를 넣습니다.',
     ],
   },
   convert(node) {

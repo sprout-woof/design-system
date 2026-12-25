@@ -157,8 +157,10 @@ export default {
     notes: [
       '`Previous`, 글자 `Title`, `Next`, 글자 7개가 든 `Weekdays`, `Day`가 든 `Days`가 필요합니다.',
       '날짜는 직접 계산하므로 한 주만 그려도 됩니다. 선택한 날과 오늘은 `DaySelected`, `DayToday`로 그립니다.',
-      '날짜 값은 `2026-01-15` 형식의 글자입니다.',
       '방향키, Home·End, Page Up·Page Down으로 이동합니다.',
+    ],
+    code: [
+      '날짜 값은 `2026-01-15` 형식의 글자입니다.',
     ],
   },
   required: ['Previous', 'Next'],

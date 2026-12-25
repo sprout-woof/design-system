@@ -11,7 +11,7 @@ import { press } from './shared.mjs';
  * To add one, write a file like the others and list it here.
  * text: layer that must exist as text, and its prop. buttons: layer names that become working buttons.
  * overlay: it appears over the page, so inside another component it is only drawn.
- * docs: what its page in Storybook says, see componentDocs.
+ * docs: what its page in Storybook says, see componentDocs: notes are for designers and code for developers.
  * events: callbacks, when they do not follow from the buttons. code: what surrounds the drawn layers. story: how to check it.
  */
 const KINDS = { Snackbar: snackbar, Banner: banner, Dialog: dialog, Tooltip: tooltip, Calendar: calendar };

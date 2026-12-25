@@ -1,5 +1,6 @@
 import type { Preview } from '@storybook/react-vite';
 import { Description, Markdown, Stories, Title, useOf } from '@storybook/addon-docs/blocks';
+import { Layers, type Layer } from './guide/blocks';
 import './sample-preview.css';
 
 // Lets people press a part of a React component to change it.
@@ -11,11 +12,22 @@ function Name() {
   return parameters.guide ? <Title>{title.split('/').slice(2).join('/')}</Title> : <Title />;
 }
 
-/** What the Figma converter wrote about a component: its layers, props, and events. */
+/** What the Figma converter wrote about a component. */
 function Guide() {
   const meta = useOf('meta', ['meta']);
-  const lines: string[] | undefined = meta.preparedMeta.parameters.guide;
-  return lines ? <Markdown>{lines.join('\n')}</Markdown> : null;
+  const guide: { layers: Layer[]; designer: string[]; developer: string[] } | undefined = meta.preparedMeta.parameters.guide;
+  if (!guide) return null;
+  return (
+    <>
+      <Markdown>## Figma에서 만드는 법</Markdown>
+      <Layers items={guide.layers} />
+      <Markdown>{guide.designer.join('\n')}</Markdown>
+      <details className="guide-developer">
+        <summary>개발자용: 코드에서 쓰는 법</summary>
+        <Markdown>{guide.developer.join('\n')}</Markdown>
+      </details>
+    </>
+  );
 }
 
 const preview: Preview = {

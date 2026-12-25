@@ -133,7 +133,7 @@ const meta = {
   title: ${JSON.stringify(title)},
   component: ${component},
 ${args ? `  args: { ${args} },\n` : ''}${controls ? `  argTypes: { ${controls} },\n` : ''}${behavior?.render ?? ''}  parameters: {
-    docs: { description: { component: ${JSON.stringify(docs ? `${docs.summary}\n\n[Figma에서 열기](${sourceUrl})` : 'Figma instance')} } },${docs ? `
+    docs: { canvas: { sourceState: 'none' }, description: { component: ${JSON.stringify(docs ? `${docs.summary}\n\n[Figma에서 열기](${sourceUrl})` : 'Figma instance')} } },${docs ? `
     guide: ${JSON.stringify(docs.guide, null, 2).replaceAll('\n', '\n    ')},` : ''}
   },
 } satisfies Meta<typeof ${component}>;

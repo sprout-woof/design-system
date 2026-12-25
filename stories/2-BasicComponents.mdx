@@ -1,4 +1,6 @@
 import { Canvas, Meta } from '@storybook/addon-docs/blocks';
+import { Figure, Layers, Row } from '../.storybook/guide/blocks';
+import { TextInputDefault } from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/TextInputDefault';
 import * as Primary from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories';
 import * as Secondary from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonSecondary.stories';
 import * as TextInput from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/TextInputDefault.stories';
@@ -37,7 +39,9 @@ import * as Details from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/D
 <Canvas of={Primary.Original} />
 <Canvas of={Secondary.Original} />
 
-버튼의 글자 레이어는 하나만 둡니다. 두 개 이상이면 코드에서 글자를 바꿀 수 없습니다.
+<Layers items={[{ depth: 0, name: 'Button/Primary', kind: 'component' }, { depth: 1, name: 'Button', kind: 'text', note: 'Button' }]} />
+
+글자 레이어는 하나만 둡니다. 두 개 이상이면 화면마다 다른 글자를 쓸 수 없습니다.
 
 ## 입력창
 
@@ -45,9 +49,18 @@ import * as Details from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/D
 
 <Canvas of={TextInput.Original} />
 
-- **너비를 늘리려면** `Field`의 너비를 Fill로 둡니다. Fixed로 두면 바깥이 넓어져도 입력칸은 그대로입니다.
-- **라벨을 숨기려면** `Label` 레이어를 지우지 말고 숨깁니다. 화면에는 보이지 않고 화면 낭독기만 읽습니다.
-- **라벨의 위치**는 Figma의 정렬을 따릅니다. 이 샘플은 가운데 정렬입니다.
+<Layers items={[{ depth: 0, name: 'TextInput/Default', kind: 'component' }, { depth: 1, name: 'Label', kind: 'text', note: '이름' }, { depth: 1, name: 'Field', kind: 'frame' }, { depth: 2, name: 'Placeholder', kind: 'text', note: '이름을 입력하세요' }]} />
+
+**너비를 늘리려면** `Field`의 너비를 **Fill container**로 둡니다. Fixed로 두면 입력창을 넓혀도 입력칸은 그대로입니다. 점선이 입력창의 전체 너비입니다.
+
+<Row>
+  <Figure caption="Field가 Fixed: 입력칸이 늘어나지 않음" tone="bad"><TextInputDefault style={{ width: 360, alignItems: 'flex-start', outline: '1px dashed #64748b', outlineOffset: 6 }} /></Figure>
+  <Figure caption="Field가 Fill: 너비에 맞춰 늘어남" tone="good"><TextInputDefault style={{ width: 360, alignItems: 'flex-start', outline: '1px dashed #64748b', outlineOffset: 6 }} fieldStyle={{ width: '100%' }} /></Figure>
+</Row>
+
+**라벨을 숨기려면** `Label` 레이어를 지우지 말고 눈 아이콘으로 숨깁니다. 지우면 변환되지 않습니다. 숨긴 글자는 시각장애인용 화면 낭독기가 읽습니다.
+
+**라벨의 위치**는 Figma의 정렬을 따릅니다. 이 샘플은 가운데 정렬입니다.
 
 ## 체크박스와 라디오
 
@@ -56,12 +69,24 @@ import * as Details from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/D
 <Canvas of={Checkbox.Original} />
 <Canvas of={Radio.Original} />
 
+<Row>
+  <Layers items={[{ depth: 0, name: 'Checkbox/Default', kind: 'component' }, { depth: 1, name: 'Box', kind: 'frame' }, { depth: 1, name: 'Label', kind: 'text', note: '소식 받기' }]} />
+  <Layers items={[{ depth: 0, name: 'RadioGroup/Default', kind: 'component' }, { depth: 1, name: 'Legend', kind: 'text', note: '배송 방법' }, { depth: 1, name: 'RadioOption', kind: 'frame', note: '3개' }, { depth: 2, name: 'Radio', kind: 'shape' }, { depth: 2, name: 'Label', kind: 'text', note: '일반 배송' }]} />
+</Row>
+
 ## 선택 상자
 
 선택지가 많으면 선택 상자를 씁니다. `Select/Native`는 휴대폰에서 운영체제의 선택 화면이 열리고, `Select/Dropdown`은 어디서나 같은 모양으로 열립니다.
 
 <Canvas of={Native.Original} />
 <Canvas of={Dropdown.Original} />
+
+선택지는 `Options` 안에 넣습니다. `Select/Native`는 `Options`를 숨겨 두면 닫힌 모습으로 그릴 수 있습니다.
+
+<Row>
+  <Layers items={[{ depth: 0, name: 'Select/Native', kind: 'component' }, { depth: 1, name: 'Label', kind: 'text', note: '크기' }, { depth: 1, name: 'Field', kind: 'frame' }, { depth: 2, name: 'Placeholder', kind: 'text', note: '크기를 선택하세요' }, { depth: 1, name: 'Options', kind: 'frame', hidden: true }, { depth: 2, name: 'Option', kind: 'text', note: '3개' }]} />
+  <Layers items={[{ depth: 0, name: 'Select/Dropdown', kind: 'component' }, { depth: 1, name: 'Label', kind: 'text', note: '크기' }, { depth: 1, name: 'Trigger', kind: 'frame' }, { depth: 2, name: 'SelectedValue', kind: 'text', note: '크기를 선택하세요' }, { depth: 2, name: 'Chevron', kind: 'text', note: '⌄' }, { depth: 1, name: 'Options', kind: 'frame' }, { depth: 2, name: 'Option', kind: 'frame', note: '3개' }, { depth: 3, name: 'Label', kind: 'text', note: '작게' }]} />
+</Row>
 
 ## 펼치는 설명
 

@@ -1,0 +1,28 @@
+.guide-row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin: 16px 0 24px; }
+.guide-row > * { margin: 0 !important; }
+
+.guide-layers, .guide-settings { box-sizing: border-box; width: 300px; max-width: 100%; margin: 16px 0 24px; padding: 8px 0; border: 1px solid #d9dee5; border-radius: 8px; background: #fff; color: #1f2937; font: 13px/1.4 Inter, system-ui, sans-serif; }
+.guide-layers > p, .guide-settings > p { margin: 0; padding: 4px 12px 8px; color: #5b6675; font-size: 12px; }
+.guide-layers ul { margin: 0; padding: 0; list-style: none; }
+.guide-layers li { display: flex; align-items: center; gap: 8px; min-height: 28px; padding-right: 12px; }
+.guide-layers li b { font-weight: 500; }
+.guide-layers li small { overflow: hidden; color: #5b6675; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.guide-layers [data-kind="component"], .guide-layers [data-kind="instance"] { color: #7a35d6; }
+.guide-layers [data-hidden] b { opacity: 0.55; }
+.guide-layers [data-mark] { background: #e8f1ff; box-shadow: inset 3px 0 0 #2563eb; }
+.guide-sign { flex: none; width: 14px; text-align: center; }
+
+.guide-settings { width: 240px; }
+.guide-settings dl { margin: 0; }
+.guide-settings dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 12px; }
+.guide-settings dt { color: #5b6675; }
+.guide-settings dd { margin: 0; font-weight: 600; }
+
+.guide-figure { flex: 0 1 auto; max-width: 100%; margin: 16px 0 24px; }
+.guide-figure > div { overflow: auto; padding: 20px; border: 1px solid #d9dee5; border-radius: 8px; background: #f3f5f8; }
+.guide-figure[data-tone="good"] > div { border-color: #16803c; }
+.guide-figure[data-tone="bad"] > div { border-color: #c62828; }
+.guide-figure figcaption { margin-top: 8px; color: #374151; font: 13px/1.5 Inter, system-ui, sans-serif; }
+
+.guide-developer { margin: 40px 0; padding: 0 20px; border: 1px solid #d9dee5; border-radius: 8px; }
+.guide-developer > summary { padding: 14px 0; cursor: pointer; font: 600 14px/1.4 Inter, system-ui, sans-serif; }

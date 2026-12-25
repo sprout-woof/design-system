@@ -8,24 +8,31 @@ import { calendar, composed, frame, text } from './fixtures/behaviors.mjs';
 
 const [button, input, chat] = composed();
 const page = { id: '0:1', name: 'Page 1' };
-const guideOf = (docs) => docs.guide.join('\n');
+const guideOf = ({ guide }) => [JSON.stringify(guide.layers), ...guide.designer, ...guide.developer].join('\n');
 
 test('explains the layers, props, and events of a component', () => {
   const { props } = convertNode(input);
   const guide = guideOf(componentDocs({ node: input, name: 'TextInputDefault', props, events: ['onChange'], importPath: '@sprout-woof/design-system/Shop/Forms' }));
-  assert.match(guide, /TextInput\/Default\n├─ Label \(글자, "이름"\)\n└─ Field \(프레임\)\n   └─ Placeholder/);
+  const docs = componentDocs({ node: input, name: 'TextInputDefault', props, events: ['onChange'] });
+  assert.deepEqual(docs.guide.layers, [
+    { depth: 0, name: 'TextInput/Default', kind: 'component' }, { depth: 1, name: 'Label', kind: 'text', note: '이름' },
+    { depth: 1, name: 'Field', kind: 'frame' }, { depth: 2, name: 'Placeholder', kind: 'text', note: '입력하세요' },
+  ]);
+  // Code is only for developers.
+  assert.doesNotMatch(docs.guide.designer.join(), /onChange|import|labelStyle/);
   assert.match(guide, /import \{ TextInputDefault \} from '@sprout-woof\/design-system\/Shop\/Forms';/);
   assert.match(guide, /\| `placeholder` \| 입력하세요 \|/);
   assert.match(guide, /onChange=\{\(event\) => console\.log\(event\.target\.value\)\}/);
 });
 
 test('says which component inside an event comes from, and links to it', () => {
-  const inner = [{ name: 'onSendButtonClick', component: 'Button/Primary', event: 'onClick' }, { name: 'onCheckboxChange', component: 'Checkbox/Default', event: 'onChange' }];
+  const inner = [{ name: 'onSendButtonClick', component: 'Button/Primary', event: 'onClick', layer: 'SendButton' }, { name: 'onCheckboxChange', component: 'Checkbox/Default', event: 'onChange' }];
   const node = structuredClone(chat);
   node.children[1].name = 'SendButton';
   const guide = guideOf(componentDocs({ node, name: 'ChatInputDefault', events: inner.map(({ name }) => name), inner, used: [{ name: 'Button/Primary', id: 'shop-forms-button-primary' }], nameOf: (id) => id === button.id ? button.name : null }));
   assert.match(guide, /\[Button\/Primary\]\(\?path=\/docs\/shop-forms-button-primary--docs\)/);
-  assert.match(guide, /SendButton \(Button\/Primary의 인스턴스\)/);
+  assert.match(guide, /"name":"SendButton","kind":"instance","note":"Button\/Primary"/);
+  assert.match(guide, /\*\*SendButton 누르기\*\*: 앱에서 동작을 연결할 수 있습니다/);
   assert.match(guide, /`onSendButtonClick` \| 누르면 \| 클릭 이벤트 \| Button\/Primary/);
   assert.match(guide, /`onCheckboxChange` \| 켜거나 끄면/);
 });
@@ -43,7 +50,7 @@ test('keeps hidden notes and Markdown in Figma texts out of the page', () => {
 test('every kind of component has a page, and its story carries it', () => {
   const node = calendar();
   const story = storySource({ entries: [{ name: 'CalendarDefault', node }], page, projectName: 'Shop', fileKey: 'file123' });
-  assert.match(story, /guide: \[/);
+  assert.match(story, /guide: \{/);
   assert.match(story, /날짜 하나를 고르는 한 달 달력입니다\./);
 });
 

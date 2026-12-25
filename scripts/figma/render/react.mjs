@@ -76,7 +76,8 @@ function escapeText(value) {
  * With a library, instances inside the node render their component. uses holds the IDs of those components, linked the IDs
  * of those instances, and notes what to tell the designer about the instances, as { node, message }.
  * events lists what the user can do in those instances, in layer order: { name: the prop that passes it on or null when no
- * name tells it apart, component: Figma name, event: the prop of that component }.
+ * name tells it apart, component: Figma name, event: the prop of that component,
+ * layer: name of the instance, handled: whether a click also acts inside }.
  */
 export function convertNode(figmaNode, variables = new Map(), strictLayout = false, fileKey = null, outputName = null, library = null) {
   if (!figmaNode || !ROOT_NODE_TYPES.includes(figmaNode.type)) throw new Error('Select a Figma component or frame');
@@ -276,5 +277,5 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
   const extra = `${stateCss}${code?.css ? `\n\n${code.css}` : ''}`;
   return { name, tsx, css: `@import './tokens.css';\n\n${css(rules)}${extra}\n`, props, style: rules[0].style, fixed: `${state}${jsx}\n${css(rules.slice(1))}${stateCss}`,
     labels: new Map([...labels].map(([layer, prop]) => [layer.id, prop])), stringProps, uses: [...imports.keys()], linked, notes,
-    events: events.map(({ name: prop, component, event }) => ({ name: prop, component, event })) };
+    events: events.map(({ name: prop, component, event, layer, change }) => ({ name: prop, component, event, layer: layer.name, ...(change ? { handled: true } : {}) })) };
 }

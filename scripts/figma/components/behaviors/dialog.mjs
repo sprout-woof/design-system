@@ -7,6 +7,8 @@ export default {
     notes: [
       '글자 레이어 `Title`이 필요합니다. `Close`, `Cancel`, `Confirm`은 넣으면 버튼이 됩니다.',
       '모양은 Figma에 그린 그대로 나옵니다.',
+    ],
+    code: [
       '`open`이 `true`일 때 보입니다. `onClose`에서 `open`을 `false`로 바꿔야 닫힙니다.',
       '`onConfirm`은 알리기만 하고 닫지 않습니다.',
     ],

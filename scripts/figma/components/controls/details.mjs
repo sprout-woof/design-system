@@ -9,8 +9,10 @@ export default {
     accepts: '`<details>`의 모든 속성. 예: `open`',
     notes: [
       '레이어는 `Summary`와 `Content`만 둡니다.',
-      '`summary`는 항상 보이는 제목, `children`은 펼쳤을 때 보이는 내용입니다.',
       '너비는 Figma를 따르고, 색과 글꼴은 정해진 스타일을 씁니다.',
+    ],
+    code: [
+      '`summary`는 항상 보이는 제목, `children`은 펼쳤을 때 보이는 내용입니다.',
     ],
   },
   convert(node) {

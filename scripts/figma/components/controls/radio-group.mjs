@@ -10,9 +10,11 @@ export default {
     notes: [
       '`Legend` 하나와 `RadioOption`을 한 개 이상 둡니다. 각 `RadioOption` 안에는 `Radio`와 `Label`을 넣습니다.',
       '항목의 글자는 서로 달라야 합니다.',
+      '색과 크기는 정해진 스타일을 씁니다. Figma에서 바꿔도 반영되지 않습니다.',
+    ],
+    code: [
       '`options`에는 글자(`"카드"`)나 값과 글자(`{ value: "card", label: "카드" }`)를 넣습니다.',
       '폼으로 제출하려면 `name`을 넘깁니다.',
-      '색과 크기는 정해진 스타일을 씁니다. Figma에서 바꿔도 반영되지 않습니다.',
     ],
   },
   convert(node) {
