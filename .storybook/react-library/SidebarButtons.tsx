@@ -1,7 +1,7 @@
 import { CogIcon, EditIcon } from '@storybook/icons';
 import React, { type ReactNode, type SyntheticEvent } from 'react';
 import type { API } from 'storybook/manager-api';
-import { isStatic, PANEL } from './constants';
+import { PANEL } from './constants';
 import { openDialog } from './dialog';
 
 const stop = (event: SyntheticEvent) => event.stopPropagation();
@@ -31,7 +31,7 @@ export function renderLabel(item: { type: string; id: string; name: string; impo
     const [child] = item.children ?? [];
     const first = child ? api.resolveStory(child) as { importPath?: string } | undefined : undefined;
     const project = first?.importPath?.match(/\/examples\/react\/projects\/([^/]+)\//)?.[1];
-    if (isStatic || !project) return item.name;
+    if (!project) return item.name;
     // The dialog belongs to the toolbar, which may be hidden.
     const add = () => { api.toggleToolbar(true); openDialog(project); };
     return <>{item.name}<SidebarButton label={`${project} React 컴포넌트 추가`} onPress={add}><CogIcon size={14} /></SidebarButton></>;

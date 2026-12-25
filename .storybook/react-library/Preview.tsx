@@ -6,13 +6,14 @@ const center = { position: 'absolute', inset: 0, display: 'grid', placeItems: 'c
 
 interface Props {
   component: LibraryComponent;
-  adding: boolean;
+  /** What the button does. */
+  action: string;
   disabled: boolean;
   onAdd: () => void;
 }
 
 /** Shows the example from the shadcn/ui site, so nothing has to be added first. */
-export function Preview({ component: { name, added, docs, preview }, adding, disabled, onAdd }: Props) {
+export function Preview({ component: { name, added, docs, preview }, action, disabled, onAdd }: Props) {
   const [loading, setLoading] = useState(true);
   useEffect(() => setLoading(true), [name]);
   // The site follows the theme of the computer. With the same colorScheme its page is transparent, so the box shows through.
@@ -23,7 +24,7 @@ export function Preview({ component: { name, added, docs, preview }, adding, dis
         <strong>{name}</strong>
         <Link href={docs} target="_blank" rel="noreferrer">문서 ↗</Link>
         <Button variant="solid" ariaLabel={false} disabled={added || disabled} onClick={onAdd} style={{ marginInlineStart: 'auto' }}>
-          {added ? '추가됨' : adding ? '추가하는 중…' : '추가'}
+          {added ? '추가됨' : action}
         </Button>
       </div>
       <div style={{ position: 'relative', flex: 1, minHeight: 0, padding: 32, borderRadius: 4, boxShadow: '0 0 0 1px rgba(128, 128, 128, 0.3)', background: dark ? '#0a0a0a' : 'white', color: dark ? '#ddd' : '#333' }}>

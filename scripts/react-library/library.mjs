@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { LIBRARY, readLibrary, ROOT, writeLibrary } from './files.mjs';
 import { projectFolders, updateProjects } from './projects.mjs';
-import { docsUrl, localImports, previewUrl, readRegistry, STYLE, UNAVAILABLE } from './registry.mjs';
+import { componentList, localImports, readRegistry, STYLE } from './registry.mjs';
 import { pascal, story } from './story.mjs';
 
 const run = promisify(execFile);
@@ -17,8 +17,7 @@ async function checkProject(root, project) {
 export async function listComponents(project, { root = ROOT, read = readRegistry } = {}) {
   await checkProject(root, project);
   const [index, { projects }] = await Promise.all([read('index'), readLibrary(root)]);
-  return index.map(({ name }) => name).filter((name) => /^[a-z0-9-]+$/.test(name) && !UNAVAILABLE.has(name))
-    .map((name) => ({ name, added: (projects[project] ?? []).includes(name), docs: docsUrl(name), preview: previewUrl(name) }));
+  return componentList(index, projects[project] ?? []);
 }
 
 function packages(source) {
@@ -26,7 +25,8 @@ function packages(source) {
     .filter((path) => !path.startsWith('.')).map((path) => path.split('/').slice(0, path.startsWith('@') ? 2 : 1).join('/'));
 }
 
-const installPackages = (root) => (specs) => run('pnpm', ['add', ...specs], { cwd: root });
+/** lockfileOnly: only write package.json and the lockfile, so no code of a package reaches this computer. */
+export const installPackages = (root, { lockfileOnly = false } = {}) => (specs) => run('pnpm', ['add', ...(lockfileOnly ? ['--lockfile-only', '--ignore-scripts'] : []), ...specs], { cwd: root });
 
 /**
  * Show components in a project. Those that no project had yet are first copied into examples/react with what they use and their examples,
