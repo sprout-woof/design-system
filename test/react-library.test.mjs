@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { createPatch, isEmpty, mergePatch, parseRequest, requestIssue } from '../scripts/react-library/changes.mjs';
+import { addIssue, createPatch, isEmpty, mergePatch, parseRequest, requestIssue } from '../scripts/react-library/changes.mjs';
 import { addComponents, listComponents } from '../scripts/react-library/library.mjs';
 import { matchTokens, mergedParts, overridesCss, tokenColors } from '../scripts/react-library/overrides.mjs';
 import { partSelector } from '../scripts/react-library/parts.mjs';
@@ -283,8 +283,18 @@ test('changes made on the published site reach the files through an issue', asyn
   assert.ok(requestIssue('o/r', 'shop', { theme: { font: '가'.repeat(3000) } }).pasted);
 });
 
+test('components chosen on the published site reach the project through an issue', async (t) => {
+  const { options, file } = await workspace(t);
+  const url = new URL(addIssue('o/r', 'shop', ['dialog', 'tooltip']));
+  assert.equal(url.searchParams.get('title'), 'React 추가: shop');
+  const { project, add } = parseRequest(url.searchParams.get('body').replaceAll('\n', '\r\n'));
+  await addComponents(project, add, options);
+  assert.deepEqual(JSON.parse(await file('library.json')).projects.shop, ['dialog', 'tooltip']);
+  for (const wrong of [[], ['dialog', 1], 'dialog']) assert.throws(() => parseRequest(`\`\`\`json\n${JSON.stringify({ project, add: wrong })}\n\`\`\``), /형식/);
+});
+
 test('only people who can write to the repository get a pull request from an issue', async () => {
-  const context = { repo: { owner: 'o', repo: 'r' }, payload: { issue: { number: 7, user: { login: 'someone' } }, repository: { default_branch: 'main' } } };
+  const context = { repo: { owner: 'o', repo: 'r' }, payload: { issue: { number: 7, body: '```json\n{"project":"shop","changes":{}}\n```', user: { login: 'someone' } }, repository: { default_branch: 'main' } } };
   const level = (permission) => ({ rest: { repos: { getCollaboratorPermissionLevel: async () => ({ data: { permission } }) } } });
   assert.deepEqual(await Promise.all(['admin', 'write', 'read', 'none'].map((permission) => mayChange({ github: level(permission), context }))), [true, true, false, false]);
 
@@ -301,4 +311,11 @@ test('only people who can write to the repository get a pull request from an iss
   assert.ok(calls.includes('push --force origin HEAD:refs/heads/7-react-changes'));
   assert.deepEqual(started, ['validate.yml 7-react-changes']);
   assert.match(comments[0], /#8/);
+  assert.ok(calls.includes('add --all -- examples/react/projects'));
+
+  // Added components bring their code and packages.
+  context.payload.issue.body = new URL(addIssue('o/r', 'shop', ['badge'])).searchParams.get('body');
+  await publishRequest({ github, context, exec });
+  assert.ok(calls.includes('add --all -- examples/react package.json pnpm-lock.yaml'));
+  assert.ok(calls.includes('commit -m feat(react): add React components (#7)'));
 });

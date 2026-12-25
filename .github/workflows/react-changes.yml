@@ -1,6 +1,6 @@
 name: React changes
 
-# The published Storybook cannot write files, so it opens an issue with the changes.
+# The published Storybook cannot write files, so it opens an issue with the changes or the components to add.
 on:
   issues:
     types: [opened, reopened]
@@ -9,7 +9,7 @@ permissions: {}
 
 jobs:
   pull-request:
-    if: ${{ startsWith(github.event.issue.title, 'React 수정:') }}
+    if: ${{ startsWith(github.event.issue.title, 'React 수정:') || startsWith(github.event.issue.title, 'React 추가:') }}
     runs-on: ubuntu-24.04
     concurrency:
       group: react-changes-${{ github.event.issue.number }}
@@ -36,6 +36,9 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '24'
+      # Adding a component can add npm packages. They are only written to package.json and the lockfile, never installed or run here.
+      - if: ${{ steps.author.outputs.allowed == 'true' }}
+        uses: pnpm/action-setup@v6
       # Only Node built-ins. The script reads the issue from the event file, so its text never reaches a shell.
       - id: apply
         if: ${{ steps.author.outputs.allowed == 'true' }}
