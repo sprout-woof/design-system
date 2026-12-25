@@ -2,7 +2,8 @@
 import { readFile, mkdir, rm, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { fetchFigmaNode, figmaToken } from './source/api.mjs';
+import { figmaToken } from './source/api.mjs';
+import { readFigmaFile } from './source/file.mjs';
 import { layoutIssues } from './checks/layout.mjs';
 import { hasNode, parseFigmaUrl, selectNodes } from './source/nodes.mjs';
 import { convertNode } from './render/react.mjs';
@@ -31,12 +32,10 @@ function options(args) {
 
 async function loadPayload(args, figma) {
   if (args.input) return { payload: JSON.parse(await readFile(resolve(args.input), 'utf8')), staleId: false };
-  const token = figmaToken();
   // Read the whole file even for one node, because an instance may come from a component on another page.
-  const payload = await fetchFigmaNode(`https://api.figma.com/v1/files/${figma.fileKey}`, token);
+  const { payload, metadata } = await readFigmaFile(figma.fileKey, figmaToken());
   const staleId = Boolean(figma.nodeId && !hasNode(payload, figma.nodeId));
-  const metadata = await fetchFigmaNode(`https://api.figma.com/v1/files/${figma.fileKey}/meta`, token);
-  return { payload, staleId, metadata: metadata.file };
+  return { payload, staleId, metadata };
 }
 
 /**

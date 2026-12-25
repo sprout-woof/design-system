@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSync } from '../.storybook/figma-sync/server.ts';
 import { figmaError } from '../scripts/figma/source/api.mjs';
+import { readFigmaFile } from '../scripts/figma/source/file.mjs';
 import { assertConfig, attention, readAll, syncFigma, syncSummary } from '../scripts/figma/sync.mjs';
 import { addStyleTokens, compareTokens, updateTokenSource } from '../scripts/figma/source/tokens.mjs';
 import publishFigmaSync from '../scripts/figma/publish-sync.mjs';
@@ -426,4 +427,38 @@ test('repeated syncs update one pull request and never replace human commits', a
   const human = head();
   await assert.rejects(publish('three'), /not made by Figma sync/);
   assert.equal(head(), human);
+});
+
+test('a Figma file is read again only after it changed', async (t) => {
+  const directory = join(await mkdtemp(join(tmpdir(), 'figma-files-')), 'new');
+  t.after(() => rm(join(directory, '..'), { recursive: true, force: true }));
+  t.mock.method(console, 'log', () => {});
+  let file = { name: 'Web', version: '1', last_touched_at: 'a' };
+  let reads = 0;
+  let fail = false;
+  const read = async (url) => {
+    if (url.endsWith('/meta')) return { file };
+    if (fail) throw new Error('HTTP 429');
+    reads += 1;
+    return { document: { reads } };
+  };
+  const load = async (options = { directory }) => (await readFigmaFile('abc', 'token', { read, ...options })).payload.document.reads;
+
+  assert.deepEqual([await load(), await load()], [1, 1]);
+  file = { ...file, last_touched_at: 'b' };
+  assert.equal(await load(), 2);
+  file = { ...file, version: '2' };
+  // An outdated copy must not pass for the current design.
+  fail = true;
+  await assert.rejects(load(), /429/);
+  fail = false;
+  assert.deepEqual([await load(), await load()], [3, 3]);
+  await writeFile(join(directory, 'abc.json'), '{ broken');
+  assert.deepEqual([await load(), await load()], [4, 4]);
+  // GitHub Actions has no directory.
+  assert.deepEqual([await load({ directory: null }), await load({ directory: null })], [5, 6]);
+  assert.doesNotMatch(await readFile(join(directory, 'abc.json'), 'utf8'), /token/);
+  // Without a version there is nothing to compare.
+  file = { name: 'Web' };
+  assert.deepEqual([await load(), await load()], [7, 8]);
 });

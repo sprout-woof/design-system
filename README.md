@@ -142,6 +142,8 @@ pnpm convert:figma --url 'https://www.figma.com/design/o87CApWHofYXTisObUnH6X/te
 
 노드 ID가 없는 파일 URL은 파일 전체를 변환합니다. `node-id`나 `--name 'Button/Primary'`를 지정하면 일부만 변환합니다. 프로젝트·파일·페이지 이름은 Figma에서 읽으며 따로 지정하지 않습니다. 결과는 `--out/<프로젝트>/<파일 키>/<페이지>/`에 저장하고 페이지별 manifest에 출처를 기록합니다. 디자인 토큰은 `design-data/<프로젝트>/tokens.json`에서 읽습니다. Figma에서 프로젝트나 페이지 이름을 바꾸면 파일 전체를 변환할 때 폴더와 Storybook 분류도 바뀝니다. Figma 토큰에는 파일 내용과 파일 메타데이터 조회 권한이 필요합니다.
 
+로컬에서 읽은 Figma 파일은 `generated/figma-files/`에 저장하고, Figma에서 수정되기 전까지 다시 씁니다. Figma가 파일 읽기 횟수를 제한하기 때문입니다. 이 폴더는 Git에 올라가지 않으며, 지우면 다음에 새로 읽습니다. GitHub Actions는 항상 새로 읽습니다.
+
 토큰 없이 변환 로직을 확인할 때는 Figma 노드 API 응답 JSON을 입력할 수 있습니다.
 
 ```bash
