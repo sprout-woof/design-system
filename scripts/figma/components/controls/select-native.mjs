@@ -3,6 +3,7 @@ import { children, label, one, OPTION, optionLabels, rootClass, text, width } fr
 export default {
   figmaName: 'Select/Native',
   events: ['onChange'],
+  texts: { label: ['Label'], placeholder: ['Field', 'Placeholder'] },
   convert(node) {
     children(node, ['Label', 'Field', 'Options']);
     const field = one(node, 'Field');

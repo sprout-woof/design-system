@@ -2,10 +2,16 @@ import { behaviorOf } from '../components/behaviors/index.mjs';
 import { SHAPE_TYPES } from '../source/mappings.mjs';
 import { visibleTree } from '../source/nodes.mjs';
 import { isControl } from '../components/controls/index.mjs';
+import { isButtonName } from '../render/react.mjs';
 import { visiblePaints } from '../render/styles.mjs';
 
 const PAINTS = { IMAGE: '이미지 채우기', VIDEO: '동영상 채우기', EMOJI: '이모지 채우기', PATTERN: '패턴 채우기' };
 const paintName = (type) => PAINTS[type] ?? (type.startsWith('GRADIENT') ? '그라데이션' : null);
+
+function unusedButton(node, behavior) {
+  return behavior && !behavior.buttons.has(node.id) && isButtonName.test(node.name)
+    ? [`눌러도 동작이 없습니다. 레이어 이름을 ${behavior.buttonNames.join('·')} 중 하나로 바꾸세요`] : [];
+}
 
 /** What the converter leaves out or simplifies in one layer. */
 function layerWarnings(node, root, behavior) {
@@ -36,21 +42,22 @@ function layerWarnings(node, root, behavior) {
   }
   if (!root && node.type === 'INSTANCE') {
     if (isControl(node.name) || behaviorOf(node)) found.push('다른 컴포넌트 안에서는 모양만 나오고 동작하지 않습니다');
-    else if (behavior && /^Button(?:$|\/|[A-Z])/.test(node.name)) found.push(`눌러도 동작이 없습니다. 레이어 이름을 ${behavior.buttonNames.join('·')} 중 하나로 바꾸세요`);
+    else found.push(...unusedButton(node, behavior));
   }
   return found;
 }
 
-/** List what a component's generated code does not show, as { node, message }. Controls with fixed CSS are not inspected. */
-export function unsupported(node) {
+/** linked holds the IDs of instances that render their component, which has its own list.
+ * List what a component's generated code does not show, as { node, message }. Controls with fixed CSS are not inspected. */
+export function unsupported(node, linked = new Set()) {
   if (isControl(node.name)) return [];
   const behavior = behaviorOf(node);
   const found = [];
   function visit(current, root) {
     // Only the first day of each kind is a template; the dates are calculated.
     if (behavior?.calendar?.cells.includes(current) && !behavior.calendar.templates.has(current.id)) return;
-    for (const message of new Set(layerWarnings(current, root, behavior))) found.push({ node: `${current.name} (${current.id})`, message });
-    for (const child of current.children ?? []) visit(child, false);
+    for (const message of new Set(linked.has(current.id) ? unusedButton(current, behavior) : layerWarnings(current, root, behavior))) found.push({ node: `${current.name} (${current.id})`, message });
+    if (!linked.has(current.id)) for (const child of current.children ?? []) visit(child, false);
   }
   visit(visibleTree(node), true);
   return found;

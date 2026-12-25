@@ -3,6 +3,7 @@ import { label, one, OPTION, rootClass, text } from './shared.mjs';
 export default {
   figmaName: 'RadioGroup/Default',
   events: ['onValueChange'],
+  texts: { label: ['Legend'] },
   convert(node) {
     const legend = label(one(node, 'Legend'));
     const items = (node.children ?? []).filter((child) => child.name === 'RadioOption');

@@ -4,7 +4,7 @@ import { validateLayout } from '../checks/layout.mjs';
 import { styleFor } from './styles.mjs';
 import { convertSemantic } from '../components/controls/index.mjs';
 import { visibilityInteractions } from './interactions.mjs';
-import { behaviorCode, behaviorOf, ICON_LABELS, iconPaint } from '../components/behaviors/index.mjs';
+import { behaviorCode, behaviorOf, ICON_LABELS, iconPaint, isOverlay } from '../components/behaviors/index.mjs';
 import { calendarRules, dayRadius, daysJsx } from '../components/behaviors/calendar.mjs';
 import { visibleTree } from '../source/nodes.mjs';
 import { paintColor } from '../source/tokens.mjs';
@@ -12,6 +12,10 @@ import { paintColor } from '../source/tokens.mjs';
 function cssName(name) {
   return `figma-${name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()}`;
 }
+
+export const isButtonName = /^Button(?:$|\/|[A-Z])/;
+// Names that the generated code imports from React.
+const REACT_NAMES = ['ComponentProps', 'ReactNode', 'KeyboardEvent'];
 
 // Text styles that a label inherits when they are set on its button.
 const INHERITED = /^(?:color|font(?:-[a-z]+)?|line-height|letter-spacing|text-transform|white-space):/;
@@ -46,8 +50,10 @@ function escapeText(value) {
 /**
  * Convert one node. Besides the files it returns what an instance may change through props:
  * props (Figma texts), style (declarations of the root element), and fixed (everything else).
+ * With a library, instances inside the node render their component. uses holds the IDs of those components, linked the IDs
+ * of those instances, and notes what to tell the designer about the instances, as { node, message }.
  */
-export function convertNode(figmaNode, variables = new Map(), strictLayout = false, fileKey = null, outputName = null) {
+export function convertNode(figmaNode, variables = new Map(), strictLayout = false, fileKey = null, outputName = null, library = null) {
   if (!figmaNode || !ROOT_NODE_TYPES.includes(figmaNode.type)) throw new Error('Select a Figma component or frame');
   if (strictLayout) validateLayout(figmaNode, variables);
   const semantic = convertSemantic(figmaNode, fileKey);
@@ -74,7 +80,6 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
     return { ...semantic, name, tsx, css };
   }
   const base = cssName(name);
-  const isButtonName = /^Button(?:$|\/|[A-Z])/;
   const code = behavior && behaviorCode(behavior, base);
   const rootButton = isButtonName.test(node.name) || clicks.has(node.id);
   // The month and the dates are calculated, so a calendar takes no texts except those of its buttons.
@@ -85,12 +90,70 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
   const rules = [];
   let stateCss = '';
   let serial = 0;
+  const stringProps = new Set();
+  const imports = new Map();
+  const linked = new Set();
+  const notes = [];
+  // Select/Native reads a hidden layer, so its instances need the layers that are not drawn too.
+  const sources = new Map();
+  const collect = (layer) => { sources.set(layer.id, layer); layer.children?.forEach(collect); };
+  if (library) collect(figmaNode);
+
+  /** Components on different pages may share a name. */
+  function importName(component) {
+    if (!imports.has(component.id)) {
+      const taken = new Set([name, ...REACT_NAMES, ...[...imports.values()].map(({ local }) => local)]);
+      let local = component.name;
+      for (let index = 2; taken.has(local); index += 1) local = `${component.name}${index}`;
+      imports.set(component.id, { ...component, local });
+    }
+    return imports.get(component.id).local;
+  }
+
+  /** The component that can stand for an instance, or null when its layers must be copied. */
+  function referenceTo(current, parent) {
+    // A calendar calculates its layers, and a tooltip allows only text elements.
+    if (!library?.has(current.componentId) || behavior?.calendar || code?.element === 'span') return null;
+    const role = behavior?.buttons.get(current.id);
+    if (role?.icon || isOverlay(current.name)) return null;
+    const needsLayers = (layer) => behavior?.buttons.has(layer.id) || (code?.titled && behavior.texts.get(layer.id) === code.titled) || layer.children?.some(needsLayers);
+    const component = current.children?.some(needsLayers) ? null : library.reference(sources.get(current.id), parent);
+    const pressed = role || clicks.has(current.id);
+    const usable = component && (!pressed || component.button) && !(component.behavior && current.boundVariables?.visible);
+    if (usable) return component;
+    notes.push({ node: `${current.name} (${current.id})`, message: '원본 컴포넌트가 받는 값으로 나타낼 수 없어 모양을 복사했습니다. 원본의 동작은 포함되지 않습니다' });
+    return null;
+  }
+
+  function referenceJsx(component, current, attributes) {
+    linked.add(current.id);
+    const { style, ...values } = component.props;
+    const passed = new Map(Object.entries(values).map(([prop, value]) => [prop, JSON.stringify(value)]));
+    for (const layer of texts(current)) {
+      const own = labels.get(layer);
+      const prop = component.labels.get(layer.id);
+      if (!own) continue;
+      if (!prop) {
+        labels.delete(layer);
+        continue;
+      }
+      passed.set(prop, own);
+      if (component.stringProps.has(prop)) stringProps.add(own);
+    }
+    const content = passed.get('children');
+    passed.delete('children');
+    if (style) passed.set('style', JSON.stringify(style));
+    const tag = importName(component);
+    const props = [...passed].map(([prop, value]) => ` ${prop}={${value}}`).join('');
+    return content ? `<${tag}${props}${attributes}>{${content}}</${tag}>` : `<${tag}${props}${attributes} />`;
+  }
 
   function render(current, parent, root = false, insideButton = false) {
-    const className = root ? base : `${base}-${++serial}`;
     const role = behavior?.buttons.get(current.id);
+    const component = root || insideButton || current.type !== 'INSTANCE' ? null : referenceTo(current, parent);
+    const className = root ? base : component ? null : `${base}-${++serial}`;
     const isButton = root ? rootButton : !insideButton && ((current.type === 'INSTANCE' && isButtonName.test(current.name)) || clicks.has(current.id) || Boolean(role));
-    let style = styleFor(current, parent, root, variables, isButton);
+    let style = component ? [] : styleFor(current, parent, root, variables, isButton);
     // A label's text style goes on the button, so the style prop can change it.
     if (root && inheritedLabel) style.push(...styleFor(inheritedLabel, current, false, variables).filter((line) => INHERITED.test(line)));
     if (current === inheritedLabel) style = style.filter((line) => !INHERITED.test(line));
@@ -107,7 +170,7 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
       stateCss = `\n\n${calendar.css}`;
       return daysJsx(className, day);
     }
-    rules.push({ className, style });
+    if (!component) rules.push({ className, style });
     const press = role && (code.clicks?.[role.role] ?? (behavior.closes.includes(role.role) ? code.close : `() => on${role.role}?.()`));
     const disabled = code?.disabled?.[role?.role] ? ` disabled={${code.disabled[role.role]}}` : '';
     if (role?.icon) {
@@ -116,7 +179,7 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
       style.push('display: flex;', 'align-items: center;', 'justify-content: center;', `font: ${Math.round(Math.min(box.width, box.height))}px/1 sans-serif;`, ...(color ? [`color: ${color};`] : []));
       return `<button className="${className}" type="button" aria-label={${role.icon.prop}} onClick={${press}}${disabled}><span aria-hidden="true">${role.icon.sign}</span></button>`;
     }
-    const children = (current.children ?? []).map((child) => render(child, current, false, insideButton || isButton)).join('\n');
+    const children = component ? '' : (current.children ?? []).map((child) => render(child, current, false, insideButton || isButton)).join('\n');
     const tag = isButton ? 'button' : root && code ? code.element : insideButton || current.type === 'TEXT' || code?.element === 'span' ? 'span' : 'div';
     const actions = clicks.get(current.id);
     const change = actions && `setVisibility((current) => ({ ...current, ${actions.map(({ variableId, value }) => `${JSON.stringify(variableId)}: ${value}`).join(', ')} }))`;
@@ -134,7 +197,8 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
       ? `${type}${code?.attributes ?? ' {...props}'} className={"${className}" + (className ? ' ' + className : '')}${idAttribute}${click}${code?.handlers ?? ''}`
       : ` className="${className}"${type}${titleId}${spoken}${idAttribute}${click}`;
     const content = isMonth ? code.title : current.type !== 'TEXT' ? `${children}${root ? code?.after ?? '' : ''}` : labels.has(current) ? `{${labels.get(current)}}` : escapeText(current.characters);
-    const element = `<${tag}${attributes}>${content}</${tag}>`;
+    const element = component ? referenceJsx(component, current, `${idAttribute}${click}`) : `<${tag}${attributes}>${content}</${tag}>`;
+    if (component?.events.length && !click) notes.push({ node: `${current.name} (${current.id})`, message: '이 안에서의 입력·클릭은 아직 앱으로 전달되지 않습니다' });
     if (!bound) return element;
     const conditional = `visibility[${JSON.stringify(visibleVariable)}] && ${element}`;
     return root ? conditional : `{${conditional}}`;
@@ -150,18 +214,22 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
   const behaviorProps = (code?.types ?? []).map((type) => type.slice(0, type.search(/\??:/)));
   const omitted = [...('children' in props ? [] : ['children']), ...own, ...behaviorProps.filter((prop) => prop !== 'children'), ...(code?.element === 'dialog' ? ['ref'] : []), ...(code?.element === 'span' ? ['id'] : [])];
   const htmlProps = omitted.length ? `Omit<ComponentProps<'${element}'>, ${omitted.map((prop) => `'${prop}'`).join(' | ')}>` : `ComponentProps<'${element}'>`;
-  const members = [...own.map((prop) => `${prop}?: ${ICON_LABELS.includes(prop) ? 'string' : 'ReactNode'}`), ...(code?.types ?? [])];
+  const isString = (prop) => ICON_LABELS.includes(prop) || stringProps.has(prop);
+  const members = [...own.map((prop) => `${prop}?: ${isString(prop) ? 'string' : 'ReactNode'}`), ...(code?.types ?? [])];
   const types = `export type ${name}Props = ${htmlProps}${members.length ? ` & { ${members.join('; ')} }` : ''};\n`;
-  const typeImports = ['ComponentProps', ...(own.some((prop) => !ICON_LABELS.includes(prop)) ? ['ReactNode'] : []), ...(code?.typeImports ?? [])];
+  const typeImports = ['ComponentProps', ...(own.some((prop) => !isString(prop)) ? ['ReactNode'] : []), ...(code?.typeImports ?? [])];
   const values = code?.values ?? (targets.size ? ['useState'] : []);
-  const imports = values.length
+  const reactImport = values.length
     ? `import { ${values.join(', ')}, ${typeImports.map((type) => `type ${type}`).join(', ')} } from 'react';`
     : `import type { ${typeImports.join(', ')} } from 'react';`;
   const parameters = ['className', ...Object.entries(props).map(([prop, value]) => `${prop} = ${JSON.stringify(value)}`), ...(code?.parameters ?? []), '...props'].join(', ');
   const source = fileKey ? ` Source: https://www.figma.com/design/${fileKey}/?node-id=${node.id.replace(':', '-')}.` : '';
   const state = code?.state ?? (targets.size ? `  const [visibility, setVisibility] = useState<Record<string, boolean>>(${JSON.stringify(Object.fromEntries(targets))});\n` : '');
-  const tsx = `${imports}\nimport './${name}.css';\n\n${code?.helpers ? `${code.helpers}\n` : ''}${types}\n/** ${code ? `${code.about} ` : ''}Generated from Figma node ${node.id}.${source} */\nexport function ${name}({ ${parameters} }: ${name}Props) {\n${state}  return (\n    ${jsx.split('\n').join('\n    ')}\n  );\n}\n`;
+  const componentImports = [...imports.values()].map((component) =>
+    `import { ${component.name}${component.local === component.name ? '' : ` as ${component.local}`} } from '${library.path(node.id, component)}';\n`).join('');
+  const tsx = `${reactImport}\n${componentImports}import './${name}.css';\n\n${code?.helpers ? `${code.helpers}\n` : ''}${types}\n/** ${code ? `${code.about} ` : ''}Generated from Figma node ${node.id}.${source} */\nexport function ${name}({ ${parameters} }: ${name}Props) {\n${state}  return (\n    ${jsx.split('\n').join('\n    ')}\n  );\n}\n`;
   const css = (list) => list.map(({ className, style }) => `.${className} {\n${style.map((line) => `  ${line}`).join('\n')}\n}`).join('\n\n');
   const extra = `${stateCss}${code?.css ? `\n\n${code.css}` : ''}`;
-  return { name, tsx, css: `@import './tokens.css';\n\n${css(rules)}${extra}\n`, props, style: rules[0].style, fixed: `${state}${jsx}\n${css(rules.slice(1))}${stateCss}` };
+  return { name, tsx, css: `@import './tokens.css';\n\n${css(rules)}${extra}\n`, props, style: rules[0].style, fixed: `${state}${jsx}\n${css(rules.slice(1))}${stateCss}`,
+    labels: new Map([...labels].map(([layer, prop]) => [layer.id, prop])), stringProps, uses: [...imports.keys()], linked, notes };
 }

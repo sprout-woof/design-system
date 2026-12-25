@@ -8,7 +8,7 @@ import { syncFigma } from './sync.mjs';
 const root = resolve(import.meta.dirname, '../../generated');
 await rm(resolve(root, 'examples'), { recursive: true, force: true });
 await mkdir(root, { recursive: true });
-const children = [samples.pageOf([samples.snackbar(), samples.banner(), samples.dialog(), samples.tooltip(), samples.calendar()], '0:1', 'Components')];
+const children = [samples.pageOf([samples.snackbar(), samples.banner(), samples.dialog(), samples.tooltip(), samples.calendar(), ...samples.composed()], '0:1', 'Components')];
 const [{ failures }] = await syncFigma({
   root, out: 'examples',
   sources: [{ fileKey: 'example', metadata: { name: 'Example', folder_name: 'Example' }, payload: { document: { id: '0:0', name: 'Document', type: 'DOCUMENT', children } } }],

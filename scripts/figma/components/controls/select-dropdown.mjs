@@ -3,6 +3,7 @@ import { label, one, OPTION, optionLabels, rootClass, text } from './shared.mjs'
 export default {
   figmaName: 'Select/Dropdown',
   events: ['onValueChange'],
+  texts: { label: ['Label'], placeholder: ['Trigger', 'SelectedValue'] },
   convert(node) {
     const trigger = one(node, 'Trigger');
     one(trigger, 'Chevron');

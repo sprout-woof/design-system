@@ -3,8 +3,8 @@ import { findComponents } from '../source/nodes.mjs';
 import { convertNode } from './react.mjs';
 
 /** What a node renders, without what differs for every node such as its ID. */
-function render(node, variables, fileKey) {
-  const { props, style, fixed } = convertNode(node, variables, false, fileKey, reactName(node.name));
+function render(node, variables, fileKey, library) {
+  const { props, style, fixed } = convertNode(node, variables, false, fileKey, reactName(node.name), library);
   const prefix = node.type === 'INSTANCE' ? `I${node.id};` : 'I';
   return { props, style, fixed: fixed.replaceAll(`data-figma-node-id="${prefix}`, 'data-figma-node-id="') };
 }
@@ -21,7 +21,7 @@ const declarations = (style) => new Map(style.map((line) => [line.slice(0, line.
 const camelCase = (property) => property.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
 
 // Values that undo a declaration of the component that the instance no longer has, such as rounded corners set to 0.
-const RESET = { 'border-radius': '0', gap: '0', 'padding-top': '0', 'padding-right': '0', 'padding-bottom': '0', 'padding-left': '0', 'background-color': 'transparent', 'box-shadow': 'none', opacity: '1', height: 'auto', overflow: 'visible' };
+const RESET = { width: 'auto', 'border-radius': '0', gap: '0', 'padding-top': '0', 'padding-right': '0', 'padding-bottom': '0', 'padding-left': '0', 'background-color': 'transparent', 'box-shadow': 'none', opacity: '1', height: 'auto', overflow: 'visible' };
 
 /** Props that make the component render like the instance, or null when a nested layer differs. */
 export function overrideProps(instance, component) {
@@ -45,7 +45,7 @@ export function overrideProps(instance, component) {
  * - neither: a nested layer differs, or its component is in another file, so it becomes its own component
  * One Map lookup per node keeps this linear in the number of nodes.
  */
-export function resolveInstances(results, payload, variables, fileKey) {
+export function resolveInstances(results, payload, variables, fileKey, library = null) {
   const selected = new Map(results.map((result) => [result.node, result]));
   const sources = new Set(results.map(({ node }) => node.type === 'INSTANCE' ? node.componentId : node.id));
   const nodes = [...new Set([...findComponents(payload.document), ...selected.keys()])]
@@ -58,7 +58,7 @@ export function resolveInstances(results, payload, variables, fileKey) {
     const result = selected.get(node);
     let rendered;
     try {
-      rendered = render(node, variables, fileKey);
+      rendered = render(node, variables, fileKey, library);
     } catch (error) {
       if (result) throw error;
       continue; // An unsupported node outside this conversion must not block it.

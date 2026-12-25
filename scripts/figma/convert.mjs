@@ -6,6 +6,7 @@ import { figmaToken } from './source/api.mjs';
 import { readFigmaFile } from './source/file.mjs';
 import { layoutIssues } from './checks/layout.mjs';
 import { hasNode, parseFigmaUrl, selectNodes } from './source/nodes.mjs';
+import { componentLibrary, withUsedComponents } from './render/nested.mjs';
 import { convertNode } from './render/react.mjs';
 import { linkStyles, tokenVariables } from './source/tokens.mjs';
 import { tokenIssues } from './checks/tokens.mjs';
@@ -62,17 +63,21 @@ export async function convertPayload({ payload: source, staleId = false, metadat
     });
     if (issues.length) throw new Error(`Design validation failed (${issues.length} issue${issues.length === 1 ? '' : 's'}):\n${issues.map((issue) => `- ${issue}`).join('\n')}`);
   }
-  const results = [];
+  const library = componentLibrary(payload, tokenOutput.variables, sourceFileKey, Boolean(metadata));
+  const convert = (node) => ({ node, ...convertNode(node, tokenOutput.variables, false, sourceFileKey, null, library) });
+  let results = [];
   const failures = [];
   let changes = [];
   for (const node of nodes) {
     try {
-      results.push({ node, ...convertNode(node, tokenOutput.variables, false, sourceFileKey) });
+      results.push(convert(node));
     } catch (error) {
       if (!skipFailures) throw error;
       failures.push({ node, message: error.message });
     }
   }
+  // A component that is converted alone still imports the ones it uses.
+  results = withUsedComponents(results, library, convert);
   let directory = resolve(out);
   if (metadata) {
     const isPage = payload.document?.children?.some((page) => page.id === figma.nodeId);
@@ -86,10 +91,11 @@ export async function convertPayload({ payload: source, staleId = false, metadat
       fileKey: figma.fileKey,
       fileName: metadata.name,
       projectName,
+      library,
       completePages: name ? new Set() : !figma.nodeId ? 'all' : new Set(isPage ? [figma.nodeId] : []),
     });
   } else {
-    resolveInstances(results, payload, tokenOutput.variables, sourceFileKey);
+    resolveInstances(results, payload, tokenOutput.variables, sourceFileKey, library);
     assertUniqueNames(results.filter(ownsFiles));
     await mkdir(directory, { recursive: true });
     await Promise.all(results.flatMap((result) => [[`${result.name}.tsx`, result.tsx], [`${result.name}.css`, result.css]]
@@ -105,7 +111,7 @@ export async function convertPayload({ payload: source, staleId = false, metadat
       : usesComponent ? `${componentConverted ? 'Shown as props of' : 'Not updated; convert the full file or its component'} ${usesComponent}: ${node.name} ${node.id}`
       : `Generated ${page ?? basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
   }
-  const warnings = converted.filter(ownsFiles).flatMap(({ node }) => unsupported(node).map((warning) => ({ component: `${node.name} (${node.id})`, ...warning })));
+  const warnings = converted.filter(ownsFiles).flatMap(({ node, linked, notes = [] }) => [...unsupported(node, linked), ...notes].map((warning) => ({ component: `${node.name} (${node.id})`, ...warning })));
   for (const { component, node, message } of warnings) console.log(`Check ${component}: ${node === component ? '' : `${node}: `}${message}`);
   return {
     nodes: converted.filter(({ duplicateOf }) => !duplicateOf).map(({ node }) => node),

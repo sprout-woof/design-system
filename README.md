@@ -125,7 +125,7 @@ Figma 속성과 React/CSS의 대응 기준은 [변환 매핑 문서](./docs/figm
 | `scripts/figma/*.mjs` | 명령: 변환(`convert`), 동기화(`sync`), 동기화 PR 게시(`publish-sync`), 테스트 예제(`examples`) |
 | `scripts/figma/source/` | Figma 읽기: API, 노드, 토큰, 이름, 매핑 상수 |
 | `scripts/figma/components/` | 컴포넌트별 규칙. `controls/`는 입력 요소, `behaviors/`는 이름으로 동작하는 컴포넌트 |
-| `scripts/figma/render/` | TSX·CSS 생성, 인스턴스 비교 |
+| `scripts/figma/render/` | TSX·CSS 생성, 인스턴스 비교, 안쪽 인스턴스의 원본 연결 |
 | `scripts/figma/checks/` | 토큰·레이아웃·지원 범위 검사 |
 | `scripts/figma/output/` | 파일·스토리·목록 쓰기 |
 | `scripts/react-library/` | shadcn/ui 컴포넌트 추가 |

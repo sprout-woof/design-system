@@ -1,4 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
+import { ButtonPrimary } from './ButtonPrimary';
+import { ButtonSecondary } from './ButtonSecondary';
 import './VisibilityExample.css';
 
 export type VisibilityExampleProps = Omit<ComponentProps<'div'>, 'children' | 'secondary'> & { secondary?: ReactNode };
@@ -7,8 +9,8 @@ export type VisibilityExampleProps = Omit<ComponentProps<'div'>, 'children' | 's
 export function VisibilityExample({ className, secondary = "Target disappears", ...props }: VisibilityExampleProps) {
   const [visibility, setVisibility] = useState<Record<string, boolean>>({"VariableID:45:16":true});
   return (
-    <div {...props} className={"figma-test__sample__visibility-example" + (className ? ' ' + className : '')}><div className="figma-test__sample__visibility-example-1"><button className="figma-test__sample__visibility-example-2" type="button" data-figma-node-id="45:19" onClick={() => setVisibility((current) => ({ ...current, "VariableID:45:16": false }))}><span className="figma-test__sample__visibility-example-3">{"Hide target"}</span></button>
-    <button className="figma-test__sample__visibility-example-4" type="button" data-figma-node-id="45:22" onClick={() => setVisibility((current) => ({ ...current, "VariableID:45:16": true }))}><span className="figma-test__sample__visibility-example-5">{"Show target"}</span></button></div>
-    {visibility["VariableID:45:16"] && <button className="figma-test__sample__visibility-example-6" type="button" data-figma-node-id="46:19"><span className="figma-test__sample__visibility-example-7">{secondary}</span></button>}</div>
+    <div {...props} className={"figma-test__sample__visibility-example" + (className ? ' ' + className : '')}><div className="figma-test__sample__visibility-example-1"><ButtonPrimary data-figma-node-id="45:19" onClick={() => setVisibility((current) => ({ ...current, "VariableID:45:16": false }))}>{"Hide target"}</ButtonPrimary>
+    <ButtonPrimary data-figma-node-id="45:22" onClick={() => setVisibility((current) => ({ ...current, "VariableID:45:16": true }))}>{"Show target"}</ButtonPrimary></div>
+    {visibility["VariableID:45:16"] && <ButtonSecondary data-figma-node-id="46:19">{secondary}</ButtonSecondary>}</div>
   );
 }

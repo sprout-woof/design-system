@@ -56,6 +56,7 @@ function generatedFiles(records) {
  * Combine this conversion with earlier page manifests. Records are { directory, entry }.
  * completePages is 'all' for a full file, or the IDs of pages converted in full.
  * skipped holds the IDs of converted instances that need no output.
+ * An earlier output that stays may import a component, so the file of that component must stay too.
  * failed holds the IDs of components that could not be converted; they keep their earlier output.
  */
 export function planOutput(previous, incoming, completePages, skipped = [], failed = new Set()) {
@@ -72,12 +73,19 @@ export function planOutput(previous, incoming, completePages, skipped = [], fail
   const records = [...retained, ...incoming];
   assertUniquePages(records.map(({ directory, entry }) => ({ id: entry.page_id, directory })));
 
+  const files = generatedFiles(records);
+  for (const { directory, entry } of retained) {
+    for (const id of entry.uses ?? []) {
+      const used = previous.find((record) => isComponent(record) && record.entry.original_id === id);
+      if (!used || files.has(`${used.directory}/${used.entry.output}`)) continue;
+      throw new Error(`${entry.name} (${entry.original_id}) in ${directory} uses ${used.entry.name} (${id}), which was renamed, moved, or removed; ${failed.has(entry.component_original_id ?? entry.original_id) ? `fix ${entry.name} first, because its earlier output cannot be updated` : FULL_FILE}`);
+    }
+  }
   const kept = new Set(retained);
   const changedStories = new Set([...incoming, ...previous.filter((record) => !kept.has(record))].map(storyFile));
   if (retained.some((record) => changedStories.has(storyFile(record)))) {
     throw new Error('Partial conversion would overwrite another preview in the same story; convert the full Figma page or file');
   }
-  const files = generatedFiles(records);
   return { records, obsolete: [...generatedFiles(previous)].filter((file) => !files.has(file)) };
 }
 
@@ -173,7 +181,7 @@ function rejectDuplicateNames(results, previous) {
   });
 }
 
-export function manifestEntry({ node, name, props = {}, instances = [] }, fileKey, source = {}) {
+export function manifestEntry({ node, name, props = {}, instances = [], uses = [] }, fileKey, source = {}) {
   return {
     original_id: node.id,
     ...(node.type === 'INSTANCE' ? { component_original_id: node.componentId, overridden_fields: overriddenFields(node) } : {}),
@@ -184,6 +192,7 @@ export function manifestEntry({ node, name, props = {}, instances = [] }, fileKe
     output: `${name}.tsx`,
     ...(Object.keys(props).length ? { props } : {}),
     ...(componentEvents(node).length ? { events: componentEvents(node) } : {}),
+    ...(uses.length ? { uses } : {}),
     ...(instances.length ? { instances: instances.map((instance) => ({ original_id: instance.node.id, overridden_fields: overriddenFields(instance.node), props: instance.props })) } : {}),
   };
 }
@@ -201,7 +210,7 @@ async function removeProjectIfEmpty(project) {
  * With failures, a list of { node, message } for components that cannot be converted, problems of one component
  * are added there and its earlier output stays. Without it they throw. Returns the changes that affect apps.
  */
-export async function writePages({ failures = null, out, payload, results, variables, tokensCss, fileKey, fileName, projectName, completePages }) {
+export async function writePages({ failures = null, out, payload, results, variables, tokensCss, fileKey, fileName, projectName, completePages, library = null }) {
   const project = projectDirectory(projectName);
   const root = resolve(out, project, fileKey);
   const oldRoot = await previousRoot(out, project, fileKey);
@@ -214,7 +223,7 @@ export async function writePages({ failures = null, out, payload, results, varia
   };
   // An instance of a component that failed has nothing to be compared with, so it keeps its earlier output too.
   const usable = () => results.filter(({ node }) => !failed.has(node.id) && !failed.has(node.componentId));
-  resolveInstances(usable(), payload, variables, fileKey);
+  resolveInstances(usable(), payload, variables, fileKey, library);
   for (const result of usable().filter(ownsFiles)) {
     result.page = pageForNode(payload, result.node.id);
     try {
