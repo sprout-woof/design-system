@@ -5,8 +5,8 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promise
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runSync } from '../.storybook/figma-sync/server.ts';
-import { assertConfig, attention, syncFigma, syncSummary, withProject } from '../scripts/figma/sync.mjs';
-import { compareTokens, updateTokenSource } from '../scripts/figma/source/tokens.mjs';
+import { assertConfig, attention, syncFigma, syncSummary } from '../scripts/figma/sync.mjs';
+import { addStyleTokens, compareTokens, updateTokenSource } from '../scripts/figma/source/tokens.mjs';
 import publishFigmaSync from '../scripts/figma/publish-sync.mjs';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
@@ -292,10 +292,36 @@ test('a file without components keeps the shared tokens.css of its project curre
   assert.match(await file('out/Sample/tokens.css'), /--sample__color-brand: #112233;/);
 });
 
-test('the project name in the config wins over the one from Figma', () => {
-  assert.equal(withProject({ name: 'a', folder_name: 'Team' }, 'Shop').folder_name, 'Shop');
-  assert.equal(withProject({ name: 'a', folder_name: 'Team' }).folder_name, 'Team');
-  assert.throws(() => assertConfig({ out: 'out', files: [{ fileKey: 'abc', project: ' ' }] }), /"project" of abc must be a name/);
+test('new styles of a project become tokens named after them', async (t) => {
+  const { sync, file } = await withTokens(t, {});
+  const source = styledSource();
+  source.payload.styles['10:1'].name = 'Primary/500';
+  const [first] = await sync(source);
+  assert.deepEqual(first.added.map(({ name }) => name), ['color.primary-500', 'typography.label']);
+  assert.ok(first.unregistered.every(({ style }) => !style));
+  const written = await file('design-data/Sample/tokens.json');
+  assert.equal(written, STYLE_TOKENS.replace('"brand"', '"primary-500"'));
+  assert.match(await file(`out/Sample/${FILE}/Sample/ButtonPrimary.css`), /var\(--sample__color-primary-500\)/);
+  assert.match(syncSummary([first], []), /### 새 토큰[^]*`color\.primary-500` \(Primary\/500\): `#2563EB`/);
+
+  // A registered name stays when the style is renamed in Figma.
+  source.payload.styles['10:1'].name = 'Brand/Main';
+  const [again] = await sync(source);
+  assert.deepEqual([again.added, again.changes], [[], []]);
+  assert.equal(await file('design-data/Sample/tokens.json'), written);
+});
+
+test('adding a style keeps the other lines, and an unclear style is only reported', async () => {
+  const style = (id, name, extra = {}) => ({ id, style: name, type: 'color', value: '#112233', node: 'x (1:1)', ...extra });
+  const { source, added, left } = addStyleTokens(tokenSource, [style('1:1', 'Primary'), style('1:2', 'New/Red'), style('1:3', 'new red'), style('1:4', 'Mode', { mixed: true }), style('1:5', '//'), { ...style('VariableID:1:6'), style: undefined }], FILE);
+  assert.deepEqual(added.map(({ name }) => name), ['color.new-red']);
+  assert.deepEqual(left.map(({ id }) => id), ['1:1', '1:3', '1:4', '1:5', 'VariableID:1:6']);
+  assert.deepEqual(tokenSource.split('\n').filter((line) => !source.includes(line.replace(/,$/, ''))), []);
+  for (const project of ['test', '풀멍']) {
+    const text = await read(`../design-data/${project}/tokens.json`);
+    const lines = new Set(addStyleTokens(text, [style('1:2', 'Zz/New')], FILE).source.split('\n').map((line) => line.replace(/,$/, '')));
+    assert.deepEqual(text.split('\n').filter((line) => !lines.has(line.replace(/,$/, ''))), []);
+  }
 });
 
 const RUN = 'https://github.com/sprout-woof/design-system/actions/runs/42';
