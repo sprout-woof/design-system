@@ -1,6 +1,8 @@
 import { Canvas, Meta } from '@storybook/addon-docs/blocks';
 import { Figure, Layers, Row, Settings } from '../.storybook/guide/blocks';
-import { ChatInput, ChatScreen } from './ChatInput';
+import { ChatInputDraft, ChatScreen } from './ChatInput';
+import { ChatInputDefault } from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ChatInputDefault';
+import * as ChatInput from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ChatInputDefault.stories';
 import * as Visibility from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/VisibilityExample.stories';
 
 <Meta title="Guides/복합 컴포넌트" />
@@ -14,17 +16,17 @@ import * as Visibility from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sampl
   <Layers title="채팅 입력창의 Figma 레이어" items={[
     { depth: 0, name: 'ChatInput/Default', kind: 'component' },
     { depth: 1, name: 'TextInput/Default', kind: 'instance' },
-    { depth: 1, name: 'Button/Primary', kind: 'instance' },
+    { depth: 1, name: 'SendButton', kind: 'instance', note: 'Button/Primary' },
   ]} />
 </Row>
 
 입력창과 버튼은 새로 그리지 않고 [TextInput/Default](?path=/docs/test-sample-textinput-default--docs)와 [Button/Primary](?path=/docs/test-sample-button-primary--docs)의 **인스턴스**를 넣습니다. 원본 버튼의 색을 바꾸면 채팅 입력창의 버튼도 함께 바뀝니다.
 
-이 페이지의 채팅 화면은 `test` 파일의 두 샘플을 조립해 보여 주는 예시입니다. Figma에 `ChatInput/Default`를 만들어 동기화하면 왼쪽 목록에 실제 컴포넌트로 나옵니다.
+화면 아래의 입력창은 `test` 파일에서 만든 실제 샘플 [ChatInput/Default](?path=/docs/test-sample-chatinput-default--docs)입니다. 나머지 화면은 설명을 위한 예시입니다.
 
 ## 1단계. 입력칸이 늘어나게 준비하기
 
-`TextInput/Default` **메인 컴포넌트**에서 `Field`를 선택하고 너비를 **Fill container**로 바꿉니다. 지금 샘플은 260px로 고정돼 있어 채팅창의 너비를 채우지 못합니다.
+`TextInput/Default` **메인 컴포넌트**에서 `Field`를 선택하고 너비를 **Fill container**로 바꿉니다. 고정 너비로 두면 채팅창의 너비를 채우지 못합니다.
 
 <Row>
   <Layers title="TextInput/Default 메인 컴포넌트" items={[
@@ -36,8 +38,8 @@ import * as Visibility from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sampl
   <Settings of="Field" values={{ 너비: 'Fill container' }} />
 </Row>
 
-<Figure caption="바꾸지 않으면 입력칸의 양옆이 빕니다." tone="bad"><ChatInput fill={false} width={480} /></Figure>
-<Figure caption="바꾸면 남은 너비를 채웁니다." tone="good"><ChatInput width={480} /></Figure>
+<Figure caption="바꾸지 않으면 입력칸의 양옆이 빕니다." tone="bad"><ChatInputDraft step="fixed" /></Figure>
+<Figure caption="바꾸면 남은 너비를 채웁니다." tone="good"><ChatInputDefault style={{ width: 480 }} /></Figure>
 
 ## 2단계. 인스턴스 넣기
 
@@ -51,7 +53,7 @@ import * as Visibility from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sampl
   <Settings of="TextInput/Default 인스턴스" values={{ 너비: 'Fill container' }} />
 </Row>
 
-<Figure caption="여기까지 하면 이렇게 보입니다."><ChatInput step="placed" width={480} /></Figure>
+<Figure caption="여기까지 하면 이렇게 보입니다."><ChatInputDraft step="placed" /></Figure>
 
 인스턴스를 **Detach instance** 하지 않습니다. 떼어 내면 원본과 연결이 끊기고, 입력창은 모양만 남아 글자를 입력할 수 없습니다.
 
@@ -65,12 +67,15 @@ import * as Visibility from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sampl
 | 입력창의 `Placeholder` | `메시지 입력` |
 | 버튼의 글자 | `보내기` |
 | 버튼의 크기 | 너비 72, 높이 44 |
+| 버튼의 레이어 이름 | `SendButton` |
 
-<Figure caption="채팅 입력창이 완성됐습니다." tone="good"><ChatInput width={480} /></Figure>
+<Figure caption="채팅 입력창이 완성됐습니다." tone="good"><ChatInputDefault style={{ width: 480 }} /></Figure>
 
 ## 4단계. 확인하기
 
-[동기화](?path=/docs/guides-동기화와-문제-해결--docs)한 뒤 왼쪽 목록에서 `ChatInput`을 엽니다.
+[동기화](?path=/docs/guides-동기화와-문제-해결--docs)한 뒤 왼쪽 목록에서 `ChatInput`을 엽니다. 아래가 동기화한 결과입니다.
+
+<Canvas of={ChatInput.Original} />
 
 - 입력칸에 글자를 입력할 수 있는지 봅니다.
 - **Docs**의 **누르거나 입력하면**에 입력창과 버튼이 모두 있는지 봅니다. 여기에 있어야 개발자가 전송 동작을 연결할 수 있습니다.
@@ -79,7 +84,7 @@ import * as Visibility from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sampl
 
 첨부 버튼처럼 같은 종류를 더 넣을 때는 **레이어 이름을 영문으로 다르게** 붙입니다. 이름이 같으면 어느 버튼을 눌렀는지 구분할 수 없어, 눌러도 동작을 연결하지 못합니다.
 
-<Figure caption="첨부 버튼을 더한 채팅 입력창"><ChatInput attach width={480} /></Figure>
+<Figure caption="첨부 버튼을 더한 채팅 입력창"><ChatInputDraft step="attach" /></Figure>
 
 <Row>
   <Figure caption="구분할 수 있음" tone="good"><Layers items={[

@@ -56,8 +56,8 @@ import * as Details from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/D
 `Field`의 너비를 **Fill container**로 둡니다. Fixed로 두면 입력창을 넓혀도 입력칸은 그대로입니다. 점선이 입력창의 전체 너비입니다.
 
 <Row>
-  <Figure caption="Field가 Fixed: 입력칸이 늘어나지 않음" tone="bad"><TextInputDefault style={{ width: 360, alignItems: 'flex-start', outline: '1px dashed #64748b', outlineOffset: 6 }} /></Figure>
-  <Figure caption="Field가 Fill: 너비에 맞춰 늘어남" tone="good"><TextInputDefault style={{ width: 360, alignItems: 'flex-start', outline: '1px dashed #64748b', outlineOffset: 6 }} fieldStyle={{ width: '100%' }} /></Figure>
+  <Figure caption="Field가 Fixed: 입력칸이 늘어나지 않음" tone="bad"><TextInputDefault style={{ width: 360, alignItems: 'flex-start', outline: '1px dashed #64748b', outlineOffset: 6 }} fieldStyle={{ alignSelf: 'auto', width: 260 }} /></Figure>
+  <Figure caption="Field가 Fill: 너비에 맞춰 늘어남" tone="good"><TextInputDefault style={{ width: 360, alignItems: 'flex-start', outline: '1px dashed #64748b', outlineOffset: 6 }} /></Figure>
 </Row>
 
 ### 라벨 숨기기

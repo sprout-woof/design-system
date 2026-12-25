@@ -193,5 +193,29 @@
       "2:5",
       "13:2"
     ]
+  },
+  {
+    "original_id": "105:88",
+    "project_name": "test",
+    "file_key": "o87CApWHofYXTisObUnH6X",
+    "file_name": "test",
+    "page_id": "0:1",
+    "page_name": "Sample",
+    "source_url": "https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=105-88",
+    "type": "COMPONENT",
+    "name": "ChatInput/Default",
+    "output": "ChatInputDefault.tsx",
+    "props": {
+      "placeholder": "메시지 입력",
+      "button": "보내기"
+    },
+    "events": [
+      "onTextInputChange",
+      "onButtonClick"
+    ],
+    "uses": [
+      "17:2",
+      "2:5"
+    ]
   }
 ]

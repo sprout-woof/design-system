@@ -1,6 +1,6 @@
 @import '../../tokens.css';
 .figma-test__sample__text-input { position: relative; width: 260px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; }
 .figma-test__sample__text-input > span { box-sizing: border-box; color: #1F2937; font-family: "Inter", sans-serif; font-size: 14px; font-weight: 500; line-height: 16.94px; white-space: pre-wrap; }
-.figma-test__sample__text-input input { margin: 0; padding: 0; border: 0; background-color: transparent; width: 260px; height: 44px; box-sizing: border-box; padding-right: 12px; padding-left: 12px; background-color: #FFFFFF; border-radius: 8px; border-width: 1px; border-style: solid; border-color: #94A3B8; font-family: "Inter", sans-serif; font-size: 14px; font-weight: 400; line-height: 16.94px; color: #1F2937; }
+.figma-test__sample__text-input input { margin: 0; padding: 0; border: 0; background-color: transparent; align-self: stretch; height: 44px; box-sizing: border-box; padding-right: 12px; padding-left: 12px; background-color: #FFFFFF; border-radius: 8px; border-width: 1px; border-style: solid; border-color: #94A3B8; font-family: "Inter", sans-serif; font-size: 14px; font-weight: 400; line-height: 16.94px; color: #1F2937; }
 .figma-test__sample__text-input input::placeholder { color: #66748A; opacity: 1; }
 .figma-test__sample__text-input input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
