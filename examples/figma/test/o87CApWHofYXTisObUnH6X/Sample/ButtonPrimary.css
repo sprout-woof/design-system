@@ -2,8 +2,8 @@
 
 .figma-test__sample__button-primary {
   position: relative;
-  width: 200px;
-  height: 60px;
+  width: 328px;
+  height: 56px;
   box-sizing: border-box;
   display: flex;
   flex-direction: row;
@@ -11,21 +11,37 @@
   align-items: center;
   gap: var(--test__spacing-none);
   padding-top: var(--test__spacing-none);
-  padding-right: var(--test__spacing-none);
+  padding-right: var(--test__spacing-buttonHorizontal);
   padding-bottom: var(--test__spacing-none);
-  padding-left: var(--test__spacing-none);
+  padding-left: var(--test__spacing-buttonHorizontal);
   border: 0;
   cursor: pointer;
   background-color: var(--test__color-primary);
   border-radius: var(--test__radius-button);
   color: var(--test__color-onPrimary);
-  font-family: "Inter", sans-serif;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 19.36px;
+  font-family: "Noto Sans KR", sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
   white-space: pre-wrap;
 }
 
 .figma-test__sample__button-primary-1 {
   box-sizing: border-box;
+}
+
+@media (hover: hover) {
+  .figma-test__sample__button-primary:hover:not(:disabled) {
+    background-color: #259325;
+  }
+}
+
+.figma-test__sample__button-primary:active:not(:disabled) {
+  background-color: #104110;
+}
+
+.figma-test__sample__button-primary:disabled {
+  background-color: #EFFBEF;
+  color: #E8E8E8;
+  cursor: not-allowed;
 }

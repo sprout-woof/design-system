@@ -6,10 +6,11 @@ import { pathToFileURL } from 'node:url';
 import { fetchFigmaNode, figmaToken } from './source/api.mjs';
 import { readFigmaFile } from './source/file.mjs';
 import { findTokens, projectDirectory, projectPrefix } from './source/projects.mjs';
-import { addStyleTokens, compareTokens, unboundColors, updateTokenSource } from './source/tokens.mjs';
+import { addTokens, compareTokens, dropTokens, unboundColors, updateTokenSource } from './source/tokens.mjs';
 import { LIBRARY } from '../react-library/files.mjs';
 import { PROJECTS, updateProjects } from '../react-library/projects.mjs';
 import { convertPayload } from './convert.mjs';
+import { withStates } from './source/states.mjs';
 import { TOKEN_STORIES, updateTokenStories } from './output/token-stories.mjs';
 
 const nodeUrl = (fileKey, id) => `https://www.figma.com/design/${fileKey}/?node-id=${id.replace(':', '-')}`;
@@ -42,7 +43,7 @@ function assertUniqueProjects(sources) {
 async function syncFile({ root, out, fileKey, strict = [], payload, metadata, projectFiles }) {
   const { path, source, previousPath } = await findTokens(root, metadata.folder_name, projectFiles);
   const comparison = compareTokens(JSON.parse(source ?? '{}'), payload.document, fileKey, payload.styles);
-  const { source: nextSource, added, left: unregistered } = addStyleTokens(source && updateTokenSource(source, comparison.changes), comparison.unregistered, fileKey);
+  const { source: nextSource, added, left: unregistered } = addTokens(source && dropTokens(updateTokenSource(source, comparison.changes), comparison.dropped), comparison.unregistered, fileKey);
   const { nodes, failures, warnings, changes: breaking } = await convertPayload({
     payload,
     metadata,
@@ -60,7 +61,7 @@ async function syncFile({ root, out, fileKey, strict = [], payload, metadata, pr
     await rm(previousPath);
     await rmdir(dirname(previousPath)).catch((error) => { if (!['ENOTEMPTY', 'EEXIST'].includes(error.code)) throw error; });
   }
-  const colors = new Map(nodes.flatMap(unboundColors).map((item) => [item.node, item]));
+  const colors = new Map(nodes.flatMap(withStates).flatMap(unboundColors).map((item) => [item.node, item]));
   return {
     ...comparison, added, unregistered, nodes, failures, warnings, breaking, unbound: [...colors.values()], fileKey,
     projectName: metadata.folder_name, fileName: metadata.name,
@@ -88,7 +89,7 @@ export async function syncFigma({ root, out, sources, others = [] }) {
   return results;
 }
 
-function fileSummary({ projectName, fileName, fileKey, tokenFile, changes, added, unused, unregistered, nodes, unbound, failures, warnings, breaking }) {
+function fileSummary({ projectName, fileName, fileKey, tokenFile, changes, added, unused, dropped, unregistered, nodes, unbound, failures, warnings, breaking }) {
   return `## ${projectName} / ${fileName}
 
 ### 변환하지 못한 컴포넌트
@@ -111,9 +112,9 @@ ${list(changes.map(({ name, value, next }) => `\`${name}\`: \`${valueText(value)
 
 ### 새 토큰
 
-이름은 Figma 스타일 이름에서 만들었다. 병합한 뒤에는 Figma에서 스타일 이름을 바꿔도 토큰 이름은 그대로 둔다.
+스타일은 Figma 이름으로, Variable은 ID로 이름을 만들었다. 병합한 뒤에는 Figma에서 이름을 바꿔도 토큰 이름은 그대로 둔다.
 
-${list(added.map(({ name, style, value }) => `\`${name}\` (${style}): \`${valueText(value)}\``), '없음')}
+${list(added.map(({ name, style, place, value }) => `\`${name}\` (${style ?? place}): \`${valueText(value)}\``), '없음')}
 
 ### 원본 노드
 
@@ -121,13 +122,17 @@ ${list(nodes.map(({ id, name, type }) => `[${name} \`${id}\`](${nodeUrl(fileKey,
 
 ### 확인할 점
 
-**등록되지 않은 Variable·스타일** (토큰으로 옮기지 않음. \`${tokenFile}\`에 이름을 붙여 등록. 스타일은 이름이 이미 쓰이거나 값이 여러 개일 때만 나온다)
+**등록되지 않은 Variable·스타일** (값이 여러 개이거나, 라이브러리의 Variable이거나, 스타일 이름이 이미 쓰일 때만 나온다. 값이 그대로 들어간다. 필요하면 \`${tokenFile}\`에 직접 등록)
 
 ${list(unregistered.map(({ id, style, value, node }) => `${style ? `${style} ` : ''}\`${id}\` = \`${valueText(value)}\`: ${node}`), '없음')}
 
 **Variable이나 스타일에 연결되지 않은 색** (토큰이 아닌 고정 색)
 
 ${list(unbound.map(({ node, value }) => `${node}: \`${value}\``), '없음')}
+
+**값이 여러 개가 되어 뺀 Variable 토큰** (값이 그대로 들어간다)
+
+${list(dropped.map(({ name, id }) => `\`${name}\` \`${id}\``), '없음')}
 
 **Figma 레이어에서 값을 확인하지 못한 토큰** (기존 값 유지)
 

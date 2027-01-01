@@ -1,6 +1,7 @@
 import { behaviorOf } from '../components/behaviors/index.mjs';
 import { controlFor } from '../components/controls/index.mjs';
 import { visibleTree } from '../source/nodes.mjs';
+import { STATES } from '../source/states.mjs';
 
 const KINDS = { TEXT: 'text', FRAME: 'frame', GROUP: 'frame', INSTANCE: 'instance', COMPONENT: 'component' };
 const isButton = (name) => /^Button(?:$|\/)/.test(name);
@@ -93,7 +94,8 @@ export function componentDocs({ node, name, props = {}, events = [], inner = [],
       layers: [{ depth: 0, name: node.name, kind: 'component' }, ...layerRows(shown, nameOf)],
       designer: [
         ...(control || behavior ? ['직접 만들 때 필요한 레이어의 이름을 위와 똑같이 붙입니다.', ''] : []),
-        ...notes.map((note) => `- ${note}`), '',
+        ...notes.map((note) => `- ${note}`),
+        ...(node.states?.length ? [`- ${node.states.map(({ state }) => `\`${STATES[state]}\``).join(', ')} 인스턴스의 모양이 상태별 색으로 들어 있습니다. 마우스를 올리거나 누르면 바로 바뀝니다.`] : []), '',
         ...(texts.length ? ['## 화면마다 바꿀 수 있는 글자', '', ...texts.map((value) => `- ${value}`), ''] : []),
         ...(used.length ? ['## 안에 있는 컴포넌트', '', ...used.map((item) => `- [${item.name}](?path=/docs/${item.id}--docs)`), ''] : []),
         ...(inner.length ? ['## 누르거나 입력하면', '', ...new Set(reactions(inner)), ''] : []),

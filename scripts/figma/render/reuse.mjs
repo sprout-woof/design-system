@@ -1,6 +1,7 @@
 import { reactName } from '../source/names.mjs';
 import { findComponents } from '../source/nodes.mjs';
 import { convertNode } from './react.mjs';
+import { styleChanges } from './styles.mjs';
 
 /** What a node renders, without what differs for every node such as its ID. */
 function render(node, variables, fileKey, library) {
@@ -17,22 +18,12 @@ export function renderKey(node, variables, fileKey) {
   return keyOf(node, render(node, variables, fileKey));
 }
 
-const declarations = (style) => new Map(style.map((line) => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 1, -1).trim()]));
 const camelCase = (property) => property.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
 
-// Values that undo a declaration of the component that the instance no longer has, such as rounded corners set to 0.
-const RESET = { width: 'auto', 'border-radius': '0', gap: '0', 'padding-top': '0', 'padding-right': '0', 'padding-bottom': '0', 'padding-left': '0', 'background-color': 'transparent', 'box-shadow': 'none', opacity: '1', height: 'auto', overflow: 'visible' };
-
-/** Declarations that turn the style of the component into that of the instance, or null when one cannot be undone. */
+/** styleChanges as a React style, or null when a declaration cannot be undone. */
 function changedStyle(instance, component) {
-  const from = declarations(component);
-  const to = declarations(instance);
-  for (const property of from.keys()) {
-    if (to.has(property)) continue;
-    if (!RESET[property]) return null;
-    to.set(property, RESET[property]);
-  }
-  return Object.fromEntries([...to].filter(([property, value]) => from.get(property) !== value).map(([property, value]) => [camelCase(property), value]));
+  const changes = styleChanges(instance, component);
+  return changes && Object.fromEntries([...changes].map(([property, value]) => [camelCase(property), value]));
 }
 
 /** Props that make the component render like the instance, or null when a nested layer differs. */

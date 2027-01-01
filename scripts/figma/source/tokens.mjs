@@ -104,28 +104,31 @@ const typography = ({ fontFamily, fontSize, fontWeight, lineHeightPx, letterSpac
  */
 function observedValues(root, styles) {
   const observed = new Map();
-  function record(id, type, value, node) {
+  function record(id, type, value, node, use, component) {
     if (!id) return;
     if (!observed.has(id)) observed.set(id, []);
-    observed.get(id).push({ type, value, node: `${node.name} (${node.id})` });
+    // Figma names an unnamed text layer after its content, which does not belong in a token file.
+    const layer = node.type === 'TEXT' && node.name === node.characters ? '글자 레이어' : node.name;
+    observed.get(id).push({ type, value, node: `${node.name} (${node.id})`, place: `${component && component !== node ? `${component.name}의 ` : ''}${layer} ${use}` });
   }
-  function visit(node) {
+  function visit(node, parentComponent = null) {
+    const component = node.type === 'COMPONENT' ? node : parentComponent;
     for (const fill of node.fills ?? []) {
       // A translucent paint does not show the Variable's own value.
       if (fill.visible === false || (fill.opacity ?? 1) !== 1) continue;
       const value = solidColor(fill);
-      if (value) record(fill.boundVariables?.color?.id, 'color', value, node);
+      if (value) record(fill.boundVariables?.color?.id, 'color', value, node, node.type === 'TEXT' ? '글자색' : '배경색', component);
     }
     for (const stroke of node.strokes ?? []) {
       const value = (stroke.opacity ?? 1) === 1 ? solidColor(stroke) : null;
-      if (value) record(stroke.boundVariables?.color?.id, 'color', value, node);
+      if (value) record(stroke.boundVariables?.color?.id, 'color', value, node, '테두리색', component);
     }
     for (const field of Object.keys(SPACING_PROPERTIES)) {
-      record(node.boundVariables?.[field]?.id, 'dimension', px(node[field] ?? 0), node);
+      record(node.boundVariables?.[field]?.id, 'dimension', px(node[field] ?? 0), node, '간격', component);
     }
     ['TOP_LEFT', 'TOP_RIGHT', 'BOTTOM_RIGHT', 'BOTTOM_LEFT'].forEach((corner, index) => {
       const radius = node.rectangleCornerRadii?.[index] ?? node.cornerRadius ?? 0;
-      record(node.boundVariables?.rectangleCornerRadii?.[`RECTANGLE_${corner}_CORNER_RADIUS`]?.id, 'dimension', px(radius), node);
+      record(node.boundVariables?.rectangleCornerRadii?.[`RECTANGLE_${corner}_CORNER_RADIUS`]?.id, 'dimension', px(radius), node, '모서리', component);
     });
     for (const [list, name] of PAINT_STYLES) {
       const id = paintStyle(node, list, name);
@@ -133,11 +136,14 @@ function observedValues(root, styles) {
       if (paint && isLocalStyle(styles, id)) record(id, 'color', solidColor(paint), node);
     }
     if (node.type === 'TEXT' && isLocalStyle(styles, node.styles?.text)) record(node.styles.text, 'typography', typography(node.style), node);
-    for (const child of node.children ?? []) visit(child);
+    for (const child of node.children ?? []) visit(child, component);
   }
   visit(root);
   return observed;
 }
+
+/** The tokens of Variables that nobody named. */
+const VARIABLE_GROUP = 'variable';
 
 const show = (value) => typeof value === 'string' ? value : JSON.stringify(value);
 const same = (a, b) => typeof a === 'string' && typeof b === 'string' ? a.toUpperCase() === b.toUpperCase() : isDeepStrictEqual(a, b);
@@ -145,24 +151,27 @@ const same = (a, b) => typeof a === 'string' && typeof b === 'string' ? a.toUppe
 /**
  * Compare the tokens of one Figma file with the values that its layers currently resolve to.
  * styles is the styles map of the file response.
+ * dropped are tokens that addTokens made for a Variable that now has more than one value. Nobody chose them, so they must not stop a sync.
  */
 export function compareTokens(tokens, root, fileKey, styles = {}) {
   const observed = observedValues(root, styles);
   const linked = linkedTokens(tokens).filter((token) => token.fileKey === fileKey);
   const changes = [];
   const unused = [];
+  const dropped = [];
   for (const token of linked) {
     const uses = observed.get(token.id);
     if (!uses) { unused.push(token); continue; }
     const other = uses.find((use) => use.type !== token.type || !same(use.value, uses[0].value));
+    if (other && token.name.startsWith(`${VARIABLE_GROUP}.`)) { dropped.push(token); continue; }
     if (other) {
       throw new Error(`Token ${token.name} (${token.id}) has more than one value: ${show(uses[0].value)} in ${uses[0].node}, ${show(other.value)} in ${other.node}. Variable modes are not supported.`);
     }
     if (!same(uses[0].value, token.value)) changes.push({ ...token, next: uses[0].value });
   }
   const known = new Set(linked.map((token) => token.id));
-  const unregistered = [...observed].filter(([id]) => !known.has(id)).map(([id, uses]) => ({ id, ...uses[0], ...(styles[id] ? { style: styles[id].name, mixed: uses.some((use) => !same(use.value, uses[0].value)) } : {}) }));
-  return { changes, unused, unregistered };
+  const unregistered = [...observed].filter(([id]) => !known.has(id)).map(([id, uses]) => ({ id, ...uses[0], mixed: uses.some((use) => use.type !== uses[0].type || !same(use.value, uses[0].value)), ...(styles[id] ? { style: styles[id].name } : {}) }));
+  return { changes, unused, dropped, unregistered };
 }
 
 /** A value as it is written on the token's line. */
@@ -180,27 +189,43 @@ function tokenFileText(tokens) {
 /** Primary/500 becomes primary-500. */
 const styleTokenName = (style) => style.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
 
+/** VariableID:16:3 becomes 16-3. The ID of a library Variable has the key of its file, and only that file should register it. */
+const variableTokenName = (id) => id.match(/^VariableID:(\d+):(\d+)$/)?.slice(1).join('-') ?? '';
+
 /**
- * Add a token for every style in unregistered, named after the style. source is null when the project has no tokens yet.
- * A style stays unregistered when its name is taken or when it has more than one value.
+ * Add a token for every style and Variable in unregistered. source is null when the project has no tokens yet.
+ * A style gives the name. The file response has no names of Variables, so those are named after their ID, which stays when the
+ * Variable is renamed or changed, and describe where they are used. One with more than one value stays unregistered.
  */
-export function addStyleTokens(source, unregistered, fileKey) {
+export function addTokens(source, unregistered, fileKey) {
   const tokens = JSON.parse(source ?? '{}');
   const added = [];
   const left = [];
+  const taken = (group, key) => Object.hasOwn(tokens, group) && Object.hasOwn(tokens[group], key) || added.some((other) => other.group === group && other.key === key);
   for (const item of unregistered) {
-    const name = item.style && !item.mixed ? styleTokenName(item.style) : '';
-    const group = Object.hasOwn(tokens, item.type) ? tokens[item.type] : {};
-    if (!name || Object.hasOwn(group, name) || added.some((other) => other.type === item.type && other.key === name)) left.push(item);
-    else added.push({ ...item, key: name, name: `${item.type}.${name}` });
+    const group = item.style ? item.type : VARIABLE_GROUP;
+    let key = item.mixed ? '' : item.style ? styleTokenName(item.style) : variableTokenName(item.id);
+    // Another file of the project may have a Variable with the same ID.
+    if (key && !item.style && taken(group, key)) key = `${key}-${fileKey}`;
+    if (!key || taken(group, key)) left.push(item);
+    else added.push({ ...item, group, key, name: `${group}.${key}` });
   }
   if (!added.length) return { source, added, left };
   added.sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
-  for (const { type, key, value, id } of added) {
-    tokens[type] ??= {};
-    tokens[type][key] = { $type: type, $value: value, $extensions: { figma: { fileKey, styleId: id } } };
+  for (const { group, type, key, value, id, style, place } of added) {
+    tokens[group] ??= {};
+    tokens[group][key] = { $type: type, $value: value, ...(style ? {} : { $description: place }), $extensions: { figma: { fileKey, [style ? 'styleId' : 'variableId']: id } } };
   }
   return { source: tokenFileText(tokens), added, left };
+}
+
+/** Remove the dropped tokens of compareTokens. */
+export function dropTokens(source, dropped) {
+  if (!dropped.length) return source;
+  const tokens = JSON.parse(source);
+  for (const { name } of dropped) delete tokens[VARIABLE_GROUP][name.slice(VARIABLE_GROUP.length + 1)];
+  if (!Object.keys(tokens[VARIABLE_GROUP]).length) delete tokens[VARIABLE_GROUP];
+  return tokenFileText(tokens);
 }
 
 /** Replace values in the token file's text so its formatting and order stay as written. */

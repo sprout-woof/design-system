@@ -1,0 +1,54 @@
+@import '../../tokens.css';
+
+.figma-test__sample__button-outline {
+  position: relative;
+  width: 328px;
+  height: 56px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  gap: var(--test__spacing-none);
+  padding-top: var(--test__spacing-none);
+  padding-right: var(--test__spacing-buttonHorizontal);
+  padding-bottom: var(--test__spacing-none);
+  padding-left: var(--test__spacing-buttonHorizontal);
+  cursor: pointer;
+  background-color: var(--test__color-onPrimary);
+  border-radius: var(--test__radius-button);
+  border-width: 1px;
+  border-style: solid;
+  border-color: var(--test__color-primary);
+  color: var(--test__color-primary);
+  font-family: "Noto Sans KR", sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 24px;
+  white-space: pre-wrap;
+}
+
+.figma-test__sample__button-outline-1 {
+  box-sizing: border-box;
+}
+
+@media (hover: hover) {
+  .figma-test__sample__button-outline:hover:not(:disabled) {
+    background-color: #EFFBEF;
+    border-color: #259325;
+    color: #259325;
+  }
+}
+
+.figma-test__sample__button-outline:active:not(:disabled) {
+  background-color: #9DE69D;
+  border-color: #259325;
+  color: #259325;
+}
+
+.figma-test__sample__button-outline:disabled {
+  background-color: transparent;
+  border-color: #C6F1C6;
+  color: #C6F1C6;
+  cursor: not-allowed;
+}

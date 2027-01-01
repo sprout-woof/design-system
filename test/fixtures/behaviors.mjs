@@ -53,3 +53,17 @@ export const composed = () => {
   ], { ...box(0, 0, 480, 88), layoutSizingHorizontal: 'FIXED', fills: [solid(1, 1, 1)] })];
 };
 export const pageOf = (children, id = '0:1', name = 'Feedback') => ({ id, name, type: 'CANVAS', children });
+const look = (fill, label, stroke) => ({ fills: fill ? [fill] : [], strokes: stroke ? [stroke] : [], strokeWeight: 1, strokeAlign: 'INSIDE', label });
+/** A button and its state instances on the canvas. looks: [state or null for the main component, background, label color, border]. IDs are <prefix>:<index + 1>. */
+export const buttonWithStates = (prefix, name, looks) => looks.map(([state, ...colors], index) => {
+  const { label, ...rest } = look(...colors);
+  const id = `${prefix}:${index + 1}`;
+  return component(id, state ?? name, [text(state ? `I${id};${prefix}:9` : `${prefix}:9`, 'Label', '버튼 라벨', { fills: [label] })], { ...rest, ...(state ? { type: 'INSTANCE', componentId: `${prefix}:1` } : {}) });
+});
+const green = solid(0.3, 0.82, 0.3);
+const white = solid(1, 1, 1);
+const faded = solid(0.78, 0.95, 0.78);
+export const buttonStates = () => [
+  ...buttonWithStates('90', 'Button/Green', [[null, green, white], ['Disabled', solid(0.94, 0.98, 0.94), solid(0.6, 0.6, 0.6)], ['Click', solid(0.06, 0.25, 0.06), white], ['Hover', solid(0.15, 0.58, 0.15), white]]),
+  ...buttonWithStates('91', 'Button/Outline', [[null, white, green, green], ['Disabled', null, faded, faded]]),
+];

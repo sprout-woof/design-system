@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
-import { ButtonSecondary } from './ButtonSecondary';
+import { ButtonOutline } from './ButtonOutline';
 
 const meta = {
-  title: "test/Sample/Button/Secondary",
-  component: ButtonSecondary,
-  args: { children: "Secondary" },
+  title: "test/Sample/Button/Outline",
+  component: ButtonOutline,
+  args: { children: "버튼 라벨" },
   argTypes: { children: { control: 'text' } },
   parameters: {
     docs: { canvas: { sourceState: 'none' }, description: { component: "누르는 버튼입니다. 이름이 `Button/`으로 시작하면 모두 버튼이 됩니다.\n\n[Figma에서 열기](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/?node-id=13-2)" } },
@@ -14,31 +14,32 @@ const meta = {
       "layers": [
         {
           "depth": 0,
-          "name": "Button/Secondary",
+          "name": "Button/Outline",
           "kind": "component"
         },
         {
           "depth": 1,
-          "name": "Secondary",
+          "name": "Label",
           "kind": "text",
-          "note": "Secondary"
+          "note": "버튼 라벨"
         }
       ],
       "designer": [
         "- 글자 레이어는 하나만 둡니다. 두 개 이상이면 글자가 고정됩니다.",
         "- 색, 크기, 모서리, 여백은 Figma에서 읽습니다. Variable을 연결하면 디자인 토큰을 씁니다.",
+        "- `Hover`, `Click`, `Disabled` 인스턴스의 모양이 상태별 색으로 들어 있습니다. 마우스를 올리거나 누르면 바로 바뀝니다.",
         "",
         "## 화면마다 바꿀 수 있는 글자",
         "",
-        "- Secondary",
+        "- 버튼 라벨",
         ""
       ],
       "developer": [
         "```tsx",
-        "import { ButtonSecondary } from '@sprout-woof/design-system/test/Sample';",
+        "import { ButtonOutline } from '@sprout-woof/design-system/test/Sample';",
         "import '@sprout-woof/design-system/styles.css';",
         "",
-        "<ButtonSecondary onClick={() => console.log('눌렀습니다')}>Secondary</ButtonSecondary>",
+        "<ButtonOutline onClick={() => console.log('눌렀습니다')}>버튼 라벨</ButtonOutline>",
         "```",
         "",
         "### 받는 값",
@@ -47,7 +48,7 @@ const meta = {
         "",
         "| 이름 | Figma의 기본값 |",
         "| --- | --- |",
-        "| `children` | Secondary |",
+        "| `children` | 버튼 라벨 |",
         "",
         "그 밖에 받는 값: `<button>`의 모든 속성. 예: `disabled`, `type=\"submit\"`. 바깥 모양은 `style`과 `className`으로 바꿉니다.",
         "",
@@ -61,7 +62,7 @@ const meta = {
       ]
     },
   },
-} satisfies Meta<typeof ButtonSecondary>;
+} satisfies Meta<typeof ButtonOutline>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -73,5 +74,12 @@ export const Original: Story = {
     await userEvent.click(button);
     button.blur();
     await expect(args.onClick).toHaveBeenCalled();
+  },
+};
+
+export const Disabled: Story = {
+  args: { disabled: true },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByRole('button')).toBeDisabled();
   },
 };

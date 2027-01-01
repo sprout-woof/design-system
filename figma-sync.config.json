@@ -5,7 +5,7 @@
       "fileKey": "o87CApWHofYXTisObUnH6X",
       "strict": [
         "Button/Primary",
-        "Button/Secondary",
+        "Button/Outline",
         "Visibility/Example"
       ]
     },

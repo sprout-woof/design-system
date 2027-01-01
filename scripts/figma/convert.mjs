@@ -8,6 +8,7 @@ import { layoutIssues } from './checks/layout.mjs';
 import { hasNode, parseFigmaUrl, selectNodes } from './source/nodes.mjs';
 import { componentLibrary, withUsedComponents } from './render/nested.mjs';
 import { convertNode } from './render/react.mjs';
+import { collectStates, withStates } from './source/states.mjs';
 import { linkStyles, tokenVariables } from './source/tokens.mjs';
 import { tokenIssues } from './checks/tokens.mjs';
 import { assertUniqueNames, manifestEntry, writePages } from './output/files.mjs';
@@ -49,7 +50,9 @@ export async function convertPayload({ payload: source, staleId = false, metadat
   const projectName = metadata?.folder_name;
   if (metadata && !projectName) throw new Error('Figma file has no project; move it into a Figma project');
   const tokenOutput = tokenVariables(tokens, { fileKey: sourceFileKey, ...(projectName ? { prefix: projectPrefix(projectName) } : {}) });
-  const payload = source.document ? { ...source, document: linkStyles(source.document, tokenOutput.variables) } : source;
+  const payload = source.document ? { ...source, document: collectStates(linkStyles(source.document, tokenOutput.variables)) }
+    : source.nodes ? { ...source, nodes: Object.fromEntries(Object.entries(source.nodes).map(([id, item]) => [id, { ...item, document: collectStates(item.document) }])) }
+    : collectStates(source);
   const nodes = selectNodes(payload, figma?.nodeId, name, staleId, skipFailures);
   const missing = strictNames.filter((strictName) => !nodes.some((node) => node.name === strictName));
   if (missing.length) throw new Error(`Strict components were not found in Figma: ${missing.join(', ')}`);
@@ -111,7 +114,7 @@ export async function convertPayload({ payload: source, staleId = false, metadat
       : usesComponent ? `${componentConverted ? 'Shown as props of' : 'Not updated; convert the full file or its component'} ${usesComponent}: ${node.name} ${node.id}`
       : `Generated ${page ?? basename(directory)}/${name}.tsx and .css from ${node.type} ${node.id}`);
   }
-  const warnings = converted.filter(ownsFiles).flatMap(({ node, linked, notes = [] }) => [...unsupported(node, linked), ...notes].map((warning) => ({ component: `${node.name} (${node.id})`, ...warning })));
+  const warnings = converted.filter(ownsFiles).flatMap(({ node, linked, notes = [] }) => [...new Map(withStates(node).flatMap((item) => unsupported(item, linked)).map((warning) => [JSON.stringify(warning), warning])).values(), ...notes].map((warning) => ({ component: `${node.name} (${node.id})`, ...warning })));
   for (const { component, node, message } of warnings) console.log(`Check ${component}: ${node === component ? '' : `${node}: `}${message}`);
   return {
     nodes: converted.filter(({ duplicateOf }) => !duplicateOf).map(({ node }) => node),
