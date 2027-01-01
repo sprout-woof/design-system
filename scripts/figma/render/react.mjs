@@ -8,6 +8,7 @@ import { behaviorCode, behaviorOf, ICON_LABELS, iconPaint, isOverlay } from '../
 import { calendarRules, dayRadius, daysJsx } from '../components/behaviors/calendar.mjs';
 import { visibleTree } from '../source/nodes.mjs';
 import { paintColor } from '../source/tokens.mjs';
+import { stateRules } from './states.mjs';
 
 function cssName(name) {
   return `figma-${name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()}`;
@@ -75,12 +76,15 @@ function escapeText(value) {
  * props (Figma texts), style (declarations of the root element), and fixed (everything else).
  * With a library, instances inside the node render their component. uses holds the IDs of those components, linked the IDs
  * of those instances, and notes what to tell the designer about the instances, as { node, message }.
+ * markup and rules are what the states of a component are compared by.
  * events lists what the user can do in those instances, in layer order: { name: the prop that passes it on or null when no
  * name tells it apart, component: Figma name, event: the prop of that component,
  * layer: name of the instance, handled: whether a click also acts inside }.
  */
 export function convertNode(figmaNode, variables = new Map(), strictLayout = false, fileKey = null, outputName = null, library = null) {
   if (!figmaNode || !ROOT_NODE_TYPES.includes(figmaNode.type)) throw new Error('Select a Figma component or frame');
+  if (figmaNode.problem) throw new Error(`${figmaNode.name} (${figmaNode.id}): ${figmaNode.problem}`);
+  if (figmaNode.states?.length && !isButtonName.test(figmaNode.name)) throw new Error(`${figmaNode.name} (${figmaNode.id}): Hover·Click·Disabled 인스턴스는 아직 이름이 Button으로 시작하는 컴포넌트만 지원합니다`);
   if (strictLayout) validateLayout(figmaNode, variables);
   const semantic = convertSemantic(figmaNode, fileKey, variables);
   // Select/Native keeps its options in a hidden layer; every other component shows only what Figma shows.
@@ -274,8 +278,11 @@ export function convertNode(figmaNode, variables = new Map(), strictLayout = fal
     `import { ${component.name}${component.local === component.name ? '' : ` as ${component.local}`} } from '${library.path(node.id, component)}';\n`).join('');
   const tsx = `${reactImport}\n${componentImports}import './${name}.css';\n\n${code?.helpers ? `${code.helpers}\n` : ''}${types}\n/** ${code ? `${code.about} ` : ''}Generated from Figma node ${node.id}.${source} */\nexport function ${name}({ ${parameters} }: ${name}Props) {\n${state}  return (\n    ${jsx.split('\n').join('\n    ')}\n  );\n}\n`;
   const css = (list) => list.map(({ className, style }) => `.${className} {\n${style.map((line) => `  ${line}`).join('\n')}\n}`).join('\n\n');
-  const extra = `${stateCss}${code?.css ? `\n\n${code.css}` : ''}`;
-  return { name, tsx, css: `@import './tokens.css';\n\n${css(rules)}${extra}\n`, props, style: rules[0].style, fixed: `${state}${jsx}\n${css(rules.slice(1))}${stateCss}`,
+  const markup = `${state}${jsx}`;
+  const states = stateRules({ markup, rules, props }, (figmaNode.states ?? []).map((item) => ({ ...item, rendered: convertNode(item.node, variables, false, fileKey, name, library) })));
+  notes.push(...states.notes);
+  const extra = `${stateCss}${states.css ? `\n\n${states.css}` : ''}${code?.css ? `\n\n${code.css}` : ''}`;
+  return { name, tsx, css: `@import './tokens.css';\n\n${css(rules)}${extra}\n`, props, style: rules[0].style, markup, rules, fixed: `${markup}\n${css(rules.slice(1))}${stateCss}`,
     labels: new Map([...labels].map(([layer, prop]) => [layer.id, prop])), stringProps, uses: [...imports.keys()], linked, notes,
     events: events.map(({ name: prop, component, event, layer, change }) => ({ name: prop, component, event, layer: layer.name, ...(change ? { handled: true } : {}) })) };
 }

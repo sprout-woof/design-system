@@ -35,7 +35,24 @@
 
 `--strict-design`은 이 레이아웃 검사와 함께 단색 채우기 및 0이 아닌 모서리 반경이 등록된 Figma Variable이나 색상 스타일(반경은 Variable만)에 연결됐는지 검사한다. 값만 토큰과 같아도 연결이 없으면 오류로 보고한다.
 
-현재 `GRID`, 이미지·그라데이션·SVG, variant, Variable 별칭·모드 추출은 대응하지 않는다. 프로토타입은 한 노드의 `ON_CLICK`과 Boolean `SET_VARIABLE`로 같은 컴포넌트 안의 레이어 표시 여부를 바꾸는 경우만 변환한다. 그 외 트리거·액션, 표시 대상이 없는 변수 변경, 표시 여부 변수에 묶인 클릭 노드, 중첩 인터랙티브 컨트롤, 중첩된 표시 여부 변수 연결은 변환 오류로 처리한다. 변환 오류가 난 컴포넌트는 동기화에서 건너뛰고 이전 결과를 유지하며, 그리지 못한 속성과 함께 PR 본문에 적는다. 인스턴스는 Figma가 반환한 현재 노드의 지원 속성을 원본과 비교하며, 모든 override 유형의 의미 변환을 보장하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
+현재 `GRID`, 이미지·그라데이션·SVG, variant(버튼 상태는 [상태 인스턴스](#상태-인스턴스)로 만든다), Variable 별칭·모드 추출은 대응하지 않는다. 프로토타입은 한 노드의 `ON_CLICK`과 Boolean `SET_VARIABLE`로 같은 컴포넌트 안의 레이어 표시 여부를 바꾸는 경우만 변환한다. 그 외 트리거·액션, 표시 대상이 없는 변수 변경, 표시 여부 변수에 묶인 클릭 노드, 중첩 인터랙티브 컨트롤, 중첩된 표시 여부 변수 연결은 변환 오류로 처리한다. 변환 오류가 난 컴포넌트는 동기화에서 건너뛰고 이전 결과를 유지하며, 그리지 못한 속성과 함께 PR 본문에 적는다. 인스턴스는 Figma가 반환한 현재 노드의 지원 속성을 원본과 비교하며, 모든 override 유형의 의미 변환을 보장하지 않는다. 이 값들을 사용한 디자인은 생성물만 보고 완전한 변환으로 간주하면 안 된다. [Figma 노드 API 필드 정의](https://developers.figma.com/docs/rest-api/file-node-types/)를 기준으로 지원 범위를 확장한다.
+
+## 상태 인스턴스
+
+버튼의 상태는 메인 컴포넌트의 인스턴스로 만들고, 레이어 이름을 상태로 짓는다(`scripts/figma/source/states.mjs`).
+
+| 인스턴스 이름 | 생성 결과 |
+| --- | --- |
+| `Hover` | `:hover`. 터치 화면에서는 누른 뒤에도 남으므로 `@media (hover: hover)`에서만 적용한다 |
+| `Click` | `:active` |
+| `Disabled` | `:disabled`. 앱에서 `disabled`를 넘기면 적용된다 |
+
+- 캔버스, 섹션, 프레임에 놓은 인스턴스만 상태로 읽는다. 다른 컴포넌트 안에 있으면 일반 인스턴스다. 이름의 대소문자는 구분하지 않는다.
+- 상태 인스턴스는 별도 컴포넌트나 `Instance` 스토리로 만들지 않고, 메인 컴포넌트와 다른 스타일만 그 CSS에 넣는다. 글자는 메인 컴포넌트의 것을 쓴다.
+- 이름이 `Button`으로 시작하는 컴포넌트만 지원한다. 같은 상태가 둘 이상이거나 레이어 구조가 메인 컴포넌트와 다르면 그 컴포넌트만 변환 오류로 처리한다.
+- `strict` 검사는 메인 컴포넌트에만 적용한다. 상태에서 Variable에 연결하지 않은 색은 동기화 PR 본문에 나온다.
+- 다른 인스턴스에서 바꾼 색은 `style`로 넘기므로 상태별 색보다 우선한다. 색을 바꾼 버튼에도 상태가 필요하면 메인 컴포넌트를 새로 만든다.
+- 컴포넌트 세트(`COMPONENT_SET`)는 변환하지 않고 이 방식으로 바꾸라는 오류를 낸다.
 
 ## 페이지별 출력
 
@@ -123,7 +140,7 @@ Figma 컴포넌트 이름의 첫 구간에는 `Button`, `TextInput`, `Checkbox`,
 
 Storybook의 TextInput·Checkbox·Select/Native·Details는 각각 [Figma 컴포넌트 샘플](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=18-2)의 노드에서 생성한다. `Select/Native`의 옵션은 닫힌 디자인을 유지하기 위해 숨긴 `Options` 레이어에서 읽는다. [Select/Dropdown](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-15)과 [RadioGroup/Default](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=32-27)도 Figma 레이어의 텍스트와 세트 구조를 읽어 생성한다. `TextInput/Default`는 색, 테두리, 모서리, 여백, 글꼴을 Figma 레이어에서 읽는다. Figma에는 안내 글자만 있으므로 입력한 글자는 `Label`의 색을 쓴다. `Label`을 숨기면 화면에는 보이지 않고 화면 낭독기만 읽는다. 바깥 크기에 맞춰 입력칸도 늘어나게 하려면 `Field`의 너비를 Fill로 둔다. 나머지 의미 컨트롤의 CSS는 샘플 디자인에 맞춘 고정 스타일이며, 레이어의 색·크기 변경을 모두 자동 반영하지 않는다. 링크 목적지와 이동 action은 앱 DB에서 관리한다.
 
-[Visibility/Example](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=45-17)은 기존 Button/Primary 인스턴스 두 개의 클릭으로 Boolean 변수를 변경하고, 그 변수에 연결된 Button/Secondary 인스턴스를 숨기거나 다시 보인다. 파일 변환 시 React·CSS와 Storybook 동작 검사를 함께 생성한다.
+[Visibility/Example](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=45-17)은 기존 Button/Primary 인스턴스 두 개의 클릭으로 Boolean 변수를 변경하고, 그 변수에 연결된 Button/Outline 인스턴스를 숨기거나 다시 보인다. 파일 변환 시 React·CSS와 Storybook 동작 검사를 함께 생성한다.
 
 Figma 편집 캔버스에서 클릭하면 노드가 선택된다. 동작을 실행하려면 [Visibility interaction / Play 프레임](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=49-18)을 선택하고 오른쪽 위 **Present(재생)**를 누른 뒤, 열린 프로토타입에서 **Hide target**과 **Show target**을 누른다. 이 프레임은 프로토타입 시작점으로 등록돼 있다.
 

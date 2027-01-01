@@ -2,7 +2,7 @@ import { Canvas, Meta } from '@storybook/addon-docs/blocks';
 import { Figure, Layers, Row } from '../.storybook/guide/blocks';
 import { TextInputDefault } from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/TextInputDefault';
 import * as Primary from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.stories';
-import * as Secondary from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonSecondary.stories';
+import * as Outline from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonOutline.stories';
 import * as TextInput from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/TextInputDefault.stories';
 import * as Checkbox from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/CheckboxDefault.stories';
 import * as Radio from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/RadioGroupDefault.stories';
@@ -22,7 +22,7 @@ import * as Details from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/D
 
 | 이름 | 쓰임 | 모양 | 샘플 |
 | --- | --- | --- | --- |
-| `Button/…` | 누르는 버튼 | Figma를 따름 | [Primary](?path=/docs/test-sample-button-primary--docs), [Secondary](?path=/docs/test-sample-button-secondary--docs) |
+| `Button/…` | 누르는 버튼 | Figma를 따름 | [Primary](?path=/docs/test-sample-button-primary--docs), [Outline](?path=/docs/test-sample-button-outline--docs) |
 | `TextInput/Default` | 한 줄 입력 | Figma를 따름 | [보기](?path=/docs/test-sample-textinput-default--docs) |
 | `Checkbox/Default` | 켜고 끄기 | 정해진 스타일 | [보기](?path=/docs/test-sample-checkbox-default--docs) |
 | `RadioGroup/Default` | 여러 개 중 하나 | 정해진 스타일 | [보기](?path=/docs/test-sample-radiogroup-default--docs) |
@@ -34,14 +34,38 @@ import * as Details from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/D
 
 ## 버튼
 
-이름이 `Button/`으로 시작하면 버튼입니다. 뒤 이름은 `Primary`, `Secondary`처럼 자유롭게 붙입니다.
+이름이 `Button/`으로 시작하면 버튼입니다. 뒤 이름은 `Primary`, `Outline`처럼 자유롭게 붙입니다.
 
 <Canvas of={Primary.Original} />
-<Canvas of={Secondary.Original} />
+<Canvas of={Outline.Original} />
 
-<Layers items={[{ depth: 0, name: 'Button/Primary', kind: 'component' }, { depth: 1, name: 'Button', kind: 'text', note: 'Button' }]} />
+<Layers items={[{ depth: 0, name: 'Button/Primary', kind: 'component' }, { depth: 1, name: 'Label', kind: 'text', note: '버튼 라벨' }]} />
 
 글자 레이어는 하나만 둡니다. 두 개 이상이면 화면마다 다른 글자를 쓸 수 없습니다.
+
+### 마우스를 올리거나 누를 때의 색
+
+위 버튼에 마우스를 올리고 눌러 보세요. 이 색은 메인 컴포넌트 옆에 놓은 **인스턴스**에서 읽습니다.
+
+<Layers items={[{ depth: 0, name: 'Button/Primary', kind: 'component' }, { depth: 0, name: 'Hover', kind: 'instance', note: 'Button/Primary', mark: true }, { depth: 0, name: 'Click', kind: 'instance', note: 'Button/Primary', mark: true }, { depth: 0, name: 'Disabled', kind: 'instance', note: 'Button/Primary', mark: true }]} />
+
+1. 평소 모습을 메인 컴포넌트로 만들고 `Button/Primary`처럼 이름을 붙입니다.
+2. 메인 컴포넌트를 복사해 옆에 붙여넣습니다. 붙여넣은 것은 인스턴스가 됩니다.
+3. 인스턴스의 레이어 이름을 아래 상태로 바꾸고 색을 바꿉니다.
+
+| 인스턴스 이름 | 나오는 때 |
+| --- | --- |
+| `Hover` | 마우스를 올렸을 때 |
+| `Click` | 누르는 동안 |
+| `Disabled` | 누를 수 없을 때 |
+
+- 필요한 상태만 만들고, 버튼마다 상태별로 하나씩만 둡니다.
+- 색, 테두리, 크기만 바꿉니다. 레이어를 더하거나 빼지 않습니다.
+- 컴포넌트 세트(variant)로 묶지 않습니다. 세트는 변환되지 않습니다.
+
+### Variable을 꼭 등록해야 하나요?
+
+아니요. Variable은 자유롭게 추가하고 이름을 바꿔도 됩니다. 컴포넌트에 연결하면 동기화할 때 자동으로 등록됩니다. 지우고 새로 만들면 다른 Variable이 되므로, 색을 바꿀 때는 값을 고칩니다.
 
 ## 입력창
 

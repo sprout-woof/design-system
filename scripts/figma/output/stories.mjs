@@ -116,10 +116,12 @@ export function storySource({ entries, page, projectName, fileKey, find = () => 
   };
   const stories = entries.flatMap(({ node: item, name, instances = [] }) => {
     if (item.type === 'INSTANCE') return [instanceStory(item, `render: () => <${name} />`)];
+    const disabled = item.states?.some(({ state }) => state === 'disabled');
     return [
       checks || spies.length
         ? `export const Original: Story = {\n${spies.length ? `  args: { ${spies.map((name) => `${name}: fn()`).join(', ')} },\n` : ''}${!checks ? '};' : `  play: async ({ ${/\bargs\./.test(checks) ? 'args, ' : ''}${/\bcanvasElement\b/.test(checks) ? 'canvasElement' : ''} }) => {\n${checks}\n  },\n};`}`
         : 'export const Original: Story = {};',
+      ...(disabled ? ["export const Disabled: Story = {\n  args: { disabled: true },\n  play: async ({ canvasElement }) => {\n    await expect(within(canvasElement).getByRole('button')).toBeDisabled();\n  },\n};"] : []),
       // The component itself with the instance's changes as props.
       ...instances.map((instance) => instanceStory(instance.node, `args: ${JSON.stringify(instance.props)}`)),
     ];

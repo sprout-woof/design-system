@@ -8,7 +8,7 @@ import { runSync } from '../.storybook/figma-sync/server.ts';
 import { figmaError } from '../scripts/figma/source/api.mjs';
 import { readFigmaFile } from '../scripts/figma/source/file.mjs';
 import { assertConfig, attention, readAll, syncFigma, syncSummary } from '../scripts/figma/sync.mjs';
-import { addStyleTokens, compareTokens, updateTokenSource } from '../scripts/figma/source/tokens.mjs';
+import { addTokens, compareTokens, updateTokenSource } from '../scripts/figma/source/tokens.mjs';
 import publishFigmaSync from '../scripts/figma/publish-sync.mjs';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
@@ -75,7 +75,7 @@ test('a Variable and Auto Layout edit updates tokens and generated CSS together'
   assert.match(syncSummary([result], ['a.css']), /`color\.primary`: `#2563EB` → `#112233`/);
 });
 
-test('unregistered Variables and fixed colors are reported instead of becoming tokens', () => {
+test('finds a Variable that has no token yet', () => {
   const page = structuredClone(fixture.document);
   primaryOf(page).fills[0].boundVariables.color.id = 'VariableID:9:9';
   const { unregistered, changes } = compareTokens(JSON.parse(tokenSource), page, FILE);
@@ -116,13 +116,16 @@ test('two projects with equal names and Variable IDs stay apart', async (t) => {
   assert.doesNotMatch(css, /--sample__/);
 });
 
-test('a new project needs only its file key and reports its Variables', async (t) => {
-  const { sync, file, exists } = await withTokens(t, { Sample: tokenSource });
+test('a new project needs only its file key, and its Variables become tokens', async (t) => {
+  const { sync, file } = await withTokens(t, { Sample: tokenSource });
   const [, shop] = await sync(sourceOf(structuredClone(fixture.document)), sourceOf(structuredClone(fixture.document), 'Shop', 'shopFile', []));
-  assert.match(await file('out/Shop/shopFile/Sample/ButtonPrimary.css'), /background-color: #2563EB;/);
-  assert.ok(shop.unregistered.some(({ id }) => id === 'VariableID:4:3'));
-  assert.match(syncSummary([shop], []), /design-data\/Shop\/tokens\.json/);
-  assert.equal(await exists('design-data/Shop'), false);
+  assert.match(await file('out/Shop/shopFile/Sample/ButtonPrimary.css'), /background-color: var\(--shop__variable-4-3\);/);
+  assert.match(await file('out/Shop/tokens.css'), /--shop__variable-4-3: #2563EB;/);
+  assert.deepEqual(shop.unregistered, []);
+  const token = JSON.parse(await file('design-data/Shop/tokens.json')).variable['4-3'];
+  assert.deepEqual([token.$value, token.$extensions.figma], ['#2563EB', { fileKey: 'shopFile', variableId: 'VariableID:4:3' }]);
+  assert.match(token.$description, /(?:배경색|글자색)$/);
+  assert.match(syncSummary([shop], []), /### 새 토큰[^]*`variable\.4-3` \([^)]+색\): `#2563EB`/);
 });
 
 test('files of one project share tokens.css but only match their own Variables', async (t) => {
@@ -216,7 +219,7 @@ const STYLE_TOKENS = `{
 
 /** The fixture with styles instead of Variables on Button/Primary. */
 function styledSource(options = {}) {
-  const page = structuredClone(fixture.document);
+  const page = JSON.parse(JSON.stringify(fixture.document), (key, value) => key === 'boundVariables' ? undefined : value);
   const primary = primaryOf(page);
   primary.fills = [{ type: 'SOLID', color: { ...rgb(options.color ?? '#2563EB'), a: 1 } }];
   primary.styles = { fill: '10:1' };
@@ -313,15 +316,48 @@ test('new styles of a project become tokens named after them', async (t) => {
   assert.equal(await file('design-data/Sample/tokens.json'), written);
 });
 
+test('a Variable keeps its token when its value changes, and loses it when it gets a second value', async (t) => {
+  const { sync, file } = await withTokens(t, {});
+  const page = () => structuredClone(fixture.document);
+  await sync(sourceOf(page(), 'Sample', FILE, []));
+  const [edited] = await sync(sourceOf(recolor(page(), '#00AA00'), 'Sample', FILE, []));
+  assert.deepEqual([edited.added, edited.changes.map(({ name, next }) => [name, next])], [[], [['variable.4-3', '#00AA00']]]);
+  const two = page();
+  const copy = structuredClone(primaryOf(two));
+  copy.id = '99:1';
+  copy.name = 'Button/Dark';
+  copy.fills[0].color = { ...rgb('#000000'), a: 1 };
+  two.children.push(copy);
+  const [mixed] = await sync(sourceOf(two, 'Sample', FILE, []));
+  assert.deepEqual([mixed.dropped.map(({ name }) => name), mixed.added], [['variable.4-3'], []]);
+  assert.equal('4-3' in JSON.parse(await file('design-data/Sample/tokens.json')).variable, false);
+  assert.match(await file(`out/Sample/${FILE}/Sample/ButtonDark.css`), /background-color: #000000;/);
+  assert.match(syncSummary([mixed], []), /뺀 Variable 토큰[^]*`variable\.4-3`/);
+});
+
+test('names Variables after their ID, apart from other files and libraries', () => {
+  const variable = (id, extra = {}) => ({ id, type: 'color', value: '#112233', node: 'x (1:1)', place: 'Card의 Title 글자색', ...extra });
+  const first = addTokens(null, [variable('VariableID:16:3'), variable('VariableID:abc123/16:4'), variable('VariableID:16:5', { mixed: true })], 'one');
+  assert.deepEqual([first.added.map(({ name }) => name), first.left.map(({ id }) => id)], [['variable.16-3'], ['VariableID:abc123/16:4', 'VariableID:16:5']]);
+  const second = addTokens(first.source, [variable('VariableID:16:3')], 'two');
+  assert.deepEqual(Object.keys(JSON.parse(second.source).variable), ['16-3', '16-3-two']);
+});
+
+test('a text layer named after its content does not put the content in a token', () => {
+  const text = { id: '1:2', name: '비밀 메모', type: 'TEXT', characters: '비밀 메모', fills: [{ type: 'SOLID', color: rgb('#112233'), boundVariables: { color: { id: 'VariableID:1:9' } } }] };
+  const { unregistered } = compareTokens({}, { id: '1:1', name: 'Card', type: 'COMPONENT', children: [text] }, FILE);
+  assert.deepEqual(unregistered.map(({ place }) => place), ['Card의 글자 레이어 글자색']);
+});
+
 test('adding a style keeps the other lines, and an unclear style is only reported', async () => {
   const style = (id, name, extra = {}) => ({ id, style: name, type: 'color', value: '#112233', node: 'x (1:1)', ...extra });
-  const { source, added, left } = addStyleTokens(tokenSource, [style('1:1', 'Primary'), style('1:2', 'New/Red'), style('1:3', 'new red'), style('1:4', 'Mode', { mixed: true }), style('1:5', '//'), { ...style('VariableID:1:6'), style: undefined }], FILE);
+  const { source, added, left } = addTokens(tokenSource, [style('1:1', 'Primary'), style('1:2', 'New/Red'), style('1:3', 'new red'), style('1:4', 'Mode', { mixed: true }), style('1:5', '//'), ], FILE);
   assert.deepEqual(added.map(({ name }) => name), ['color.new-red']);
-  assert.deepEqual(left.map(({ id }) => id), ['1:1', '1:3', '1:4', '1:5', 'VariableID:1:6']);
+  assert.deepEqual(left.map(({ id }) => id), ['1:1', '1:3', '1:4', '1:5']);
   assert.deepEqual(tokenSource.split('\n').filter((line) => !source.includes(line.replace(/,$/, ''))), []);
   for (const project of ['test', '풀멍']) {
     const text = await read(`../design-data/${project}/tokens.json`);
-    const lines = new Set(addStyleTokens(text, [style('1:2', 'Zz/New')], FILE).source.split('\n').map((line) => line.replace(/,$/, '')));
+    const lines = new Set(addTokens(text, [style('1:2', 'Zz/New')], FILE).source.split('\n').map((line) => line.replace(/,$/, '')));
     assert.deepEqual(text.split('\n').filter((line) => !lines.has(line.replace(/,$/, ''))), []);
   }
 });

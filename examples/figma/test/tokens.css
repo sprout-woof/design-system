@@ -1,9 +1,15 @@
 :root {
-  --test__color-primary: #2563EB;
+  --test__color-primary: #4CD24C;
   --test__color-onPrimary: #FFFFFF;
   --test__color-secondary: #DBEAFE;
   --test__color-overrideSample: #0F766E;
   --test__spacing-none: 0px;
   --test__spacing-buttonHorizontal: 16px;
-  --test__radius-button: 12px;
+  --test__radius-button: 16px;
+  --test__variable-16-2: #FFFFFF;
+  --test__variable-16-3: #1F2937;
+  --test__variable-16-4: #94A3B8;
+  --test__variable-16-5: #66748A;
+  --test__variable-16-6: 12px;
+  --test__variable-16-7: 8px;
 }

@@ -4,22 +4,22 @@
       "name": "Button/Primary",
       "original_id": "2:5",
       "figma_file_key": "o87CApWHofYXTisObUnH6X",
-      "size": { "width": 200, "height": 60 },
+      "size": { "width": 328, "height": 56 },
       "fill": "{color.primary}",
       "radius": "{radius.button}",
       "children": [
-        { "original_id": "2:3", "type": "text", "text": "Button", "fill": "{color.onPrimary}", "fontFamily": "Inter", "fontSize": 16, "fontWeight": 600 }
+        { "original_id": "2:3", "type": "text", "text": "버튼 라벨", "fill": "{color.onPrimary}", "fontFamily": "Noto Sans KR", "fontSize": 18, "fontWeight": 700 }
       ]
     },
     {
-      "name": "Button/Secondary",
+      "name": "Button/Outline",
       "original_id": "13:2",
       "figma_file_key": "o87CApWHofYXTisObUnH6X",
-      "size": { "width": 200, "height": 60 },
-      "fill": "{color.secondary}",
+      "size": { "width": 328, "height": 56 },
+      "fill": "{color.onPrimary}",
       "radius": "{radius.button}",
       "children": [
-        { "original_id": "13:3", "type": "text", "text": "Secondary", "fill": "{color.primary}", "fontFamily": "Inter", "fontSize": 16, "fontWeight": 600 }
+        { "original_id": "13:3", "type": "text", "text": "버튼 라벨", "fill": "{color.primary}", "fontFamily": "Noto Sans KR", "fontSize": 18, "fontWeight": 700 }
       ]
     }
   ]

@@ -1,11 +1,11 @@
 import { type FormEvent, useState } from 'react';
 import { ButtonPrimary } from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary';
-import { ButtonSecondary } from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonSecondary';
+import { ButtonOutline } from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonOutline';
 import { ChatInputDefault } from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ChatInputDefault';
 import { TextInputDefault } from '../examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/TextInputDefault';
 import './chat-input.css';
 
-const small = { width: 72, height: 44, flex: 'none' };
+const small = { width: 96, height: 44, flex: 'none' };
 const hidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)', whiteSpace: 'nowrap' } as const;
 
 /** Pictures of steps and mistakes that Figma has no sample of, made of the generated samples. This is not a component to use. */
@@ -13,13 +13,13 @@ export function ChatInputDraft({ step }: { step: 'fixed' | 'placed' | 'attach' }
   const placed = step === 'placed';
   return (
     <div className="chat-input">
-      {step === 'attach' && <ButtonSecondary style={{ ...small, paddingLeft: 0 }}>첨부</ButtonSecondary>}
+      {step === 'attach' && <ButtonOutline style={small}>첨부</ButtonOutline>}
       <TextInputDefault
         {...(placed ? {} : { label: '메시지', placeholder: '메시지 입력', labelStyle: hidden })}
         fieldStyle={step === 'fixed' ? { alignSelf: 'auto', width: 260 } : undefined}
         style={{ flex: '1 1 0', minWidth: 0, width: 'auto' }}
       />
-      <ButtonPrimary style={placed ? { flex: 'none' } : small}>{placed ? 'Button' : '보내기'}</ButtonPrimary>
+      <ButtonPrimary style={placed ? { flex: 'none' } : small}>{placed ? '버튼 라벨' : '보내기'}</ButtonPrimary>
     </div>
   );
 }

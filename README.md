@@ -151,7 +151,7 @@ pnpm convert:figma --input test/fixtures/button-node.json --tokens test/fixtures
 pnpm test
 ```
 
-현재 지원 범위는 단색 채우기, 테두리, 그림자, 투명도, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. 스낵바·배너·대화상자·툴팁·달력은 [이름으로 동작](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)을 정합니다. 인스턴스 노드의 현재 렌더링 속성과 `componentId`·변경 필드는 읽지만, Variables 별칭, variant, 모든 override 유형의 의미 변환, 이미지와 SVG는 아직 지원하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답이고 `test/fixtures/tokens.json`은 그때의 토큰입니다. 둘 다 검증용 스냅샷이라 동기화로 바뀌지 않습니다.
+현재 지원 범위는 단색 채우기, 테두리, 그림자, 투명도, 모서리 반경, 텍스트 스타일, 프레임 내 자식의 절대 위치와 가로·세로 Auto Layout입니다. 스낵바·배너·대화상자·툴팁·달력은 [이름으로 동작](./docs/figma-react-mapping.md#이름으로-동작하는-컴포넌트)을 정합니다. 인스턴스 노드의 현재 렌더링 속성과 `componentId`·변경 필드는 읽지만, Variables 별칭, variant([버튼 상태는 인스턴스로](./docs/figma-react-mapping.md#상태-인스턴스)), 모든 override 유형의 의미 변환, 이미지와 SVG는 아직 지원하지 않습니다. `test/fixtures/button-node.json`은 두 Figma 버튼을 담은 페이지 노드 API 응답이고 `test/fixtures/tokens.json`은 그때의 토큰입니다. 둘 다 검증용 스냅샷이라 동기화로 바뀌지 않습니다.
 
 Auto Layout의 가로·세로 흐름은 CSS flex로 변환할 수 있습니다. `--strict-layout`을 지정하면 자식이 있는 노드에 Auto Layout을 요구하고, 절대 위치 자식과 Variable에 연결되지 않은 0이 아닌 gap·padding을 오류로 처리합니다. 정렬 방향과 시작·중앙·끝 위치는 Figma Auto Layout 속성에서 읽습니다. 이 값은 Variable이 아니라 레이아웃 구조의 속성입니다.
 
@@ -190,15 +190,17 @@ Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저�
 
 1. 로컬 Storybook 상단의 **프로젝트 추가**를 누르고 Figma 팀 주소를 넣습니다. 토큰으로 볼 수 있는 프로젝트와 파일이 나옵니다. 팀 주소는 Figma에서 팀 페이지를 열면 볼 수 있고(`…/team/숫자…`), 다음부터 다시 쓰도록 브라우저에만 저장합니다. 디자인 파일 주소를 바로 넣어도 됩니다.
 2. 파일을 골라 추가 PR을 만들고 병합합니다. PR에는 `figma-sync.config.json` 등록과 그 파일의 변환 결과만 들어갑니다. 이후에는 **Figma 동기화**가 이 파일도 갱신합니다.
-3. Variable로 만든 색과 간격을 토큰으로 쓰려면 `design-data/<프로젝트>/tokens.json`을 만들고, PR의 **등록되지 않은 Variable·스타일** 목록을 보고 이름을 붙입니다. 토큰 하나는 한 줄로 적습니다. 등록하기 전에는 `#2563EB` 같은 값이 그대로 들어갑니다.
+3. 컴포넌트에 연결한 Variable은 동기화할 때 토큰으로 자동 등록됩니다. 파일 조회 API에는 Variable의 이름이 없으므로 ID로 이름을 만들고(`VariableID:16:3` → `variable.16-3`), 처음 쓰인 곳을 `$description`에 적습니다. Figma에서 값이나 이름을 바꿔도 ID는 그대로라 토큰 이름도 그대로입니다. 지우고 새로 만들면 새 토큰이 됩니다.
 
    ```json
    {
-     "color": {
-       "primary": { "$type": "color", "$value": "#2563EB", "$extensions": { "figma": { "fileKey": "새_파일_키", "variableId": "VariableID:4:3" } } }
+     "variable": {
+       "16-3": { "$type": "color", "$value": "#1F2937", "$description": "TextInput/Default의 Label 글자색", "$extensions": { "figma": { "fileKey": "새_파일_키", "variableId": "VariableID:16:3" } } }
      }
    }
    ```
+
+   이름을 직접 정하려면 이 줄을 `"color": { "text": … }`처럼 원하는 이름으로 옮깁니다. CSS 변수 이름도 바뀝니다. 값이 여러 개인 Variable(모드)과 라이브러리의 Variable은 등록하지 않고 값을 그대로 넣습니다. 자동 등록한 Variable이 나중에 값을 여러 개 가지면 토큰에서 빼고 PR 본문에 알립니다. 이름을 직접 정한 토큰이면 동기화를 중단합니다.
 
 색상·텍스트 스타일은 직접 적지 않아도 동기화할 때 토큰으로 등록됩니다. 이름은 `Primary/500` → `primary-500`처럼 스타일 이름에서 만들고, 한 번 등록한 이름은 Figma에서 스타일 이름을 바꿔도 유지합니다. 레이어에 쓰인 스타일만 읽으므로 견본을 하나씩 만들어 두고, 외부 라이브러리의 스타일은 읽지 않습니다. 예시는 [풀멍 토큰](./design-data/풀멍/tokens.json)에 있습니다.
 
@@ -210,6 +212,6 @@ Figma 토큰은 Figma를 읽는 작업에만 전달하고, 그 작업에는 저�
 
 ## Variable 연결 샘플
 
-[Figma `Button/Primary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)와 [Figma `Button/Secondary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2)의 배경·텍스트 색, 간격·패딩, 반경을 `Core` 컬렉션의 Variable에 연결했습니다. [토큰 정의](./design-data/test/tokens.json)는 각 Variable ID와 값을 기록합니다. 실제 Figma API 응답을 변환한 [Primary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.tsx), [Secondary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonSecondary.tsx), [토큰 CSS](./examples/figma/test/tokens.css)를 함께 볼 수 있습니다.
+[Figma `Button/Primary`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=2-5)와 [Figma `Button/Outline`](https://www.figma.com/design/o87CApWHofYXTisObUnH6X/test?node-id=13-2)의 배경·텍스트 색, 좌우 패딩, 반경을 `Core` 컬렉션의 Variable에 연결했습니다. [토큰 정의](./design-data/test/tokens.json)는 각 Variable ID와 값을 기록합니다. 실제 Figma API 응답을 변환한 [Primary](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonPrimary.tsx), [Outline](./examples/figma/test/o87CApWHofYXTisObUnH6X/Sample/ButtonOutline.tsx), [토큰 CSS](./examples/figma/test/tokens.css)를 함께 볼 수 있습니다.
 
-변환기는 노드의 `boundVariables` ID와 스타일 ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. Variables API 전체 조회는 Figma 요금제에 따라 제한되므로, 동기화는 레이어에 연결된 Variable ID와 실제 값을 읽어 이미 등록된 토큰의 값만 갱신합니다. 새 Variable은 이름을 알 수 없어 PR 본문에 알리고, 토큰 이름은 `design-data/<프로젝트>/tokens.json`에 직접 등록합니다.
+변환기는 노드의 `boundVariables` ID와 스타일 ID를 토큰 정의와 매칭해 CSS 변수 참조를 생성합니다. 이름까지 주는 Variables API는 Figma Enterprise에서만 쓸 수 있으므로, 동기화는 레이어에 연결된 Variable ID와 실제 값을 읽어 토큰을 갱신하고 새 Variable은 ID로 등록합니다.
